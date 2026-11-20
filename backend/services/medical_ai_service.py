@@ -1,0 +1,1980 @@
+"""
+Medikiosk Medical AI Service
+Multi-modality medical report analysis, automated modality detection,
+radiological & biochemical finding interpretation, clinical severity assessment,
+and specialist matching for the Sangli-Tasgaon-Budhgaon region.
+"""
+
+import os
+import re
+import json
+import logging
+from typing import Dict, Any, List, Tuple, Optional
+from datetime import datetime
+
+logger = logging.getLogger(__name__)
+
+# ==============================================================================
+# 1. MODALITY SIGNATURE PATTERNS
+# ==============================================================================
+MODALITY_PATTERNS = {
+    'xray': [
+        r'\bx-?ray\b', r'\bradiograph\b', r'\bpa view\b', r'\bap view\b', r'\blateral view\b',
+        r'\bchest pa\b', r'\blung fields\b', r'\bcardiothoracic ratio\b', r'\bcostophrenic\b',
+        r'\bcortical break\b', r'\bfracture\b', r'\btrabecular\b', r'\bbony thorax\b',
+        r'\bjoint space\b', r'\bosteophyte\b'
+    ],
+    'mri': [
+        r'\bmri\b', r'\bmagnetic resonance\b', r'\bt1-?weighted\b', r'\bt2-?weighted\b',
+        r'\bflair\b', r'\bdiffusion-?weighted\b', r'\bdwi\b', r'\bdisc herniation\b',
+        r'\bdisc bulge\b', r'\bligamentous\b', r'\bmeniscus tear\b', r'\bthecal sac\b',
+        r'\bischemic infarct\b', r'\bwhite matter\b', r'\bhyperintensity\b'
+    ],
+    'ct_scan': [
+        r'\bct scan\b', r'\bcomputed tomography\b', r'\bcect\b', r'\baxial cuts\b',
+        r'\bhounsfield\b', r'\bcontrast enhanced\b', r'\bappendicitis\b', r'\bcalculus\b',
+        r'\bintracranial bleed\b', r'\bhypodense\b', r'\bhyperdense\b', r'\blymphadenopathy\b'
+    ],
+    'ultrasound': [
+        r'\bultrasound\b', r'\busg\b', r'\bsonography\b', r'\bechogenicity\b',
+        r'\becho-?free\b', r'\bcholelithiasis\b', r'\bgallbladder\b', r'\bcalculi\b',
+        r'\bhepatomegaly\b', r'\bhydronephrosis\b', r'\bsteatosis\b', r'\bacoustic shadow\b',
+        r'\bfatty liver\b', r'\bdoppler\b'
+    ],
+    'ecg': [
+        r'\becg\b', r'\bekg\b', r'\belectrocardiogram\b', r'\bsinus rhythm\b',
+        r'\bst elevation\b', r'\bst depression\b', r'\bt wave\b', r'\bqrs complex\b',
+        r'\bpr interval\b', r'\bbundle branch\b', r'\btachycardia\b', r'\bbradycardia\b',
+        r'\barrhythmia\b', r'\bmyocardial infarction\b', r'\bischemia\b'
+    ],
+    'blood_test': [
+        r'\bhemoglobin\b', r'\bhb\b', r'\brbc\b', r'\bwbc\b', r'\bplatelets\b',
+        r'\bglucose\b', r'\bfbs\b', r'\bhba1c\b', r'\bcholesterol\b', r'\btriglycerides\b',
+        r'\bcreatinine\b', r'\bsgpt\b', r'\bsgot\b', r'\bbilirubin\b', r'\bserum\b',
+        r'\blipid profile\b', r'\bcomplete blood count\b', r'\bcbc\b', r'\blft\b', r'\bkft\b'
+    ]
+}
+
+
+def detect_report_modality(text: str, filename: str = "") -> str:
+    """
+    Detects whether a medical file is an X-ray, MRI, CT scan, Ultrasound,
+    Blood test, or ECG using textual and filename heuristics.
+    """
+    combined = f"{filename.lower()} {text.lower()}"
+
+    scores = {modality: 0 for modality in MODALITY_PATTERNS}
+    for modality, patterns in MODALITY_PATTERNS.items():
+        for pat in patterns:
+            matches = len(re.findall(pat, combined))
+            if matches > 0:
+                scores[modality] += matches
+
+    # Check filename specifically as high-confidence hint
+    fname_lower = filename.lower()
+    if any(k in fname_lower for k in ['xray', 'x-ray', 'cxr', 'radiograph', 'pa_view', 'ap_view', 'fracture']):
+        scores['xray'] += 5
+    if any(k in fname_lower for k in ['mri', 'magnetic_resonance', 'brain_mri', 'spine_mri']):
+        scores['mri'] += 5
+    if any(k in fname_lower for k in ['ct', 'ctscan', 'computed_tomography', 'cect']):
+        scores['ct_scan'] += 5
+    if any(k in fname_lower for k in ['usg', 'ultrasound', 'sonography', 'sonogram', 'abdomen_usg']):
+        scores['ultrasound'] += 5
+    if any(k in fname_lower for k in ['ecg', 'ekg', 'cardiogram']):
+        scores['ecg'] += 5
+    if any(k in fname_lower for k in ['blood', 'cbc', 'lab', 'lft', 'kft', 'lipid', 'sugar', 'glucose', 'creatinine', 'calcium', 'pathology', 'biochemistry', 'haematology', 'profile', 'test']):
+        scores['blood_test'] += 5
+
+    best_modality = max(scores, key=scores.get)
+    if scores[best_modality] > 0:
+        return best_modality
+
+    # Only explicit DICOM files (.dcm) default to X-Ray if no other cues exist
+    if fname_lower.endswith('.dcm'):
+        return 'xray'
+
+    # General image formats (.png, .jpg, .jpeg, .webp) and general documents default to blood test!
+    return 'blood_test'
+
+
+# ==============================================================================
+# 2. RADIOLOGICAL & IMAGING ANALYSIS ENGINES
+# ==============================================================================
+
+def analyze_xray(text: str, filename: str = "") -> Dict[str, Any]:
+    """Analyzes Chest & Musculoskeletal X-Ray documents/images."""
+    txt = text.lower()
+
+    # Check for Pneumonia / Lung Consolidation
+    if any(k in txt for k in ['pneumonia', 'consolidation', 'infiltrate', 'opacit', 'haziness', 'air bronchogram']):
+        return {
+            'modality': 'xray',
+            'modality_display': 'Chest X-Ray (CXR)',
+            'condition_name': 'Lobar Pneumonia / Pulmonary Consolidation',
+            'affected_organ': 'lungs',
+            'organ_display': 'Lungs (Pulmonary System)',
+            'severity': 'Severe',
+            'urgency': 'Prompt medical attention required within 24 hours',
+            'primary_finding': 'Dense alveolar consolidation identified in lung parenchyma consistent with acute pulmonary infection.',
+            'simple_explanation': {
+                'en': 'The X-ray shows an area of inflammation and fluid buildup in your lungs, usually caused by a chest infection or pneumonia. This makes breathing more difficult.',
+                'hi': 'एक्स-रे में फेफड़ों के एक हिस्से में सूजन और तरल जमाव (कफ) दिख रहा है, जो निमोनिया या संक्रमण का संकेत है।',
+                'mr': 'क्ष-किरण (X-Ray) तपासणीत फुफ्फुसांमध्ये संसर्ग आणि कफ साचल्याचे दिसत असून हे न्यूमोनियाचे लक्षण आहे.'
+            },
+            'pathological_details': [
+                {'region': 'Right Lower Lobe', 'finding': 'Patchy alveolar opacity with air bronchograms', 'status': 'Abnormal'},
+                {'region': 'Pleural Angles', 'finding': 'Costophrenic angles sharp, no massive effusion', 'status': 'Normal'},
+                {'region': 'Cardiac Silhouette', 'finding': 'Normal cardiothoracic ratio (< 0.50)', 'status': 'Normal'},
+                {'region': 'Bony Thorax', 'finding': 'Ribcage intact without fracture', 'status': 'Normal'}
+            ],
+            'specialist_recommended': 'Pulmonologist / Chest Physician',
+            'specialist_qualification': 'MBBS + MD (Respiratory / Pulmonary Medicine) or DNB',
+            'specialist_reason': 'Requires clinical auscultation, sputum microbiological assessment, and targeted antibiotic therapy to clear the lung infection.',
+            'recommended_organ_3d': 'lungs'
+        }
+
+    # Check for Bone Fracture / Musculoskeletal Trauma
+    if any(k in txt for k in ['fracture', 'cortical break', 'discontinuity', 'displaced', 'comminuted', 'trauma', 'callus']):
+        bone_name = 'Bone'
+        organ_3d = 'bones'
+        if 'femur' in txt or 'thigh' in txt:
+            bone_name = 'Femur (Thigh Bone)'
+        elif 'tibia' in txt or 'fibula' in txt or 'leg' in txt:
+            bone_name = 'Tibia / Fibula (Lower Leg)'
+        elif 'radius' in txt or 'ulna' in txt or 'wrist' in txt:
+            bone_name = 'Radius / Wrist'
+        elif 'knee' in txt:
+            bone_name = 'Knee Joint'
+            organ_3d = 'bones'
+
+        return {
+            'modality': 'xray',
+            'modality_display': 'Musculoskeletal X-Ray',
+            'condition_name': f'Bone Fracture ({bone_name})',
+            'affected_organ': 'bones',
+            'organ_display': bone_name,
+            'severity': 'Severe',
+            'urgency': 'Urgent orthopedic evaluation and immobilization required',
+            'primary_finding': f'Cortical discontinuity and fracture line visualized in the {bone_name}.',
+            'simple_explanation': {
+                'en': f'The X-ray indicates a crack or break (fracture) in the {bone_name}. The bone needs immediate stabilization to heal properly.',
+                'hi': f'एक्स-रे में {bone_name} में हड्डी टूटने (फ्रैक्चर) का संकेत है। इसे तुरंत प्लास्टर या पट्टी से स्थिर करना आवश्यक है।',
+                'mr': f'एक्स-रे मध्ये {bone_name} चे हाड फ्रॅक्चर (तुकडा/तडा) झाल्याचे स्पष्ट दिसत असून तात्काळ ऑर्थोपेडिक उपचारांची गरज आहे.'
+            },
+            'pathological_details': [
+                {'region': bone_name, 'finding': 'Transverse cortical discontinuity with mild displacement', 'status': 'Abnormal'},
+                {'region': 'Adjacent Soft Tissue', 'finding': 'Localized soft tissue swelling evident', 'status': 'Abnormal'},
+                {'region': 'Adjacent Articulation', 'finding': 'Joint spaces preserved without dislocation', 'status': 'Normal'}
+            ],
+            'specialist_recommended': 'Orthopedic Surgeon',
+            'specialist_qualification': 'MBBS + MS (Orthopaedics) or DNB (Orthopaedics)',
+            'specialist_reason': 'Requires specialized anatomical reduction, splinting/casting, or surgical fixation to ensure correct bone alignment.',
+            'recommended_organ_3d': 'bones'
+        }
+
+    # Check for Osteoarthritis / Joint Wear
+    if any(k in txt for k in ['osteoarthritis', 'joint space narrowing', 'osteophyte', 'subchondral', 'sclerosis', 'degeneration']):
+        return {
+            'modality': 'xray',
+            'modality_display': 'Joint X-Ray (Degenerative Evaluation)',
+            'condition_name': 'Osteoarthritis (Degenerative Joint Disease)',
+            'affected_organ': 'bones',
+            'organ_display': 'Knee / Hip Articular Bones',
+            'severity': 'Moderate',
+            'urgency': 'Elective specialist consultation for pain management & physical therapy',
+            'primary_finding': 'Narrowing of the medial joint compartment with marginal osteophytosis and subchondral sclerosis.',
+            'simple_explanation': {
+                'en': 'The protective cartilage in your joint is wearing down, causing the bones to rub closer together. This leads to stiffness and pain during movement.',
+                'hi': 'जोड़ों की कार्टिलेज (कुशन) घिसने से हड्डियों के बीच की दूरी कम हो गई है। इसे ऑस्टियोआर्थराइटिस कहते हैं, जिससे जोड़ों में दर्द होता है।',
+                'mr': 'सांध्यामधील मऊ गादी (कार्टिलेज) झिजल्याने हाडांमधील अंतर कमी झाले आहे, यामुळे सांधेदुखी आणि चालताना त्रास संभवतो.'
+            },
+            'pathological_details': [
+                {'region': 'Medial Joint Space', 'finding': 'Significant narrowing (Grade 2-3 change)', 'status': 'Abnormal'},
+                {'region': 'Joint Margins', 'finding': 'Small marginal osteophytes present', 'status': 'Abnormal'},
+                {'region': 'Subchondral Bone', 'finding': 'Mild subchondral sclerosis without cyst formation', 'status': 'Mild'},
+                {'region': 'Soft Tissues', 'finding': 'No acute periarticular calcification', 'status': 'Normal'}
+            ],
+            'specialist_recommended': 'Orthopedic Specialist',
+            'specialist_qualification': 'MBBS + MS (Orthopaedics) or DNB',
+            'specialist_reason': 'Evaluation for joint preservation, targeted physiotherapy, lubricating injections, or joint management protocols.',
+            'recommended_organ_3d': 'bones'
+        }
+
+    # Check for Cardiomegaly
+    if any(k in txt for k in ['cardiomegaly', 'enlarged heart', 'cardiac silhouette', 'pericardial']):
+        return {
+            'modality': 'xray',
+            'modality_display': 'Chest X-Ray (CXR)',
+            'condition_name': 'Cardiomegaly (Enlarged Cardiac Silhouette)',
+            'affected_organ': 'heart',
+            'organ_display': 'Heart & Cardiovascular Chambers',
+            'severity': 'Moderate',
+            'urgency': 'Cardiology evaluation and echocardiogram advised',
+            'primary_finding': 'Transverse cardiac diameter enlarged relative to thoracic cage; CTR > 0.55.',
+            'simple_explanation': {
+                'en': 'The outline of your heart on the chest X-ray appears larger than normal. This can happen when the heart is working harder due to high blood pressure or valve issues.',
+                'hi': 'छाती के एक्स-रे में दिल का आकार सामान्य से बड़ा दिख रहा है, जो उच्च रक्तचाप या हृदय पर अतिरिक्त दबाव का संकेत हो सकता है।',
+                'mr': 'एक्स-रे मध्ये हृदयाचा आकार प्रमाणापेक्षा मोठा दिसत आहे. उच्च रक्तदाब किंवा हृदयावरील ताणामुळे असे होऊ शकते.'
+            },
+            'pathological_details': [
+                {'region': 'Cardiothoracic Ratio', 'finding': '0.56 (Upper reference limit 0.50)', 'status': 'Abnormal'},
+                {'region': 'Pulmonary Vasculature', 'finding': 'Mild cephalization of pulmonary veins', 'status': 'Mild'},
+                {'region': 'Lung Fields', 'finding': 'Clear without acute consolidation', 'status': 'Normal'}
+            ],
+            'specialist_recommended': 'Cardiologist',
+            'specialist_qualification': 'MBBS + MD + DM (Cardiology) or DNB (Cardiology)',
+            'specialist_reason': 'Requires a 2D-Echocardiogram and ECG to assess heart chamber dimensions, pumping ejection fraction, and valve competence.',
+            'recommended_organ_3d': 'heart'
+        }
+
+    # Normal / Baseline X-Ray
+    return {
+        'modality': 'xray',
+        'modality_display': 'Chest Radiograph (CXR)',
+        'condition_name': 'Normal Radiological Study',
+        'affected_organ': 'lungs',
+        'organ_display': 'Lungs & Thoracic Cavity',
+        'severity': 'Normal',
+        'urgency': 'Routine preventive health maintenance',
+        'primary_finding': 'Bilateral lung fields clear with crisp costophrenic angles. Cardiothoracic silhouette within normal limits.',
+        'simple_explanation': {
+            'en': 'Your chest X-ray looks clear and healthy. No signs of infection, fluid, fractures, or heart enlargement were detected.',
+            'hi': 'आपका छाती का एक्स-रे पूरी तरह सामान्य और साफ है। किसी संक्रमण या बीमारी का कोई संकेत नहीं मिला।',
+            'mr': 'तुमचा छातीचा एक्स-रे पूर्णपणे सामान्य व निरोगी आहे. फुफ्फुसांमध्ये कसलाही संसर्ग किंवा दोष आढळलेला नाही.'
+        },
+        'pathological_details': [
+            {'region': 'Bilateral Lungs', 'finding': 'Parenchyma fully aerated without consolidation', 'status': 'Normal'},
+            {'region': 'Heart Silhouette', 'finding': 'CTR within normal limits (< 0.50)', 'status': 'Normal'},
+            {'region': 'Pleura & Diaphragm', 'finding': 'Sharp costophrenic angles', 'status': 'Normal'},
+            {'region': 'Thoracic Cage', 'finding': 'Intact osseous structures', 'status': 'Normal'}
+        ],
+        'specialist_recommended': 'General Physician',
+        'specialist_qualification': 'MBBS or MD (General Medicine)',
+        'specialist_reason': 'Routine annual check-up and overall preventive lifestyle maintenance.',
+        'recommended_organ_3d': 'lungs'
+    }
+
+
+def analyze_mri(text: str, filename: str = "") -> Dict[str, Any]:
+    """Analyzes Brain, Spine, and Musculoskeletal MRI scans."""
+    txt = text.lower()
+
+    # Check for Acute Stroke / Infarction (Critical)
+    if any(k in txt for k in ['infarct', 'ischemi', 'dwi', 'restricted diffusion', 'stroke', 'middle cerebral', 'mca']):
+        return {
+            'modality': 'mri',
+            'modality_display': 'Brain Magnetic Resonance Imaging (MRI)',
+            'condition_name': 'Acute Cerebral Ischemic Infarct (Stroke)',
+            'affected_organ': 'brain',
+            'organ_display': 'Brain (Cerebral Cortex)',
+            'severity': 'Critical',
+            'urgency': 'EMERGENCY: Immediate hospital admission to nearest Stroke / ICU Center required!',
+            'primary_finding': 'Restricted diffusion with hyperintensity on DWI and corresponding ADC hypointensity indicating acute ischemic infarction.',
+            'simple_explanation': {
+                'en': 'The MRI reveals that a blood vessel in the brain has a blockage, reducing oxygen flow to that area. This is a medical emergency requiring rapid hospital treatment.',
+                'hi': 'एमआरआई में मस्तिष्क के एक हिस्से में रक्त प्रवाह रुकने (स्ट्रोक) का संकेत है। यह एक गंभीर आपातकाल है, तुरंत नजदीकी अस्पताल पहुंचें!',
+                'mr': 'मेंदूच्या एमआरआय स्कॅनमध्ये रक्ताभिसरण थांबल्यामुळे स्ट्रोक (पक्षाघात) झाल्याचे स्पष्ट होत आहे. ताबडतोब अतिदक्षता विभागात (ICU) दाखल व्हा!'
+            },
+            'pathological_details': [
+                {'region': 'Cerebral Cortex', 'finding': 'Acute diffusion restriction with cytotoxic edema', 'status': 'Critical'},
+                {'region': 'Mass Effect', 'finding': 'Mild sulcal effacement, no midline shift', 'status': 'Abnormal'},
+                {'region': 'Vessels (MRA)', 'finding': 'Reduced flow signal in corresponding arterial branch', 'status': 'Abnormal'}
+            ],
+            'specialist_recommended': 'Neurologist / Neurosurgeon',
+            'specialist_qualification': 'MBBS + MD + DM (Neurology) or MCh (Neurosurgery)',
+            'specialist_reason': 'Immediate emergency antiplatelet/thrombolytic evaluation, neuroprotection, and vital monitoring to prevent tissue death.',
+            'recommended_organ_3d': 'brain'
+        }
+
+    # Check for Lumbar Disc Herniation / Spine Compression
+    if any(k in txt for k in ['disc herniation', 'disc bulge', 'protrusion', 'extrusion', 'thecal sac', 'nerve root', 'l4-l5', 'l5-s1', 'sciatica']):
+        return {
+            'modality': 'mri',
+            'modality_display': 'Lumbosacral Spine MRI',
+            'condition_name': 'Lumbar Intervertebral Disc Herniation (Slip Disc)',
+            'affected_organ': 'bones',
+            'organ_display': 'Spinal Column (L4-L5 / L5-S1)',
+            'severity': 'Moderate',
+            'urgency': 'Consult spine specialist / orthopedist for targeted therapy',
+            'primary_finding': 'Posterocentral/paracentral disc extrusion causing indentation on the thecal sac and exiting nerve root.',
+            'simple_explanation': {
+                'en': 'A spinal cushioning disc has slipped or bulged backward, pressing against a nerve. This commonly causes lower back pain, numbness, or tingling traveling down the leg (sciatica).',
+                'hi': 'रीढ़ की हड्डी का एक डिस्क अपनी जगह से खिसककर नस को दबा रहा है, जिससे कमर दर्द और पैरों में सुन्नपन या झनझनाहट हो सकती है।',
+                'mr': 'पाठीच्या कण्यातील गादी (डिस्क) सरकल्याने मज्जातंतूवर दाब येत आहे (स्लिप डिस्क), यामुळे कंबरदुखी व पायांना मुंग्या येणे शक्य आहे.'
+            },
+            'pathological_details': [
+                {'region': 'L4-L5 Intervertebral Level', 'finding': 'Broad-based posterior disc protrusion indenting anterior thecal sac', 'status': 'Abnormal'},
+                {'region': 'Neural Foramina', 'finding': 'Bilateral moderate exiting nerve root abutment', 'status': 'Abnormal'},
+                {'region': 'Spinal Canal', 'finding': 'Anteroposterior canal diameter mildly narrowed (10.5 mm)', 'status': 'Mild'},
+                {'region': 'Vertebral Bodies', 'finding': 'Normal bone marrow signal without compression fracture', 'status': 'Normal'}
+            ],
+            'specialist_recommended': 'Orthopedic Spine Surgeon or Neurosurgeon',
+            'specialist_qualification': 'MBBS + MS (Ortho) / MCh (Neuro) with Spine Specialization',
+            'specialist_reason': 'Comprehensive neurological deficit evaluation, guided physiotherapy, selective nerve root blocks, or microdiscectomy.',
+            'recommended_organ_3d': 'bones'
+        }
+
+    # Check for Knee Ligament / Meniscus Tear
+    if any(k in txt for k in ['acl', 'meniscus', 'cruciate ligament', 'cartilage', 'knee joint']):
+        return {
+            'modality': 'mri',
+            'modality_display': 'Musculoskeletal Knee MRI',
+            'condition_name': 'Anterior Cruciate Ligament (ACL) / Meniscal Tear',
+            'affected_organ': 'bones',
+            'organ_display': 'Knee Articulation & Ligaments',
+            'severity': 'Moderate',
+            'urgency': 'Orthopedic sports medicine consultation advised',
+            'primary_finding': 'Hyperintense signal disruption along the fibers of the anterior cruciate ligament with joint effusion.',
+            'simple_explanation': {
+                'en': 'The MRI reveals a tear in the main stabilizing ligament or cartilage cushion in your knee, causing instability, swelling, and difficulty bending the knee.',
+                'hi': 'घुटने के मुख्य लिगामेंट (एसीएल) या कुशन में चोट या आंसू (टियर) दिखा है, जिससे घुटना मुड़ने में दर्द और अस्थिरता होती है।',
+                'mr': 'गुडघ्यातील मुख्य सांधा बांधून ठेवणारा स्नायू (ACL लिगामेंट) किंवा गादी फाटली आहे; गुडघ्यावर सूज आणि चालताना त्रास होऊ शकतो.'
+            },
+            'pathological_details': [
+                {'region': 'Anterior Cruciate Ligament', 'finding': 'High-signal discontinuity indicating high-grade partial/complete tear', 'status': 'Abnormal'},
+                {'region': 'Medial Meniscus', 'finding': 'Grade II intrameniscal signal alteration', 'status': 'Mild'},
+                {'region': 'Joint Effusion', 'finding': 'Moderate suprapatellar joint fluid accumulation', 'status': 'Abnormal'}
+            ],
+            'specialist_recommended': 'Orthopedic Surgeon (Sports Medicine / Arthroscopy)',
+            'specialist_qualification': 'MBBS + MS (Orthopaedics) / DNB Ortho',
+            'specialist_reason': 'Clinical knee stability testing (Lachman test), arthroscopic ligament reconstruction assessment, and rehabilitation.',
+            'recommended_organ_3d': 'bones'
+        }
+
+    # Normal Brain MRI
+    return {
+        'modality': 'mri',
+        'modality_display': 'Brain Magnetic Resonance Imaging',
+        'condition_name': 'Normal Brain MRI Scan',
+        'affected_organ': 'brain',
+        'organ_display': 'Brain & Cranial Cavity',
+        'severity': 'Normal',
+        'urgency': 'Routine clinical correlation',
+        'primary_finding': 'Normal grey-white matter differentiation. Ventricles and basal cisterns symmetrical and normal in size.',
+        'simple_explanation': {
+            'en': 'The MRI of your brain shows healthy, normal brain tissue. No stroke, hemorrhage, abnormal fluid, or structural lesions were detected.',
+            'hi': 'आपका मस्तिष्क एमआरआई बिल्कुल सामान्य और स्वस्थ है। कोई गांठ, रक्तस्राव या स्ट्रोक का संकेत नहीं है।',
+            'mr': 'मेंदूचा एमआरआय स्कॅन पूर्णपणे सामान्य आहे. कसलाही रक्तस्राव, गाठ किंवा सूज आढळलेली नाही.'
+        },
+        'pathological_details': [
+            {'region': 'Cerebral Hemispheres', 'finding': 'Normal signal intensity, no focal lesions', 'status': 'Normal'},
+            {'region': 'Ventricular System', 'finding': 'Midline, symmetrical, normal calibre', 'status': 'Normal'},
+            {'region': 'Posterior Fossa', 'finding': 'Brainstem and cerebellum normal', 'status': 'Normal'}
+        ],
+        'specialist_recommended': 'General Physician / Neurologist',
+        'specialist_qualification': 'MBBS or MD (General Medicine)',
+        'specialist_reason': 'Periodic preventive consultation and lifestyle guidance.',
+        'recommended_organ_3d': 'brain'
+    }
+
+
+def analyze_ct(text: str, filename: str = "") -> Dict[str, Any]:
+    """Analyzes Computed Tomography (CT) scans."""
+    txt = text.lower()
+
+    # Acute Appendicitis
+    if any(k in txt for k in ['appendicitis', 'appendix', 'appendicolith', 'iliac fossa', 'fat stranding']):
+        return {
+            'modality': 'ct_scan',
+            'modality_display': 'Contrast-Enhanced Abdominal CT (CECT)',
+            'condition_name': 'Acute Suppurative Appendicitis',
+            'affected_organ': 'intestines',
+            'organ_display': 'Appendix & Cecal Intestinal Region',
+            'severity': 'Severe',
+            'urgency': 'URGENT: General surgical evaluation within hours to prevent rupture',
+            'primary_finding': 'Dilated, non-compressible appendix (> 8 mm outer diameter) with marked peri-cecal fat stranding and wall hyperenhancement.',
+            'simple_explanation': {
+                'en': 'Your appendix is inflamed, swollen, and infected. This causes severe lower right abdominal pain, vomiting, and fever. Urgent surgery is usually required to prevent bursting.',
+                'hi': 'अपेंडिक्स में गंभीर सूजन और संक्रमण (अपेंडिसाइटिस) है। इससे पेट के निचले दाएं हिस्से में तेज दर्द होता है। तुरंत सर्जन से मिलें।',
+                'mr': 'अपेंडिक्सला तीव्र सूज व संसर्ग झाला आहे. यामुळे पोटाच्या उजव्या बाजूला तीव्र वेदना होतात; तातडीने शस्त्रक्रियेची गरज भासू शकते.'
+            },
+            'pathological_details': [
+                {'region': 'Vermiform Appendix', 'finding': 'Diameter 9.8 mm, mucosal hyperenhancement', 'status': 'Abnormal'},
+                {'region': 'Periappendiceal Tissue', 'finding': 'Prominent mesenteric fat stranding and localized fluid', 'status': 'Abnormal'},
+                {'region': 'Bowel Perforation', 'finding': 'No extraluminal air or abscess pocket seen', 'status': 'Normal'}
+            ],
+            'specialist_recommended': 'General & Laparoscopic Surgeon',
+            'specialist_qualification': 'MBBS + MS (General Surgery) or DNB Surgery',
+            'specialist_reason': 'Urgent laparoscopic appendectomy consultation to avert free perforation and peritonitis.',
+            'recommended_organ_3d': 'intestines'
+        }
+
+    # Renal / Ureteric Calculus (Kidney Stones)
+    if any(k in txt for k in ['calculus', 'stone', 'nephrolithiasis', 'ureter', 'hydronephrosis', 'caliectasis']):
+        return {
+            'modality': 'ct_scan',
+            'modality_display': 'Non-Contrast CT Kidney-Ureter-Bladder (NCCT KUB)',
+            'condition_name': 'Obstructive Ureteric / Renal Calculus (Kidney Stone)',
+            'affected_organ': 'kidneys',
+            'organ_display': 'Kidneys & Ureteric Urinary System',
+            'severity': 'Moderate',
+            'urgency': 'Consult Urologist for stone localization & pain relief',
+            'primary_finding': 'Radio-dense hyperdense calculus visualized in proximal/mid ureter causing upstream pelvicalyceal dilatation.',
+            'simple_explanation': {
+                'en': 'A kidney stone has formed and is blocking the tube connecting your kidney to your bladder, causing sharp flank/back pain and urine blockage.',
+                'hi': 'गुर्दे (किडनी) में पथरी बनी है जो मूत्र नली में रुकावट पैदा कर रही है, जिससे कमर और पेट में असहनीय दर्द हो सकता है।',
+                'mr': 'मूत्रपिंडात (किडनी) खडा (स्टोन) तयार झाला असून तो मूत्रमार्गात अडथळा आणत आहे, यामुळे तीव्र पोटदुखी व कंबरदुखी संभवते.'
+            },
+            'pathological_details': [
+                {'region': 'Right/Left Ureter', 'finding': 'Hyperdense focus measuring ~6.5 mm (approx 850 HU)', 'status': 'Abnormal'},
+                {'region': 'Renal Pelvis', 'finding': 'Moderate hydronephrosis with caliceal blunting', 'status': 'Abnormal'},
+                {'region': 'Contralateral Kidney', 'finding': 'Normal cortical thickness, no calculi', 'status': 'Normal'}
+            ],
+            'specialist_recommended': 'Urologist / Nephrologist',
+            'specialist_qualification': 'MBBS + MS + MCh (Urology) or DNB Urology',
+            'specialist_reason': 'Evaluation for medical expulsive therapy, shockwave lithotripsy (ESWL), or ureteroscopic laser extraction.',
+            'recommended_organ_3d': 'kidneys'
+        }
+
+    # Default CT
+    return {
+        'modality': 'ct_scan',
+        'modality_display': 'Computed Tomography (CT)',
+        'condition_name': 'Normal Diagnostic CT Evaluation',
+        'affected_organ': 'stomach',
+        'organ_display': 'Abdominal & Visceral Organs',
+        'severity': 'Normal',
+        'urgency': 'Routine clinical correlation',
+        'primary_finding': 'Solid organs (liver, spleen, pancreas, kidneys) demonstrate normal CT density and enhancement without focal masses.',
+        'simple_explanation': {
+            'en': 'The CT scan shows your internal organs are positioned normally with no abnormal growths, stones, or inflammation.',
+            'hi': 'सीटी स्कैन में सभी आंतरिक अंग पूरी तरह सामान्य, स्वस्थ और सुरक्षित पाए गए हैं।',
+            'mr': 'सीटी स्कॅनमध्ये शरीराचे सर्व अंतर्गत अवयव पूर्णपणे निरोगी आणि सामान्य असल्याचे आढळले आहे.'
+        },
+        'pathological_details': [
+            {'region': 'Parenchymal Organs', 'finding': 'Homogeneous attenuation throughout', 'status': 'Normal'},
+            {'region': 'Lymph Nodes', 'finding': 'No retroperitoneal adenopathy', 'status': 'Normal'},
+            {'region': 'Peritoneal Space', 'finding': 'No free fluid or collection', 'status': 'Normal'}
+        ],
+        'specialist_recommended': 'General Physician',
+        'specialist_qualification': 'MBBS or MD (General Medicine)',
+        'specialist_reason': 'General health monitoring and wellness advice.',
+        'recommended_organ_3d': 'stomach'
+    }
+
+
+def analyze_ultrasound(text: str, filename: str = "") -> Dict[str, Any]:
+    """Analyzes Abdominal and Pelvic Ultrasound (USG) reports."""
+    txt = text.lower()
+
+    # Fatty Liver (Hepatic Steatosis)
+    if any(k in txt for k in ['fatty liver', 'steatosis', 'hepatic echogenicity', 'hepatomegaly']):
+        grade = 'Grade 2' if 'grade 2' in txt or 'grade ii' in txt else 'Grade 1'
+        severity = 'Moderate' if grade == 'Grade 2' else 'Mild'
+        return {
+            'modality': 'ultrasound',
+            'modality_display': 'Abdominal Ultrasound (USG)',
+            'condition_name': f'Hepatic Steatosis ({grade} Fatty Liver)',
+            'affected_organ': 'liver',
+            'organ_display': 'Liver (Hepatic Parenchyma)',
+            'severity': severity,
+            'urgency': 'Gastroenterology / Lifestyle consultation recommended',
+            'primary_finding': f'Diffuse increase in hepatic parenchymal echogenicity with deep acoustic beam attenuation ({grade}).',
+            'simple_explanation': {
+                'en': 'Extra fat has accumulated inside your liver cells. In its early stages, this can be completely reversed through healthy diet, exercise, and avoiding alcohol or processed sugars.',
+                'hi': 'लिवर की कोशिकाओं में अतिरिक्त चर्बी (फैट) जमा हो गई है। सही खान-पान, व्यायाम और मीठा कम करके इसे पूरी तरह ठीक किया जा सकता है।',
+                'mr': 'लिव्हरच्या पेशींमध्ये अतिरिक्त चरबी साचली आहे (फॅटी लिव्हर). योग्य आहार, नियमित व्यायाम व वजनावर नियंत्रण ठेवून हा आजार पूर्णपणे बरा करता येतो.'
+            },
+            'pathological_details': [
+                {'region': 'Liver Size', 'finding': 'Mildly enlarged liver span (~15.8 cm, hepatomegaly)', 'status': 'Mild'},
+                {'region': 'Hepatic Parenchyma', 'finding': 'Diffusely increased bright echoes with posterior attenuation', 'status': 'Abnormal'},
+                {'region': 'Intrahepatic Ducts', 'finding': 'No biliary dilatation seen', 'status': 'Normal'},
+                {'region': 'Portal Vein', 'finding': 'Normal calibre and hepatopetal flow', 'status': 'Normal'}
+            ],
+            'specialist_recommended': 'Gastroenterologist / Hepatologist',
+            'specialist_qualification': 'MBBS + MD + DM (Gastroenterology) or DNB',
+            'specialist_reason': 'Assessment of liver enzymes (ALT/AST), dietary modification counseling, and metabolic risk factor management.',
+            'recommended_organ_3d': 'liver'
+        }
+
+    # Gallstones (Cholelithiasis)
+    if any(k in txt for k in ['cholelithiasis', 'gallbladder', 'gall stone', 'acoustic shadow']):
+        return {
+            'modality': 'ultrasound',
+            'modality_display': 'Hepatobiliary Ultrasound (USG)',
+            'condition_name': 'Cholelithiasis (Gallbladder Stones)',
+            'affected_organ': 'liver',
+            'organ_display': 'Gallbladder & Biliary Tree',
+            'severity': 'Moderate',
+            'urgency': 'Consult general surgeon for symptomatic evaluation',
+            'primary_finding': 'Intraluminal echogenic foci visualized within the gallbladder lumen casting prominent posterior acoustic shadowing.',
+            'simple_explanation': {
+                'en': 'Solid crystalline stones have formed in your gallbladder. If they block bile drainage, they cause severe right upper abdominal pain after oily meals.',
+                'hi': 'पित्ताशय (गॉलब्लेडर) में पथरी पाई गई है। तला-भुना खाने के बाद पेट के ऊपरी हिस्से में दर्द हो सकता है।',
+                'mr': 'पित्ताशयामध्ये (Gallbladder) खडे झाले आहेत (पित्ताशयातील खडे). तेलकट अन्न खाल्यानंतर पोटात कळा येणे संभवते.'
+            },
+            'pathological_details': [
+                {'region': 'Gallbladder Lumen', 'finding': 'Multiple mobile echogenic calculi largest measuring 11 mm', 'status': 'Abnormal'},
+                {'region': 'Gallbladder Wall', 'finding': 'Normal thickness (< 3 mm), no acute pericholecystic fluid', 'status': 'Normal'},
+                {'region': 'Common Bile Duct', 'finding': 'Normal diameter (4.2 mm) without choledocholithiasis', 'status': 'Normal'}
+            ],
+            'specialist_recommended': 'General & Laparoscopic Surgeon',
+            'specialist_qualification': 'MBBS + MS (General Surgery)',
+            'specialist_reason': 'Evaluation for elective laparoscopic cholecystectomy or symptomatic medical observation.',
+            'recommended_organ_3d': 'liver'
+        }
+
+    # Default USG
+    return {
+        'modality': 'ultrasound',
+        'modality_display': 'Abdominopelvic Ultrasound',
+        'condition_name': 'Normal Abdominal Sonogram',
+        'affected_organ': 'liver',
+        'organ_display': 'Abdominal Cavity',
+        'severity': 'Normal',
+        'urgency': 'Routine health maintenance',
+        'primary_finding': 'All abdominal viscera (liver, kidneys, spleen, pancreas, urinary bladder) within normal size and echotexture.',
+        'simple_explanation': {
+            'en': 'Your ultrasound scan looks completely normal. No stones, cysts, fatty changes, or fluid collections were seen.',
+            'hi': 'सोनोग्राफी (अल्ट्रासाउंड) में पेट के सभी अंग पूरी तरह स्वस्थ और सामान्य पाए गए हैं।',
+            'mr': 'सोनोग्राफी तपासणीत पोटातील सर्व अवयव पूर्णपणे निरोगी आणि व्यवस्थित आढळले आहेत.'
+        },
+        'pathological_details': [
+            {'region': 'Liver & Gallbladder', 'finding': 'Normal echogenicity and wall thickness', 'status': 'Normal'},
+            {'region': 'Bilateral Kidneys', 'finding': 'Normal cortical thickness, no stones', 'status': 'Normal'},
+            {'region': 'Pelvic Organs', 'finding': 'No free fluid in pouch of Douglas', 'status': 'Normal'}
+        ],
+        'specialist_recommended': 'General Physician',
+        'specialist_qualification': 'MBBS or MD (General Medicine)',
+        'specialist_reason': 'Routine health check-up and balanced lifestyle maintenance.',
+        'recommended_organ_3d': 'liver'
+    }
+
+
+def analyze_ecg(text: str, filename: str = "") -> Dict[str, Any]:
+    """Analyzes Electrocardiogram (ECG / EKG) reports and rhythm strips."""
+    txt = text.lower()
+
+    # Acute STEMI / Myocardial Infarction (Critical Emergency)
+    if any(k in txt for k in ['st elevation', 'stemi', 'hyperacute', 'myocardial infarction', 'anterior wall', 'inferior wall']):
+        return {
+            'modality': 'ecg',
+            'modality_display': '12-Lead Electrocardiogram (ECG)',
+            'condition_name': 'Acute ST-Elevation Myocardial Infarction (Heart Attack)',
+            'affected_organ': 'heart',
+            'organ_display': 'Heart (Coronary Circulation)',
+            'severity': 'Critical',
+            'urgency': 'CRITICAL EMERGENCY: Call 108 immediately! Rush to nearest Cath Lab / Cardiac ICU!',
+            'primary_finding': 'Significant convex ST-segment elevation (> 2 mm) with reciprocal ST depression indicating acute transmural myocardial ischemia.',
+            'simple_explanation': {
+                'en': 'The ECG shows a critical lack of blood flow and oxygen to your heart muscle (Heart Attack). This requires immediate emergency hospitalization and clot-busting or stent treatment within minutes!',
+                'hi': 'ईसीजी में दिल के दौरे (हार्ट अटैक) का स्पष्ट संकेत है! यह जानलेवा स्थिति है, तुरंत 108 पर एम्बुलेंस बुलाएं और कार्डियक अस्पताल पहुंचें!',
+                'mr': 'ईसीजी तपासणीत तीव्र हृदयविकाराचा झटका (Heart Attack) स्पष्टपणे दिसत आहे. एका क्षणाचाही विलंब न करता ताबडतोब 108 वर फोन करून रुग्णालयात दाखल व्हा!'
+            },
+            'pathological_details': [
+                {'region': 'ST-T Segments', 'finding': 'Significant elevation in V1-V4 with reciprocal depression in II, III, aVF', 'status': 'Critical'},
+                {'region': 'Heart Rate', 'finding': 'Sinus tachycardia (108 bpm)', 'status': 'Abnormal'},
+                {'region': 'Rhythm', 'finding': 'Acute transmural ischemic pattern', 'status': 'Critical'}
+            ],
+            'specialist_recommended': 'Interventional Cardiologist',
+            'specialist_qualification': 'MBBS + MD + DM (Cardiology) / FACC',
+            'specialist_reason': 'Emergency primary percutaneous coronary intervention (angioplasty / stenting) or thrombolytic therapy.',
+            'recommended_organ_3d': 'heart'
+        }
+
+    # Cardiac Arrhythmia / Atrial Fibrillation
+    if any(k in txt for k in ['atrial fibrillation', 'afib', 'arrhythmia', 'irregular', 'absent p waves', 'fibrillatory']):
+        return {
+            'modality': 'ecg',
+            'modality_display': '12-Lead Electrocardiogram (ECG)',
+            'condition_name': 'Atrial Fibrillation (Cardiac Arrhythmia)',
+            'affected_organ': 'heart',
+            'organ_display': 'Heart (Atrial Chambers)',
+            'severity': 'Severe',
+            'urgency': 'Urgent cardiology evaluation for stroke risk reduction',
+            'primary_finding': 'Irregularly irregular R-R intervals with absent P waves and fine baseline fibrillatory waves.',
+            'simple_explanation': {
+                'en': 'Your heart is beating with an irregular and often fast rhythm. This can cause palpitations and increases the risk of blood clots traveling to the brain.',
+                'hi': 'दिल की धड़कन की लय अनियमित (अतालता) हो गई है। इससे दिल तेजी से धड़कता है और खून का थक्का जमने का खतरा बढ़ जाता है।',
+                'mr': 'हृदयाचे ठोके अनियमित पडत आहेत (Atrial Fibrillation). यामुळे छातीत धडधड होणे व रक्ताची गाठ तयार होण्याचा धोका वाढतो.'
+            },
+            'pathological_details': [
+                {'region': 'P Waves', 'finding': 'Absent, replaced by fibrillatory waves', 'status': 'Abnormal'},
+                {'region': 'R-R Intervals', 'finding': 'Completely irregular rhythm', 'status': 'Abnormal'},
+                {'region': 'Ventricular Response', 'finding': 'Controlled rate (~88 bpm)', 'status': 'Mild'}
+            ],
+            'specialist_recommended': 'Cardiologist / Electrophysiologist',
+            'specialist_qualification': 'MBBS + MD + DM (Cardiology)',
+            'specialist_reason': 'Rate/rhythm control medications, echocardiogram to rule out atrial clot, and anticoagulation therapy.',
+            'recommended_organ_3d': 'heart'
+        }
+
+    # Normal Sinus Rhythm
+    return {
+        'modality': 'ecg',
+        'modality_display': '12-Lead Electrocardiogram (ECG)',
+        'condition_name': 'Normal Sinus Rhythm',
+        'affected_organ': 'heart',
+        'organ_display': 'Heart (Electrical Conduction)',
+        'severity': 'Normal',
+        'urgency': 'Routine preventive cardiovascular health',
+        'primary_finding': 'Regular sinus rhythm with normal P-wave morphology, PR interval (150 ms), narrow QRS complex (82 ms), and normal repolarization.',
+        'simple_explanation': {
+            'en': 'Your ECG is completely normal. The heart is beating at a healthy, steady pace with normal electrical conduction.',
+            'hi': 'आपका ईसीजी बिल्कुल सामान्य है। दिल की धड़कन और बिजली का प्रवाह पूरी तरह स्वस्थ है।',
+            'mr': 'तुमचा ईसीजी पूर्णपणे सामान्य आहे. हृदयाचे ठोके आणि रक्ताभिसरणाची गती अत्यंत निरोगी आहे.'
+        },
+        'pathological_details': [
+            {'region': 'Heart Rate', 'finding': '72 bpm (Normal 60-100 bpm)', 'status': 'Normal'},
+            {'region': 'PR Interval', 'finding': '152 ms (Normal 120-200 ms)', 'status': 'Normal'},
+            {'region': 'QRS Duration', 'finding': '84 ms (Normal < 100 ms)', 'status': 'Normal'},
+            {'region': 'ST-T Waves', 'finding': 'Isoelectric ST segment without T-wave inversion', 'status': 'Normal'}
+        ],
+        'specialist_recommended': 'General Physician',
+        'specialist_qualification': 'MBBS or MD (General Medicine)',
+        'specialist_reason': 'Routine wellness monitoring and cardiovascular fitness.',
+        'recommended_organ_3d': 'heart'
+    }
+
+
+def build_comprehensive_biomarker_explanation(
+    affected_organ: str,
+    condition_name: str,
+    abnormal_parameters: List[Dict[str, Any]],
+    all_parameters: List[Dict[str, Any]],
+    specialist: str,
+    severity: str
+) -> Tuple[Dict[str, str], Dict[str, Any], str]:
+    """
+    Constructs an easy, thorough, multi-section clinical explanation (NOT a one-line string).
+    Breaks down bodily mechanisms with physical analogies, patient values vs safe ranges,
+    physical symptoms to monitor, wholesome local nutrition (foods to eat vs avoid),
+    daily lifestyle/hydration targets, and empowered questions to ask the doctor.
+    Supports English, Hindi, and Marathi.
+    """
+    total_count = len(all_parameters)
+    abnormal_count = len(abnormal_parameters)
+
+    # CASE 1: No biomarkers detected (e.g. image uploaded without OCR or blank text)
+    if total_count == 0:
+        ocr_status = "manual_verification_required"
+        overview_en = (
+            "We have received your medical report document. Because automated local image text extraction was unable "
+            "to parse the exact numeric values from this photo, please enter or confirm your key test numbers "
+            "(such as Calcium, Blood Sugar, Creatinine, or Hemoglobin) in the Quick Biomarker Entry form below.\n\n"
+            "Once entered, you will immediately see your exact 3D anatomical organ twin highlighting the localized body part "
+            "along with a comprehensive specialist breakdown."
+        )
+        overview_hi = (
+            "आपकी मेडिकल रिपोर्ट प्राप्त हो गई है। फोटो से स्वचालित रूप से संख्याओं को पढ़ने में समस्या आई है। "
+            "कृपया नीचे दिए गए क्विक एंट्री फॉर्म में अपने मुख्य टेस्ट मान (जैसे कैल्शियम, ब्लड शुगर, क्रिएटिनिन, या हीमोग्लोबिन) दर्ज करें।\n\n"
+            "दर्ज करते ही आपको तुरंत 3D शरीर मॉडल और विस्तृत डॉक्टर सलाह मिल जाएगी।"
+        )
+        overview_mr = (
+            "तुमची वैद्यकीय रिपोर्ट प्राप्त झाली आहे. फोटोमधील आकडे स्वयंचलितपणे वाचता आले नाहीत. "
+            "3D शरीराचा अचूक नकाशा आणि सविस्तर डॉक्टरी मार्गदर्शन मिळवण्यासाठी कृपया खालील क्विक एंट्री फॉर्ममध्ये "
+            "तुमच्या चाचणीचे आकडे (उदा. कॅल्शियम, शुगर, क्रिएटिनिन, हिमोग्लोबिन) नोंदवा."
+        )
+
+        simple_exp = {
+            'en': overview_en,
+            'hi': overview_hi,
+            'mr': overview_mr
+        }
+
+        comprehensive = {
+            'en': {
+                'status': 'verification_needed',
+                'overview': overview_en,
+                'organ_analogy': 'Your biological twin requires verified biomarker numbers to calibrate 3D organ physiology.',
+                'what_happened': 'Document uploaded; waiting for patient verification of biomarker values.',
+                'abnormal_findings': [],
+                'symptoms': ['Please enter your lab values to generate a personalized symptom checklist.'],
+                'foods_to_eat': ['Whole grains, seasonal fruits, fresh vegetables, and 2.5L clean water daily.'],
+                'foods_to_avoid': ['Ultra-processed junk food, excessive refined sugars, and high-sodium packaged snacks.'],
+                'lifestyle_routine': ['Stay hydrated with 2.5 to 3 liters of water daily.', 'Walk for 30 minutes every day.'],
+                'doctor_questions': [
+                    'What routine annual tests are recommended for my age group?',
+                    'Are my previous test results stable?',
+                    'Should I begin any preventative vitamin supplementation?'
+                ]
+            },
+            'hi': {
+                'status': 'verification_needed',
+                'overview': overview_hi,
+                'organ_analogy': '3D शरीर मॉडल को सक्रिय करने के लिए आपकी जांच रिपोर्ट के सही मान आवश्यक हैं।',
+                'what_happened': 'दस्तावेज़ प्राप्त हुआ; मापदंडों की पुष्टि की प्रतीक्षा है।',
+                'abnormal_findings': [],
+                'symptoms': ['कृपया लक्षण सूची प्राप्त करने के लिए अपनी टेस्ट वैल्यू दर्ज करें।'],
+                'foods_to_eat': ['साबुत अनाज, ताजे मौसमी फल, हरी सब्जियां और पर्याप्त पानी।'],
+                'foods_to_avoid': ['तली-भुनी चीजें, अत्यधिक चीनी और पैकेज्ड नमकीन स्नैक्स।'],
+                'lifestyle_routine': ['रोजाना 2.5 से 3 लीटर पानी पिएं।', 'रोजाना 30 मिनट टहलें।'],
+                'doctor_questions': [
+                    'मेरी उम्र के अनुसार कौन से वार्षिक टेस्ट जरूरी हैं?',
+                    'क्या मुझे कोई विटामिन सप्लीमेंट लेना चाहिए?'
+                ]
+            },
+            'mr': {
+                'status': 'verification_needed',
+                'overview': overview_mr,
+                'organ_analogy': '3D शरीराचा नकाशा अचूक दिसण्यासाठी चाचणीतील योग्य आकडे आवश्यक आहेत.',
+                'what_happened': 'रिपोर्ट प्राप्त झाली; तपासणी घटक नोंदीची प्रतीक्षा आहे.',
+                'abnormal_findings': [],
+                'symptoms': ['वैयक्तिक लक्षणे जाणून घेण्यासाठी कृपया तपासणी घटक नोंदवा.'],
+                'foods_to_eat': ['धान्ये, ताजी फळे, हिरव्या पालेभाज्या आणि भरपूर पाणी.'],
+                'foods_to_avoid': ['तळलेले पदार्थ, जास्त साखर आणि जंक फूड.'],
+                'lifestyle_routine': ['दररोज २.५ ते ३ लिटर पाणी प्या.', 'रोज ३० मिनिटे वेगाने चाला.'],
+                'doctor_questions': [
+                    'माझ्या वयानुसार कोणत्या नियमित तपासण्या कराव्यात?',
+                    'मला व्हिटॅमिनची औषधे घेण्याची गरज आहे का?'
+                ]
+            }
+        }
+        return simple_exp, comprehensive, ocr_status
+
+    # CASE 2: All parameters are normal
+    if abnormal_count == 0:
+        ocr_status = "success"
+        overview_en = (
+            f"Great news! All {total_count} evaluated clinical biomarkers are within healthy, optimal physiological reference intervals.\n\n"
+            "Your organ systems are currently functioning in harmonious metabolic balance. To sustain this optimal health profile, "
+            "continue your balanced whole-foods nutrition, maintain daily hydration, and engage in regular physical activity."
+        )
+        overview_hi = (
+            f"शुभ समाचार! जांच किए गए सभी {total_count} रक्त मापदंड पूरी तरह सामान्य और सुरक्षित सीमा के भीतर हैं।\n\n"
+            "आपके शरीर के सभी अंग स्वस्थ और संतुलित तरीके से काम कर रहे हैं। इस अच्छे स्वास्थ्य को बनाए रखने के लिए संतुलित आहार, "
+            "नियमित व्यायाम और पर्याप्त पानी का सेवन जारी रखें।"
+        )
+        overview_mr = (
+            f"आनंदाची बातमी! तपासणी केलेले सर्व {total_count} घटक सुरक्षित आणि निरोगी मर्यादेत आहेत.\n\n"
+            "तुमचे सर्व अवयव अत्यंत सुस्थितीत कार्य करत आहेत. हे उत्तम आरोग्य टिकवून ठेवण्यासाठी सकस आहार, "
+            "नियमित व्यायाम आणि भरपूर पाण्याचे सेवन सुरू ठेवा."
+        )
+
+        simple_exp = {
+            'en': overview_en,
+            'hi': overview_hi,
+            'mr': overview_mr
+        }
+
+        comprehensive = {
+            'en': {
+                'status': 'optimal',
+                'overview': overview_en,
+                'organ_analogy': 'Your biological systems are operating like a well-tuned engine with optimal fluid and fuel regulation.',
+                'what_happened': f'All {total_count} biomarkers evaluated are within normal clinical intervals.',
+                'abnormal_findings': [],
+                'symptoms': ['No pathological variances detected. Maintain general wellness and vitality.'],
+                'foods_to_eat': [
+                    'Fresh seasonal fruits (apples, papayas, citrus)',
+                    'High-fiber vegetables and whole lentils/sprouts',
+                    'Nuts and seeds (almonds, walnuts, flaxseeds)',
+                    'Adequate clean hydration (2.5 to 3 liters daily)'
+                ],
+                'foods_to_avoid': [
+                    'Excessive refined white sugar and sweetened beverages',
+                    'Trans fats, reheated cooking oils, and deep-fried fast foods',
+                    'High-sodium packaged snacks and processed foods'
+                ],
+                'lifestyle_routine': [
+                    'Hydration: Drink 2.5 to 3 liters of water throughout the day.',
+                    'Exercise: 30 to 45 minutes of brisk walking or aerobic movement 5 days a week.',
+                    'Sleep: 7 to 8 hours of consistent, restorative sleep every night.',
+                    'Routine Check: Repeat preventive annual health profiling in 12 months.'
+                ],
+                'doctor_questions': [
+                    'Are there any specific lifestyle modifications recommended for my age group?',
+                    'When should my next routine preventative health checkup take place?',
+                    'Are my vaccine boosters and wellness screenings up to date?'
+                ]
+            },
+            'hi': {
+                'status': 'optimal',
+                'overview': overview_hi,
+                'organ_analogy': 'आपका शरीर एक अच्छी तरह से काम करने वाले सुचारु तंत्र की तरह पूरी तरह स्वस्थ है।',
+                'what_happened': f'जांच किए गए सभी {total_count} मापदंड सामान्य सीमा में हैं।',
+                'abnormal_findings': [],
+                'symptoms': ['कोई बीमारी का संकेत नहीं। ऊर्जा और ताजगी बनाए रखें।'],
+                'foods_to_eat': ['ताजे मौसमी फल', 'हरी पत्तेदार सब्जियां और दालें', 'बादाम और अखरोट', 'रोज 2.5-3 लीटर पानी'],
+                'foods_to_avoid': ['अधिक चीनी व कोल्ड ड्रिंक्स', 'तला-भुना खाना और जंक फूड', 'अत्यधिक नमक वाले स्नैक्स'],
+                'lifestyle_routine': [
+                    'पानी: रोजाना 2.5 से 3 लीटर पानी पिएं।',
+                    'व्यायाम: हफ्ते में 5 दिन 30-45 मिनट तेज गति से टहलें।',
+                    'नींद: 7-8 घंटे की गहरी नींद लें।',
+                    'वार्षिक जांच: अगले 12 महीनों में नियमित चेकअप कराएं।'
+                ],
+                'doctor_questions': [
+                    'क्या मुझे वर्तमान आहार में कोई बदलाव करने की जरूरत है?',
+                    'मुझे अगली नियमित जांच कब करानी चाहिए?'
+                ]
+            },
+            'mr': {
+                'status': 'optimal',
+                'overview': overview_mr,
+                'organ_analogy': 'तुमचे शरीर एका उत्तम व निरोगी यंत्रणेसारखे संतुलितपणे कार्य करत आहे.',
+                'what_happened': f'तपासणीतील सर्व {total_count} घटक सुरक्षित मर्यादेत आहेत.',
+                'abnormal_findings': [],
+                'symptoms': ['कोणताही दोष आढळलेला नाही. आरोग्य उत्तम आहे.'],
+                'foods_to_eat': ['ताजी फळे व पालेभाज्या', 'कडधान्ये व डाळी', 'बदाम आणि अक्रोड', 'दररोज २.५-३ लिटर पाणी'],
+                'foods_to_avoid': ['जास्त साखर व गोड पदार्थ', 'तळलेले व तेलकट अन्न', 'खारट पदार्थ व वेफर्स'],
+                'lifestyle_routine': [
+                    'पाणी: दररोज २.५ ते ३ लिटर पाणी प्या.',
+                    'व्यायाम: रोज ३० ते ४५ मिनिटे वेगाने चाला.',
+                    'झोप: ७ ते ८ तास शांत झोप घ्या.',
+                    'वार्षिक तपासणी: पुढील वर्षी पुन्हा नियमित तपासणी करा.'
+                ],
+                'doctor_questions': [
+                    'माझे आरोग्य उत्तम राहण्यासाठी आहारात काही विशेष बदल करावेत का?',
+                    'पुढील वार्षिक तपासणी कधी करावी?'
+                ]
+            }
+        }
+        return simple_exp, comprehensive, ocr_status
+
+    # CASE 3: Abnormal parameters detected - Build rich organ-specific clinical deep-dive
+    ocr_status = "success"
+
+    # Clinical Organ Content Library
+    ORGAN_KNOWLEDGE = {
+        'bones': {
+            'organ_name': {'en': 'Skeletal System (Bones & Joints)', 'hi': 'कंकाल तंत्र (हड्डियां व जोड़)', 'mr': 'हाडे व सांगाडा (अस्थी संस्था)'},
+            'analogy': {
+                'en': 'Think of your skeleton as the living steel-and-concrete foundation of a skyscraper. Bones are not dry calcium stones—they are dynamic, honeycomb living matrices that constantly break down old bone and build fresh bone using Calcium, Phosphorus, and Vitamin D3 as the essential bricks and mortar.',
+                'hi': 'अपनी हड्डियों को किसी इमारत की मजबूत नींव की तरह समझें। हड्डियां कोई बेजान ढांचा नहीं हैं, बल्कि यह जीवित कोशिकाएं हैं जो लगातार नई हड्डी बनाती हैं। कैल्शियम, फॉस्फोरस और विटामिन D3 इस ढांचे की ईंट और सीमेंट की तरह काम करते हैं।',
+                'mr': 'आपली हाडे म्हणजे शरीराचा जिवंत पाया आणि सांगाडा आहे. हाडे निर्जीव नसून ती सतत जुनी झीज भरून काढून नवीन पेशी तयार करत असतात. कॅल्शियम, फॉस्फरस आणि व्हिटॅमिन D3 हे या हाडांच्या रचनेचे मुख्य घटक (विटा व सिमेंट) आहेत.'
+            },
+            'mechanism': {
+                'en': 'Your blood tests show an imbalance in your skeletal mineral markers (such as Calcium, Vitamin D3, or Alkaline Phosphatase). When circulating calcium is low or bone turnover enzyme (ALP) is altered, the body is forced to "borrow" calcium from your bones to maintain blood levels, which gradually thins out your bone density (osteopenia/osteoporosis risk) and strains your joints.',
+                'hi': 'आपकी जांच में हड्डियों के प्रमुख खनिजों (जैसे कैल्शियम, विटामिन D3, या अल्कलाइन फॉस्फेटेस) में असंतुलन मिला है। जब खून में कैल्शियम कम होता है, तो शरीर हड्डियों से कैल्शियम खींचने लगता है। इससे हड्डियां धीरे-धीरे कमजोर व भुरभुरी होने लगती हैं और जोड़ों में दर्द बढ़ता है।',
+                'mr': 'तपासणीत हाडांच्या खनिजांमध्ये (कॅल्शियम, व्हिटॅमिन D3, किंवा अल्कलाईन फॉस्फेटेस) असंतुलन आढळले आहे. रक्तात कॅल्शियम कमी पडल्यास शरीर हाडांमधून कॅल्शियम शोषू लागते, ज्यामुळे हाडांची घनता कमी होऊन ती ठिसूळ होतात आणि सांधेदुखी उद्भवते.'
+            },
+            'symptoms': {
+                'en': [
+                    'Aching bones, lower back stiffness, or persistent joint discomfort',
+                    'Sudden muscle twitches, tingling sensations, or nocturnal leg cramps',
+                    'General tiredness, low physical stamina, and muscle weakness',
+                    'Weak, fragile, or easily brittle fingernails',
+                    'Difficulty climbing stairs or standing comfortably for long durations'
+                ],
+                'hi': [
+                    'हड्डियों और जोड़ों में दर्द या कमर में लगातार अकड़न',
+                    'मांसपेशियों में खिंचाव, ऐंठन या रात में पैरों में क्रैम्प',
+                    'कमजोरी, जल्दी थकान होना और चलने-फिरने में दर्द',
+                    'नाखूनों का कमजोर होकर जल्दी टूटना',
+                    'सीढ़ियां चढ़ने में परेशानी या घुटनों में कमजोरी'
+                ],
+                'mr': [
+                    'हाडे आणि सांध्यांमध्ये सतत दुखणे किंवा कंबरदुखी',
+                    'स्नायूंना मुंग्या येणे किंवा रात्री पायात गोळे येणे (क्रॅम्प्स)',
+                    'सतत थकवा आणि स्नायूंमधील ताकद कमी होणे',
+                    'नखे ठिसूळ होऊन सहज तुटणे',
+                    'जिने चढताना किंवा जास्त वेळ उभे राहताना त्रास होणे'
+                ]
+            },
+            'foods_to_eat': {
+                'en': [
+                    'Ragi (Finger Millet) — exceptionally rich in plant-based calcium (up to 340mg per 100g)',
+                    'White Sesame Seeds (Til) and Roasted Almonds',
+                    'Low-fat Milk, Curd/Yogurt, and Fresh Paneer',
+                    'Dark Leafy Greens: Spinach (Palak), Fenugreek (Methi), and Drumstick leaves (Moringa)',
+                    'Vitamin D fortified milk, egg yolks, or sun-dried mushrooms'
+                ],
+                'hi': [
+                    'रागी (मड़ुआ) — प्राकृतिक कैल्शियम का सर्वोत्तम स्रोत (प्रति 100 ग्राम 340 मिलीग्राम)',
+                    'सफेद तिल और भुने हुए बादाम',
+                    'गाय का दूध, ताजा दही और पनीर',
+                    'हरी पत्तेदार सब्जियां: पालक, मेथी और सहजन (मोरिंगा) के पत्ते',
+                    'विटामिन D युक्त दूध, अंडे का पीला भाग और मशरूम'
+                ],
+                'mr': [
+                    'नाचणी (रागी) — कॅल्शियमचा उत्कृष्ट नैसर्गिक स्रोत (१०० ग्रॅममध्ये ३४० मिग्रॅ)',
+                    'पांढरे तीळ आणि बदाम',
+                    'दूध, ताजे दही आणि पनीर',
+                    'हिरव्या पालेभाज्या: पालक, मेथी आणि शेवग्याची पाने',
+                    'व्हिटॅमिन D समृद्ध अंडी, दूध आणि मशरूम'
+                ]
+            },
+            'foods_to_avoid': {
+                'en': [
+                    'Excessive carbonated colas and dark sodas (phosphoric acid leaches calcium from bones)',
+                    'Heavy caffeine and energy drinks (increases urinary calcium loss)',
+                    'High-sodium packaged chips, papads, and processed snacks',
+                    'Excessive alcohol and smoking (inhibits bone-building osteoblast cells)'
+                ],
+                'hi': [
+                    'कोल्ड ड्रिंक्स और सोडा (फॉस्फोरिक एसिड हड्डियों से कैल्शियम खींचता है)',
+                    'अत्यधिक चाय और कॉफी (मूत्र के माध्यम से कैल्शियम बाहर निकलता है)',
+                    'अधिक नमक वाले चिप्स, पापड़ और पैकेज्ड स्नैक्स',
+                    'शराब और धूम्रपान (हड्डियों की नई कोशिकाओं को नुकसान पहुंचाते हैं)'
+                ],
+                'mr': [
+                    'कोल्ड ड्रिंक्स आणि सोडा (यातील ॲसिड हाडांमधील कॅल्शियम नष्ट करते)',
+                    'अतिप्रमाणात चहा व कॉफी (कॅल्शियम लघवीवाटे बाहेर टाकले जाते)',
+                    'जास्त मिठाचे पॅकेट फूड, पापड आणि वेफर्स',
+                    'मद्यपान व धूम्रपान (हाडांच्या वाढीस घातक)'
+                ]
+            },
+            'lifestyle': {
+                'en': [
+                    'Sunlight Exposure: 20-30 minutes of gentle morning sunlight (8 AM - 10 AM) with arms/face exposed to trigger natural skin Vitamin D3 synthesis.',
+                    'Weight-Bearing Exercise: 30 minutes of brisk walking or light stair climbing daily to stimulate bone density remodeling.',
+                    'Hydration: Drink 2.5 to 3 liters of clean water daily to assist mineral metabolism.',
+                    'Posture: Avoid slouching; keep spine erect while sitting and working.'
+                ],
+                'hi': [
+                    'धूप का सेवन: सुबह 8 से 10 बजे के बीच 20-30 मिनट हल्की धूप लें ताकि शरीर खुद विटामिन D3 बना सके।',
+                    'नियमित चलना: रोजाना 30 मिनट तेज चाल से चलें, इससे हड्डियों की मजबूती बढ़ती है।',
+                    'पानी: रोजाना 2.5 से 3 लीटर पानी पिएं।',
+                    'उचित मुद्रा: रीढ़ की हड्डी को सीधा रखें और झुककर बैठने से बचें।'
+                ],
+                'mr': [
+                    'सकाळचे कोवळे ऊन: सकाळी ८ ते १० दरम्यान २०-३० मिनिटे अंगावर कोवळे ऊन घ्या, यामुळे शरीरात नैसर्गिक व्हिटॅमिन D3 तयार होते.',
+                    'नियमित चालणे: रोज ३० मिनिटे वेगाने चालल्याने हाडे मजबूत होतात.',
+                    'भरपूर पाणी: दररोज २.५ ते ३ लिटर पाणी प्या.',
+                    'बसण्याची पद्धत: पाठ ताठ ठेवून बसा, वाकून बसणे टाळा.'
+                ]
+            },
+            'doctor_questions': {
+                'en': [
+                    '1. Do I need a DEXA bone density scan to assess my T-score and osteoporosis risk?',
+                    '2. Should I start a clinical course of Vitamin D3 (e.g., 60,000 IU weekly) and elemental calcium?',
+                    '3. Are my kidneys and parathyroid glands balancing my calcium levels properly?',
+                    '4. When should we re-test my serum calcium, Vitamin D, and ALP levels?'
+                ],
+                'hi': [
+                    '1. क्या मुझे हड्डियों के घनत्व की जांच (DEXA स्कैन) कराने की आवश्यकता है?',
+                    '2. क्या मुझे विटामिन D3 (60,000 IU) और कैल्शियम सप्लीमेंट शुरू करना चाहिए?',
+                    '3. क्या मेरे गुर्दे और थायरॉयड/पैराथायरॉयड ग्रंथियां कैल्शियम को सही तरीके से संतुलित कर रही हैं?',
+                    '4. मुझे दोबारा यह टेस्ट कब कराना चाहिए?'
+                ],
+                'mr': [
+                    '1. मला हाडांच्या घनतेची तपासणी (DEXA Scan) करण्याची गरज आहे का?',
+                    '2. मी व्हिटॅमिन D3 (उदा. आठवड्यातून ६०,००० IU) आणि कॅल्शियमच्या गोळ्या सुरू कराव्यात का?',
+                    '3. माझ्या किडनी आणि इतर ग्रंथी कॅल्शियमचे प्रमाण योग्य प्रकारे राखत आहेत का?',
+                    '4. मला पुन्हा रक्ताची तपासणी कधी करावी लागेल?'
+                ]
+            }
+        },
+        'kidneys': {
+            'organ_name': {'en': 'Kidneys (Renal Filtration)', 'hi': 'गुर्दे (किडनी)', 'mr': 'मूत्रपिंड (किडनी)'},
+            'analogy': {
+                'en': 'Think of your kidneys as your body master water purification and dialysis plant. Every single minute, your two kidneys filter about 1.2 liters of blood through over one million microscopic filtration units called nephrons, removing toxic waste (creatinine, urea, uric acid) into urine while balancing essential fluids and blood pressure.',
+                'hi': 'अपने गुर्दों (किडनी) को शरीर का सबसे बड़ा जल शोधन संयंत्र (वॉटर फिल्टर प्लांट) समझें। हर मिनट आपकी दोनों किडनियां लाखों सूक्ष्म फिल्टरों (नेफ्रॉन्स) से लगभग 1.2 लीटर खून को साफ करती हैं। यह विषाक्त अपशिष्ट (क्रिएटिनिन, यूरिया) को पेशाब के रास्ते बाहर निकालती हैं।',
+                'mr': 'आपल्या दोन्ही किडन्या म्हणजे शरीराचा २४ तास चालणारा नैसर्गिक वॉटर फिल्टर आहे. दर मिनिटाला किडन्या लाखो सूक्ष्म चाळण्यांमधून (नेफ्रॉन्स) रक्त गाळतात आणि शरीरातील विषारी घटक (क्रिएटिनिन, युरिया) लघवीवाटे बाहेर टाकतात.'
+            },
+            'mechanism': {
+                'en': 'Your report indicates elevated kidney biomarkers (such as Creatinine, Blood Urea, or Uric Acid). When kidneys experience stress, reduced blood flow, or cellular strain, their filtration efficiency slows down. As a result, waste products that should have been cleared out begin to linger and accumulate in your bloodstream.',
+                'hi': 'आपकी रिपोर्ट में किडनी के मापदंडों (जैसे क्रिएटिनिन, ब्लड यूरिया, या यूरिक एसिड) में वृद्धि देखी गई है। जब किडनियों पर दबाव पड़ता है या पानी की कमी होती है, तो उनकी छनाई की गति धीमी हो जाती है और अपशिष्ट तत्व खून में जमा होने लगते हैं।',
+                'mr': 'तुमच्या रिपोर्टमध्ये किडनीचे घटक (क्रिएटिनिन, युरिया, किंवा युरिक ॲसिड) वाढलेले दिसत आहेत. किडनीच्या गाळणी प्रक्रियेवर ताण आल्यामुळे विषारी घटक रक्तात साचू लागले आहेत.'
+            },
+            'symptoms': {
+                'en': [
+                    'Morning puffiness or swelling around the eyes',
+                    'Swelling or fluid buildup in ankles, feet, or hands',
+                    'Unexplained fatigue, weakness, and heavy feeling in the body',
+                    'Changes in urination (foaming urine, waking up multiple times at night to urinate)',
+                    'Metallic taste in the mouth or reduced appetite'
+                ],
+                'hi': [
+                    'सुबह उठने पर आंखों के नीचे सूजन',
+                    'पैरों के पंजों और टखनों में सूजन (पानी भरना)',
+                    'असामान्य कमजोरी और शरीर में भारीपन',
+                    'पेशाब में झाग आना या रात में बार-बार पेशाब जाना',
+                    'मुंह का स्वाद कड़वा/धातु जैसा होना या भूख कम लगना'
+                ],
+                'mr': [
+                    'सकाळी डोळ्यांखाली किंवा चेहऱ्यावर सूज येणे',
+                    'पायांवर व घोट्यांवर सूज येणे',
+                    'सतत थकवा व आळस वाटणे',
+                    'लघवीमध्ये फेस येणे किंवा रात्री वारंवार लघवीला जावे लागणे',
+                    'तोंड कडू पडणे किंवा भूक मंदावणे'
+                ]
+            },
+            'foods_to_eat': {
+                'en': [
+                    'Fresh Apples, Berries, and Red Grapes (rich in protective antioxidants)',
+                    'Boiled Bottle Gourd (Lauki), Ridge Gourd (Turai), and Cucumber',
+                    'Cauliflower and Cabbage (low potassium, kidney-friendly)',
+                    'Garlic and Onions (natural anti-inflammatory properties)',
+                    'Boiled egg whites as a high-quality, clean protein'
+                ],
+                'hi': [
+                    'सेब, पपीता और जामुन (एंटीऑक्सीडेंट से भरपूर)',
+                    'उबली हुई लौकी, तोरई और खीरा',
+                    'पत्तागोभी और फूलगोभी (किडनी के लिए सुरक्षित)',
+                    'लहसुन और प्याज (सूजन कम करने में मददगार)',
+                    'उबले अंडे की सफेदी (हल्का और सुपाच्य प्रोटीन)'
+                ],
+                'mr': [
+                    'सफरचंद, पपई आणि बेरी फळे',
+                    'उकडलेली दुधी भोपळा, दोडका आणि काकडी',
+                    'कोबी आणि फ्लॉवर (किडनीसाठी अनुकूल)',
+                    'लसूण आणि कांदा (सूज कमी करणारे)',
+                    'उकडलेल्या अंड्याचा पांढरा भाग'
+                ]
+            },
+            'foods_to_avoid': {
+                'en': [
+                    'High-sodium foods, pickles, papads, and added table salt',
+                    'Processed meats, sausages, and heavy red meat',
+                    'Unprescribed painkiller pills (NSAIDs like Brufen, Diclofenac) — highly damaging to kidneys',
+                    'Excessive dark colas and sugary energy drinks',
+                    'Spinach and tomatoes in large quantities if uric acid or potassium is high'
+                ],
+                'hi': [
+                    'अधिक नमक, अचार, पापड़ और नमकीन स्नैक्स',
+                    'बिना डॉक्टर की सलाह के दर्द निवारक दवाएं (पेनकिलर) — यह किडनी को नुकसान पहुंचाती हैं',
+                    'अधिक लाल मांस (रेड मीट) और पैकेज्ड फूड',
+                    'कोल्ड ड्रिंक्स और बहुत अधिक चाय-कॉफ़ी',
+                    'यूरिक एसिड बढ़ा होने पर पालक, टमाटर और दालों का अत्यधिक सेवन'
+                ],
+                'mr': [
+                    'जास्त मीठ, लोणचे, पापड आणि खारट पदार्थ',
+                    'डॉक्टरांच्या सल्ल्याशिवाय पेनकिलर (वेदनानाशक) गोळ्या खाणे टाळा — यामुळे किडनीवर थेट आघात होतो',
+                    'अतिप्रमाणात मांसाहार व जंक फूड',
+                    'कोल्ड ड्रिंक्स व सोडा',
+                    'यूरिक ॲसिड जास्त असल्यास पालक, टोमॅटोचे अतिसेवन टाळा'
+                ]
+            },
+            'lifestyle': {
+                'en': [
+                    'Strict Blood Pressure Control: High blood pressure is the primary stressor on delicate kidney blood vessels; keep it under 130/80 mmHg.',
+                    'Hydration: Drink 2.5 to 3 liters of water daily unless your doctor has placed you on fluid restriction.',
+                    'Daily Light Walk: 30 minutes of gentle aerobic walking.',
+                    'Avoid Self-Medication: Never take over-the-counter painkillers without checking with your doctor.'
+                ],
+                'hi': [
+                    'ब्लड प्रेशर पर नियंत्रण: उच्च रक्तचाप किडनी का सबसे बड़ा दुश्मन है; इसे 130/80 के अंदर रखें।',
+                    'पर्याप्त पानी: रोजाना 2.5 से 3 लीटर पानी पिएं (जब तक डॉक्टर ने पानी सीमित न किया हो)।',
+                    'हल्का टहलना: रोजाना 30 मिनट टहलें।',
+                    'बिना पर्ची पेनकिलर न लें: सिरदर्द या बदन दर्द में अपने मन से पेनकिलर न खाएं।'
+                ],
+                'mr': [
+                    'रक्तदाब (BP) नियंत्रणात ठेवा: उच्च रक्तदाबामुळे किडनीच्या नसांवर ताण येतो; BP १३०/८० च्या आत ठेवा.',
+                    'योग्य प्रमाणात पाणी: दररोज २.५ ते ३ लिटर पाणी प्या.',
+                    'दररोज चालणे: रोज ३० मिनिटे फिरा.',
+                    'पेनकिलर टाळा: अंगावर दुखणे असल्यास परस्पर मेडिकलमधून पेनकिलर घेऊ नका.'
+                ]
+            },
+            'doctor_questions': {
+                'en': [
+                    '1. What is my estimated Glomerular Filtration Rate (eGFR) and current kidney stage?',
+                    '2. Should we do a spot urine Albumin-to-Creatinine Ratio (ACR) test?',
+                    '3. Are any of my routine medications (BP pills, painkillers) straining my kidneys?',
+                    '4. What is my personalized daily fluid and protein allowance?'
+                ],
+                'hi': [
+                    '1. मेरा eGFR (किडनी की छनाई दर) कितना है और मेरी किडनी किस स्टेज में है?',
+                    '2. क्या मुझे पेशाब में प्रोटीन (एल्ब्यूमिन) की जांच करानी चाहिए?',
+                    '3. क्या मेरी कोई मौजूदा दवा किडनी पर दबाव डाल रही है?',
+                    '4. मुझे रोजाना कितना पानी और प्रोटीन लेना चाहिए?'
+                ],
+                'mr': [
+                    '1. माझे eGFR (किडनीची गाळणी क्षमता) किती आहे?',
+                    '2. लघवीतून प्रथिने (Albumin) जात आहेत का याची तपासणी करावी का?',
+                    '3. माझ्या चालू असलेल्या औषधांमुळे किडनीवर काही ताण येत आहे का?',
+                    '4. मी दररोज किती पाणी व प्रथिनयुक्त आहार घ्यावा?'
+                ]
+            }
+        },
+        'pancreas': {
+            'organ_name': {'en': 'Pancreas (Endocrine System)', 'hi': 'अग्न्याशय (पैंक्रियाज)', 'mr': 'स्वादुपिंड (इन्सुलिन नियंत्रण)'},
+            'analogy': {
+                'en': 'Think of your pancreas as an automated fuel dispatcher and insulin keymaker. Every time you eat, food is broken down into glucose (blood sugar), which flows through your bloodstream like fuel trucks. The pancreas produces insulin, which acts as the master golden key to unlock the doors of your muscle and tissue cells so they can absorb glucose for energy.',
+                'hi': 'अपने पैंक्रियाज (अग्न्याशय) को एक स्वचालित ऊर्जा द्वारपाल समझें। भोजन के बाद खून में ग्लूकोज (शर्करा) बनता है। पैंक्रियाज इंसुलिन नामक एक चाबी बनाता है, जो कोशिकाओं के दरवाजे खोलती है ताकि वह ग्लूकोज को ऊर्जा के रूप में उपयोग कर सकें।',
+                'mr': 'स्वादुपिंड (Pancreas) हे शरीराचा ऊर्जा नियंत्रक आहे. जेवणानंतर रक्तामध्ये साखर (ग्लुकोज) निर्माण होते. स्वादुपिंड इन्सुलिनची निर्मिती करते, जे पेशींची दारे उघडून साखरेचे ऊर्जेत रूपांतर करते.'
+            },
+            'mechanism': {
+                'en': 'Your blood test indicates high glycemic levels (such as Fasting Sugar, Postprandial Sugar, or HbA1c). When insulin keys are either insufficient or cell locks become resistant (insulin resistance), glucose cannot enter cells. It remains trapped in your bloodstream, elevating sugar levels and irritating blood vessel linings throughout your body.',
+                'hi': 'आपकी रिपोर्ट में ब्लड शुगर (फास्टिंग, पीपी या HbA1c) सामान्य सीमा से अधिक है। जब इंसुलिन कम बनता है या कोशिकाएं इंसुलिन के प्रति प्रतिरोधी (इंसुलिन रेजिस्टेंस) हो जाती हैं, तो शुगर खून में ही जमा होने लगती है, जो नसों और अंगों पर बुरा असर डालती है।',
+                'mr': 'तुमच्या रक्तातील साखरेचे प्रमाण (उपाशीपोटी, जेवणानंतर किंवा HbA1c) मर्यादेपेक्षा जास्त आहे. इन्सुलिनची कमतरता किंवा पेशींचा विरोध यामुळे साखर रक्तातच साचून राहते आणि अवयवांवर ताण येतो.'
+            },
+            'symptoms': {
+                'en': [
+                    'Unusual thirst and dry mouth, even after drinking water',
+                    'Frequent urination, especially having to wake up multiple times at night',
+                    'Post-meal energy crashes, sluggishness, and afternoon fatigue',
+                    'Sudden intense cravings for sweet or carbohydrate-heavy foods',
+                    'Slow healing of minor cuts, wounds, or skin scratches'
+                ],
+                'hi': [
+                    'बार-बार प्यास लगना और मुंह सूखना',
+                    'रात में बार-बार पेशाब के लिए उठना',
+                    'खाना खाने के बाद बहुत सुस्ती और भारीपन महसूस होना',
+                    'मीठा खाने की तीव्र इच्छा होना',
+                    'चोट या घाव का देर से भरना'
+                ],
+                'mr': [
+                    'वारंवार तहान लागणे आणि तोंड सुकणे',
+                    'रात्री वारंवार लघवीला जावे लागणे',
+                    'जेवणानंतर तीव्र सुस्ती आणि आळस येणे',
+                    'गोड खाण्याची तीव्र इच्छा होणे',
+                    'जखम भरण्यास जास्त वेळ लागणे'
+                ]
+            },
+            'foods_to_eat': {
+                'en': [
+                    'Fenugreek (Methi) seeds soaked overnight — proven natural glycemic modulator',
+                    'Bitter Gourd (Karela) juice or lightly cooked sabzi',
+                    'Millets and Whole Grains: Jowar, Bajra, and whole oats (low glycemic index)',
+                    'High-Fiber Lentils, Sprouted Moong, and Chana',
+                    'Cinnamon (Dalchini) tea and fresh Jamun / Amla'
+                ],
+                'hi': [
+                    'रात भर भीगी हुई मेथी का दाना और पानी — ब्लड शुगर को नियंत्रित करता है',
+                    'करेला, लौकी और परवल की सब्जी',
+                    'मोटा अनाज: ज्वार, बाजरा, रागी और ओट्स',
+                    'अंकुरित मूंग, चना और छिलके वाली दालें',
+                    'दालचीनी की चाय, जामुन और ताजा आंवला'
+                ],
+                'mr': [
+                    'रात्रभर भिजवलेले मेथीचे दाणे व पाणी — साखर नियंत्रणात ठेवण्यास उत्तम',
+                    'कारले, दुधी भोपळा आणि पालेभाज्या',
+                    'भरड धान्ये: ज्वारी, बाजरी, नाचणी आणि ओट्स',
+                    'मोड आलेली कडधान्ये (मूग, मटकी, चणे)',
+                    'दालचिनीचा चहा, जांभूळ आणि आवळा'
+                ]
+            },
+            'foods_to_avoid': {
+                'en': [
+                    'Refined white sugar, jaggery in excess, honey, and sweets/mithai',
+                    'Packaged fruit juices, carbonated colas, and sweetened sodas',
+                    'White flour (Maida), white bread, and bakery biscuits',
+                    'Deep-fried snacks (samosas, pakoras, potato chips)',
+                    'Late-night carbohydrate-heavy dinners'
+                ],
+                'hi': [
+                    'सफेद चीनी, अधिक गुड़, मिठाइयां और पेस्ट्री',
+                    'पैकेज्ड जूस और कोल्ड ड्रिंक्स',
+                    'मैदा, सफेद ब्रेड और बेकरी के बिस्कुट',
+                    'तले हुए समोसे, कचौड़ी और चिप्स',
+                    'देर रात अधिक कार्बोहाइड्रेट युक्त भोजन'
+                ],
+                'mr': [
+                    'पांढरी साखर, गोड पदार्थ, पेढे आणि मिठाई',
+                    'पॅकेटमधील ज्यूस आणि कोल्ड ड्रिंक्स',
+                    'मैदा, पांढरा ब्रेड आणि बेकरी बिस्किटे',
+                    'तळलेले पदार्थ (समोसे, भजी, बटाटा वडे)',
+                    'रात्री उशिरा जास्त भात किंवा जड जेवण'
+                ]
+            },
+            'lifestyle': {
+                'en': [
+                    'Post-Meal Walks: Take a 15-20 minute brisk walk 20 minutes after major meals; this immediately forces leg muscles to absorb blood glucose without needing extra insulin.',
+                    'Daily 40-Minute Moderate Aerobic Exercise: Brisk walking, cycling, or swimming.',
+                    'Consistent Sleep Schedule: 7 to 8 hours; sleep deprivation spikes cortisol and morning fasting sugars.',
+                    'Stress Management: Chronic mental stress releases adrenaline, driving sugars upward.'
+                ],
+                'hi': [
+                    'भोजन के बाद टहलना: भोजन के 20 मिनट बाद 15-20 मिनट अवश्य टहलें। इससे मांसपेशियां सीधे शुगर सोख लेती हैं।',
+                    'रोजाना 40 मिनट व्यायाम: तेज चलना या साइकिल चलाना।',
+                    'पूरी नींद: 7-8 घंटे की गहरी नींद लें; नींद की कमी से शुगर बढ़ती है।',
+                    'तनाव से बचें: मानसिक तनाव से खून में शुगर का स्तर बढ़ता है।'
+                ],
+                'mr': [
+                    'जेवणानंतर चालणे: जेवण झाल्यानंतर २० मिनिटांनी १५-२० मिनिटे चालावे. यामुळे रक्तातील साखर स्नायू लगेच शोषून घेतात.',
+                    'दररोज ४० मिनिटे व्यायाम: नियमित वेगाने चालणे.',
+                    'शांत झोप: रोज ७ ते ८ तास पुरेशी झोप घ्या.',
+                    'ताणतणाव कमी करा: मन शांत ठेवण्यासाठी ध्यान किंवा प्राणायाम करा.'
+                ]
+            },
+            'doctor_questions': {
+                'en': [
+                    '1. Does my HbA1c indicate prediabetes or established type 2 diabetes?',
+                    '2. What are my personalized target ranges for fasting and post-meal glucose?',
+                    '3. Should I start oral glycemic medications or begin with 3 months of strict lifestyle management?',
+                    '4. Should I get a home glucometer for self-monitoring?'
+                ],
+                'hi': [
+                    '1. क्या मेरा HbA1c प्रीडायबिटीज या पूरी तरह से डायबिटीज का संकेत देता है?',
+                    '2. मेरे लिए फास्टिंग और खाने के बाद शुगर का सुरक्षित लक्ष्य क्या होना चाहिए?',
+                    '3. क्या मुझे तुरंत दवा शुरू करनी होगी या 3 महीने जीवनशैली में बदलाव करके देख सकते हैं?',
+                    '4. क्या मुझे घर पर जांचने के लिए ग्लूकोमीटर लेना चाहिए?'
+                ],
+                'mr': [
+                    '1. माझे HbA1c प्रीडायबेटीस दर्शवते की पूर्ण डायबेटीस?',
+                    '2. माझ्यासाठी उपाशीपोटी आणि जेवणानंतर रक्तातील साखरेची सुरक्षित मर्यादा काय असावी?',
+                    '3. मला आत्ताच गोळ्या सुरू कराव्या लागतील की ३ महिने आहारात बदल करून नियंत्रण मिळवता येईल?',
+                    '4. मी घरच्या घरी शुगर तपासण्यासाठी ग्लुकोमीटर वापरावे का?'
+                ]
+            }
+        },
+        'liver': {
+            'organ_name': {'en': 'Liver (Hepatic System)', 'hi': 'यकृत (लिवर)', 'mr': 'यकृत (लिव्हर)'},
+            'analogy': {
+                'en': 'Think of your liver as your body supreme chemical manufacturing plant, detox center, and metabolic battery. Weighing around 1.5 kg, the liver executes over 500 vital tasks every day: neutralizing ingested toxins and medications, manufacturing blood-clotting proteins, breaking down fats via bile, and storing glycogen for instant energy.',
+                'hi': 'अपने लिवर (यकृत) को शरीर की मुख्य रासायनिक प्रयोगशाला और डिटॉक्स फैक्ट्री समझें। लिवर रोजाना 500 से अधिक महत्वपूर्ण कार्य करता है—दवाओं व विषाक्त पदार्थों को निष्क्रिय करना, प्रोटीन बनाना, पित्त (बाइल) बनाकर वसा को पचाना और ऊर्जा जमा रखना।',
+                'mr': 'आपले यकृत (लिव्हर) म्हणजे शरीराचा सर्वात मोठा रासायनिक कारखाना आणि डिटॉक्स केंद्र आहे. यकृत दररोज ५०० हून अधिक कामे करते — विषारी घटक बाहेर टाकणे, पचनासाठी पित्त तयार करणे आणि शरीरास ऊर्जा पुरवणे.'
+            },
+            'mechanism': {
+                'en': 'Your blood test shows elevated liver transaminases (SGPT/ALT, SGOT/AST) or altered bilirubin. When liver cells (hepatocytes) experience inflammation, fat accumulation (fatty liver), or toxic stress, their cell membranes become permeable, leaking these internal metabolic enzymes into your bloodstream.',
+                'hi': 'आपकी जांच में लिवर एंजाइम (SGPT/ALT, SGOT/AST) या बिलीरुबिन बढ़े हुए मिले हैं। जब लिवर की कोशिकाओं में सूजन, चर्बी का जमाव (फैटी लिवर) या तनाव होता है, तो कोशिकाएं अंदर के एंजाइम को खून में छोड़ने लगती हैं।',
+                'mr': 'तपासणीत लिव्हरचे एन्झाईम्स (SGPT, SGOT) किंवा बिलिरुबिन वाढलेले आढळले आहे. यकृताच्या पेशींवर सूज किंवा चरबीचा ताण (Fatty Liver) आल्यामुळे हे घटक रक्तात पाझरतात.'
+            },
+            'symptoms': {
+                'en': [
+                    'Persistent feeling of heaviness or dull ache in the right upper abdomen',
+                    'Sluggish digestion, bloating, and nausea after oily meals',
+                    'Unexplained day-long fatigue and low stamina',
+                    'Mild yellowish tint in the eyes (sclera) or darker than normal urine',
+                    'Loss of appetite or bitter taste in the mouth'
+                ],
+                'hi': [
+                    'पेट के ऊपरी दाहिने हिस्से में भारीपन या हल्का दर्द',
+                    'तला-भुना खाने के बाद भारीपन, गैस या जी मिचलाना',
+                    'पूरे दिन सुस्ती, कमजोरी और थकान',
+                    'आंखों या पेशाब में हल्का पीलापन',
+                    'भूख कम लगना या मुंह में कड़वा स्वाद'
+                ],
+                'mr': [
+                    'पोटाच्या उजव्या बाजूला वर जड वाटणे किंवा दुखणे',
+                    'तेलकट जेवणानंतर पोट फुगणे किंवा मळमळणे',
+                    'सतत थकवा आणि ताजेतवाने न वाटणे',
+                    'डोळ्यांमध्ये किंवा लघवीमध्ये पिवळेपणा दिसणे',
+                    'भूक मंदावणे किंवा तोंडाला कडवट चव येणे'
+                ]
+            },
+            'foods_to_eat': {
+                'en': [
+                    'Papaya and Fresh Beetroot (stimulates bile flow and natural hepatic detox)',
+                    'Cruciferous Vegetables: Cabbage, Broccoli, and Radish (contains glucosinolates)',
+                    'Fresh Indian Gooseberry (Amla) and Lemon Water (potent Vitamin C)',
+                    'Turmeric (Curcumin) infused warm water or golden milk',
+                    'Green Tea (rich in catechins that reduce liver fat)'
+                ],
+                'hi': [
+                    'पपीता, चुकंदर और गाजर (लिवर की सफाई में सहायक)',
+                    'पत्तागोभी, मूली और ब्रोकली',
+                    'ताजा आंवला और नींबू पानी (विटामिन C से भरपूर)',
+                    'हल्दी वाला गुनगुना पानी',
+                    'ग्रीन टी (लिवर की अतिरिक्त चर्बी घटाने में मददगार)'
+                ],
+                'mr': [
+                    'पपई, बीट आणि गाजर',
+                    'कोबी, मुळा आणि हिरव्या भाज्या',
+                    'ताजा आवळा आणि लिंबू पाणी',
+                    'हळदीचे कोमट पाणी',
+                    'ग्रीन टी (यकृतावरील चरबी कमी करण्यासाठी उत्तम)'
+                ]
+            },
+            'foods_to_avoid': {
+                'en': [
+                    'Zero Alcohol: Complete abstinence is essential for liver cell regeneration',
+                    'Re-heated cooking oils, deep-fried fast foods, and saturated trans fats',
+                    'High-fructose corn syrups, packaged fruit nectars, and sugary pastries',
+                    'Unprescribed over-the-counter paracetamol / painkiller overdoses',
+                    'Raw or undercooked seafood'
+                ],
+                'hi': [
+                    'शराब का पूर्ण त्याग: लिवर की नई कोशिकाओं के लिए शराब बिल्कुल बंद करें',
+                    'बार-बार गर्म किया हुआ तेल, समोसे, पकौड़े और फास्ट फूड',
+                    'बहुत अधिक चीनी, कोल्ड ड्रिंक्स और मिठाइयां',
+                    'बिना डॉक्टर की सलाह के पैरासिटामोल या पेनकिलर का अत्यधिक सेवन',
+                    'बासी या अत्यधिक मसालेदार भोजन'
+                ],
+                'mr': [
+                    'मद्यपान पूर्णपणे बंद: यकृताच्या पुनरुज्जीवनासाठी दारू पूर्णपणे टाळा',
+                    'पुन्हा पुन्हा उकळलेले तेल, भजी, वडे आणि तेलकट पदार्थ',
+                    'जास्त साखर, कोल्ड ड्रिंक्स आणि गोड पदार्थ',
+                    'विनाकारण डोकेदुखीच्या किंवा पेनकिलर गोळ्या खाणे टाळा',
+                    'अति तिखट व मसालेदार अन्न'
+                ]
+            },
+            'lifestyle': {
+                'en': [
+                    'Weight Reduction: A gradual 5% to 7% loss in body weight can reverse hepatic steatosis (fatty liver).',
+                    'Daily 30-45 Minute Cardio: Brisk walking stimulates mitochondrial fat oxidation in liver cells.',
+                    'Hydration: Drink 2.5 to 3.0 liters of filtered water daily.',
+                    'Avoid Quack Tonics: Stay away from unverified herbal decoctions that can cause acute liver injury.'
+                ],
+                'hi': [
+                    'वजन नियंत्रण: शरीर का 5-7% वजन कम करने से फैटी लिवर पूरी तरह ठीक हो सकता है।',
+                    'नियमित चलना: रोजाना 30-45 मिनट तेज गति से चलें।',
+                    'भरपूर पानी: रोज 2.5 से 3 लीटर पानी पिएं।',
+                    'असुरक्षित काढ़े न पिएं: बिना प्रमाण के अज्ञात जड़ी-बूटियों का सेवन न करें।'
+                ],
+                'mr': [
+                    'वजन नियंत्रण: शरीराचे वजन ५ ते ७ टक्के कमी केल्यास फॅटी लिव्हर पूर्णपणे बरे होऊ शकते.',
+                    'दररोज चालणे: रोज ३० ते ४५ मिनिटे वेगाने चाला.',
+                    'भरपूर पाणी: दररोज २.५ ते ३ लिटर पाणी प्या.',
+                    'अनाधिकृत काढे टाळा: खात्री नसलेले आयुर्वेदिक काढे यकृतास हानी पोहोचवू शकतात.'
+                ]
+            },
+            'doctor_questions': {
+                'en': [
+                    '1. Does this enzyme elevation indicate Non-Alcoholic Fatty Liver Disease (NAFLD) or drug-induced strain?',
+                    '2. Do I need an Abdominal Ultrasound or FibroScan to evaluate liver fat and stiffness?',
+                    '3. Are any of my routine medications contributing to elevated transaminases?',
+                    '4. In how many weeks should we repeat my Liver Function Test (LFT)?'
+                ],
+                'hi': [
+                    '1. क्या मेरे लिवर में फैटी लिवर (NAFLD) या किसी दवा के कारण सूजन है?',
+                    '2. क्या मुझे पेट का अल्ट्रासाउंड (सोनोग्राफी) या फाइब्रोस्कैन कराने की जरूरत है?',
+                    '3. क्या मेरी कोई मौजूदा दवा लिवर पर असर डाल रही है?',
+                    '4. कितने हफ्तों बाद मुझे दोबारा LFT टेस्ट कराना चाहिए?'
+                ],
+                'mr': [
+                    '1. मला फॅटी लिव्हर (Fatty Liver) चा त्रास आहे का?',
+                    '2. पोटाची सोनोग्राफी (Ultrasound) किंवा फायब्रोस्कॅन करण्याची आवश्यकता आहे का?',
+                    '3. माझ्या चालू औषधांचा यकृतावर काही परिणाम होत आहे का?',
+                    '4. मला पुन्हा लिव्हर फंक्शन टेस्ट (LFT) कधी करावी लागेल?'
+                ]
+            }
+        },
+        'heart': {
+            'organ_name': {'en': 'Cardiovascular System (Heart & Vessels)', 'hi': 'हृदय व रक्तवाहिनियां', 'mr': 'हृदय व रक्तवाहिन्या'},
+            'analogy': {
+                'en': 'Think of your cardiovascular system as your body central high-pressure pumping station and highway network. The heart pumps over 7,000 liters of blood every single day through 60,000 miles of blood vessels. When lipid levels (cholesterol, triglycerides, LDL) rise, excess fats stick to arterial walls like grease in plumbing pipes, gradually narrowing the channels and forcing the heart to work harder.',
+                'hi': 'अपने हृदय को शरीर का मुख्य पंपिंग स्टेशन और रक्तवाहिनियों को पानी के पाइपों की तरह समझें। दिल रोजाना 7,000 लीटर खून को पूरे शरीर में पंप करता है। जब खून में कोलेस्ट्रॉल और ट्राइग्लिसराइड्स बढ़ते हैं, तो यह नसों में ग्रीस की तरह जमने लगते हैं, जिससे नसों में रुकावट आती है और दिल पर दबाव बढ़ता है।',
+                'mr': 'आपले हृदय म्हणजे शरीराचे २४ तास चालणारे मुख्य पंपिंग मशीन आहे. हृदय दररोज हजारो लिटर रक्त संपूर्ण शरीरात फिरवते. रक्तात कोलेस्टेरॉल किंवा ट्रायग्लिसराइड्स वाढल्यास ते रक्तवाहिन्यांमध्ये मळाप्रमाणे साचू लागते, ज्यामुळे नसा आकसतात आणि हृदयावर ताण येतो.'
+            },
+            'mechanism': {
+                'en': 'Your report shows cardiovascular biomarker variances (such as elevated LDL/Triglycerides or low Hemoglobin). High lipid fractions increase the risk of arterial plaque formation (atherosclerosis), while low hemoglobin reduces oxygen delivery to cardiac and brain tissues, causing undue strain.',
+                'hi': 'आपकी रिपोर्ट में कोलेस्ट्रॉल/ट्राइग्लिसराइड्स बढ़े हुए हैं या हीमोग्लोबिन कम है। कोलेस्ट्रॉल बढ़ने से नसों में रुकावट का खतरा रहता है, जबकि हीमोग्लोबिन कम होने से दिल और दिमाग तक ऑक्सीजन ठीक से नहीं पहुंच पाती।',
+                'mr': 'तुमच्या तपासणीत कोलेस्टेरॉल/ट्रायग्लिसराइड्स वाढलेले आहेत किंवा हिमोग्लोबिन कमी आहे. यामुळे रक्तवाहिन्यांमध्ये अडथळा निर्माण होण्याचा धोका असतो आणि शरीरास प्राणवायू कमी मिळतो.'
+            },
+            'symptoms': {
+                'en': [
+                    'Heaviness, pressure, or tightness in the chest during fast walking or climbing stairs',
+                    'Unusual shortness of breath on mild physical exertion',
+                    'Heart palpitations (feeling sudden rapid or fluttering heartbeats)',
+                    'Occasional dizziness, lightheadedness, or feeling faint on standing up',
+                    'Unexplained fatigue that does not resolve with rest'
+                ],
+                'hi': [
+                    'सीढ़ियां चढ़ते या तेज चलते समय छाती में भारीपन या खिंचाव',
+                    'हल्के काम में भी सांस फूलना',
+                    'दिल की धड़कन का अचानक तेज होना (घबराहट)',
+                    'अचानक खड़े होने पर चक्कर आना या आंखों के आगे अंधेरा छाना',
+                    'बिना कारण अत्यधिक थकान महसूस होना'
+                ],
+                'mr': [
+                    'जिने चढताना किंवा वेगाने चालताना छातीत जड वाटणे किंवा भरून येणे',
+                    'किरकोळ श्रमानेही धाप लागणे',
+                    'छातीत धडधड होणे (धडधड वाढणे)',
+                    'अचानक उठून उभे राहिल्यावर चक्कर येणे',
+                    'सतत अशक्तपणा जाणवणे'
+                ]
+            },
+            'foods_to_eat': {
+                'en': [
+                    'Oats and Barley (rich in soluble beta-glucan fiber that sweeps out bad cholesterol)',
+                    'Flaxseeds (Alsi), Walnuts, and Chia Seeds (rich in plant Omega-3 fatty acids)',
+                    'Fresh Garlic and Onions (natural blood vessel relaxants)',
+                    'Apples, Pomegranates, and Citrus Fruits',
+                    'Fatty fish (Salmon/Mackerel) or Soy Protein'
+                ],
+                'hi': [
+                    'ओट्स और जौ (घुलनशील फाइबर से भरपूर जो बैड कोलेस्ट्रॉल को घटाता है)',
+                    'अलसी के बीज (तीसी), अखरोट और चिया सीड्स (ओमेगा-3 फैटी एसिड)',
+                    'कच्चा लहसुन और प्याज (रक्तवाहिनियों को लचीला रखते हैं)',
+                    'अनार, सेब और संतरे',
+                    'सोयाबीन, टोफू या अलसी'
+                ],
+                'mr': [
+                    'ओट्स आणि जवस (अलशी) — नसांमधील बॅड कोलेस्टेरॉल कमी करण्यास अत्यंत गुणकारी',
+                    'अक्रोड, बदाम आणि चिया सीड्स',
+                    'लसूण आणि कांदा (रक्तवाहिन्या स्वच्छ ठेवतात)',
+                    'डाळिंब, सफरचंद आणि मोसंबी',
+                    'सोयाबीन आणि मोड आलेली कडधान्ये'
+                ]
+            },
+            'foods_to_avoid': {
+                'en': [
+                    'Vanaspati / Dalda hydrogenated vegetable fats and margarine',
+                    'Bakery products: puff pastries, cookies, and cream biscuits (trans fat bombs)',
+                    'Deep-fried street foods (vada pav, samosas, bhature)',
+                    'Processed meats, bacon, and excessive butter/cream',
+                    'Tobacco and smoking (causes severe arterial spasm)'
+                ],
+                'hi': [
+                    'डालडा, वनस्पति घी और मार्जरीन (ट्रांस फैट)',
+                    'बेकरी के बिस्कुट, पेस्ट्री और पफ (ट्रांस फैट से भरपूर)',
+                    'समोसे, वड़ा पाव, पूरी और तली हुई चीजें',
+                    'अत्यधिक मक्खन, मलाई और प्रोसेस्ड मीट',
+                    'बीड़ी, सिगरेट और तंबाकू (नसों को सिकोड़ते हैं)'
+                ],
+                'mr': [
+                    'डालडा, वनस्पती तूप आणि मार्जरीन',
+                    'बेकरीची खारी, टोस्ट, बिस्किटे आणि पेस्ट्री',
+                    'वडापाव, भजी, समोसे आणि तेलकट पदार्थ',
+                    'अतिप्रमाणात लोणी, साय आणि चरबीयुक्त अन्न',
+                    'तंबाखू व सिगारेट (रक्तवाहिन्यांसाठी अत्यंत घातक)'
+                ]
+            },
+            'lifestyle': {
+                'en': [
+                    'Aerobic Exercise: 150 minutes of moderate aerobic walking or cycling every week.',
+                    'Quit Smoking & Tobacco: Immediate cessation lowers heart attack risk by 50% within 1 year.',
+                    'Blood Pressure Monitoring: Maintain blood pressure below 120/80 mmHg.',
+                    'Stress Reduction: 15 minutes of daily deep breathing or meditation.'
+                ],
+                'hi': [
+                    'हृदय के लिए व्यायाम: हफ्ते में कम से कम 150 मिनट तेज चाल से टहलें।',
+                    'धूम्रपान बंद करें: तंबाकू और सिगरेट तुरंत छोड़ें।',
+                    'रक्तचाप (BP) की जांच: BP को 120/80 के आसपास रखें।',
+                    'तनाव प्रबंधन: रोज 15 मिनट प्राणायाम या ध्यान करें।'
+                ],
+                'mr': [
+                    'नियमित व्यायाम: आठवड्यातून किमान १५० मिनिटे वेगाने चाला.',
+                    'तंबाखू व धूम्रपान बंद करा: यामुळे हृदयविकाराचा झटका येण्याचा धोका ५०% कमी होतो.',
+                    'रक्तदाब (BP) नियंत्रणात ठेवा: BP १२०/८० च्या जवळ ठेवा.',
+                    'दररोज प्राणायाम: दररोज १५ मिनिटे ध्यान किंवा दीर्घ श्वसन करा.'
+                ]
+            },
+            'doctor_questions': {
+                'en': [
+                    '1. What is my calculated 10-year cardiovascular risk score?',
+                    '2. Do I need prescription statin therapy to lower my LDL cholesterol, or can I try 3 months of strict diet?',
+                    '3. Should we perform a baseline resting ECG or 2D-Echocardiogram?',
+                    '4. What is my target LDL-C and non-HDL cholesterol number?'
+                ],
+                'hi': [
+                    '1. मेरे कोलेस्ट्रॉल के अनुसार मुझे हृदय रोग का कितना जोखिम है?',
+                    '2. क्या मुझे कोलेस्ट्रॉल घटाने की दवा (स्टेटिन) शुरू करनी चाहिए या 3 महीने परहेज करके देखें?',
+                    '3. क्या मुझे ईसीजी (ECG) या इकोकार्डियोग्राम (2D-Echo) कराने की आवश्यकता है?',
+                    '4. मेरे लिए LDL (खराब कोलेस्ट्रॉल) का सुरक्षित स्तर क्या होना चाहिए?'
+                ],
+                'mr': [
+                    '1. माझ्या या कोलेस्टेरॉलमुळे मला हृदयविकाराचा धोका किती आहे?',
+                    '2. मला कोलेस्टेरॉल कमी करण्यासाठी औषध (Statin) सुरू करावे लागेल की ३ महिने पथ्य पाळावे?',
+                    '3. मला ईसीजी (ECG) किंवा २D-इको तपासणी करण्याची गरज आहे का?',
+                    '4. माझ्यासाठी सुरक्षित बॅड कोलेस्टेरॉलची (LDL) मर्यादा काय असावी?'
+                ]
+            }
+        }
+    }
+
+    # Fallback to heart if organ is not in detailed dictionary
+    organ_data = ORGAN_KNOWLEDGE.get(affected_organ, ORGAN_KNOWLEDGE['heart'])
+    organ_display = organ_data['organ_name']
+
+    # Build abnormal findings list
+    findings_list = []
+    for p in abnormal_parameters:
+        findings_list.append({
+            'name': p.get('name', ''),
+            'value': p.get('value', 0),
+            'unit': p.get('unit', ''),
+            'reference': p.get('reference_range', ''),
+            'status': p.get('status', 'High'),
+            'what_it_does': p.get('meaning', {}).get('en', ''),
+            'why_it_changed': p.get('guidance', {}).get('en', '')
+        })
+
+    abnormal_bullets_en = "\n".join([f"• {p['name']}: {p['value']} {p['unit']} (Standard Safe Range: {p['reference_range']}) — {p['status']}" for p in abnormal_parameters])
+    abnormal_bullets_hi = "\n".join([f"• {p['name']}: {p['value']} {p['unit']} (सामान्य सीमा: {p['reference_range']}) — {p['status']}" for p in abnormal_parameters])
+    abnormal_bullets_mr = "\n".join([f"• {p['name']}: {p['value']} {p['unit']} (सुरक्षित संदर्भ मर्यादा: {p['reference_range']}) — {p['status']}" for p in abnormal_parameters])
+
+    # Construct rich, multi-paragraph plain text explanations (NO # or raw markdown markers)
+    full_narrative_en = (
+        f"CLINICAL SUMMARY: {condition_name}\n\n"
+        f"Primary Affected Body Part: {organ_display['en']}\n\n"
+        f"How This Organ Normally Works in Your Body:\n"
+        f"{organ_data['analogy']['en']}\n\n"
+        f"What Happened in Your Body:\n"
+        f"{organ_data['mechanism']['en']}\n\n"
+        f"Detected Parameter Deviations:\n"
+        f"{abnormal_bullets_en}\n\n"
+        f"Specialist Recommendation: Consult a certified {specialist} to discuss targeted therapeutic steps and confirm clinical progress."
+    )
+
+    full_narrative_hi = (
+        f"स्वास्थ्य विश्लेषण सारांश: {condition_name}\n\n"
+        f"मुख्य प्रभावित अंग: {organ_display['hi']}\n\n"
+        f"यह अंग सामान्य रूप से कैसे काम करता है:\n"
+        f"{organ_data['analogy']['hi']}\n\n"
+        f"आपके शरीर में क्या हुआ है:\n"
+        f"{organ_data['mechanism']['hi']}\n\n"
+        f"परिवर्तित जांच मापदंड:\n"
+        f"{abnormal_bullets_hi}\n\n"
+        f"विशेषज्ञ डॉक्टर की सलाह: कृपया आगे के मार्गदर्शन और उचित उपचार के लिए {specialist} से परामर्श अवश्य लें।"
+    )
+
+    full_narrative_mr = (
+        f"आरोग्य विश्लेषण अहवाल: {condition_name}\n\n"
+        f"नेमका बाधित अवयव: {organ_display['mr']}\n\n"
+        f"हा अवयव सामान्यतः कसा कार्य करतो:\n"
+        f"{organ_data['analogy']['mr']}\n\n"
+        f"तुमच्या शरीरात नेमके काय घडले:\n"
+        f"{organ_data['mechanism']['mr']}\n\n"
+        f"मर्यादेबाहेर गेलेले तपासणी घटक:\n"
+        f"{abnormal_bullets_mr}\n\n"
+        f"डॉक्टरांचा सल्ला: कृपया पुढील योग्य उपचारांसाठी तज्ज्ञ {specialist} यांचा सल्ला घ्यावा."
+    )
+
+    simple_exp = {
+        'en': full_narrative_en,
+        'hi': full_narrative_hi,
+        'mr': full_narrative_mr
+    }
+
+    comprehensive = {
+        'en': {
+            'status': 'action_recommended',
+            'overview': full_narrative_en,
+            'organ_analogy': organ_data['analogy']['en'],
+            'what_happened': organ_data['mechanism']['en'],
+            'abnormal_findings': findings_list,
+            'symptoms': organ_data['symptoms']['en'],
+            'foods_to_eat': organ_data['foods_to_eat']['en'],
+            'foods_to_avoid': organ_data['foods_to_avoid']['en'],
+            'lifestyle_routine': organ_data['lifestyle']['en'],
+            'doctor_questions': organ_data['doctor_questions']['en']
+        },
+        'hi': {
+            'status': 'action_recommended',
+            'overview': full_narrative_hi,
+            'organ_analogy': organ_data['analogy']['hi'],
+            'what_happened': organ_data['mechanism']['hi'],
+            'abnormal_findings': findings_list,
+            'symptoms': organ_data['symptoms']['hi'],
+            'foods_to_eat': organ_data['foods_to_eat']['hi'],
+            'foods_to_avoid': organ_data['foods_to_avoid']['hi'],
+            'lifestyle_routine': organ_data['lifestyle']['hi'],
+            'doctor_questions': organ_data['doctor_questions']['hi']
+        },
+        'mr': {
+            'status': 'action_recommended',
+            'overview': full_narrative_mr,
+            'organ_analogy': organ_data['analogy']['mr'],
+            'what_happened': organ_data['mechanism']['mr'],
+            'abnormal_findings': findings_list,
+            'symptoms': organ_data['symptoms']['mr'],
+            'foods_to_eat': organ_data['foods_to_eat']['mr'],
+            'foods_to_avoid': organ_data['foods_to_avoid']['mr'],
+            'lifestyle_routine': organ_data['lifestyle']['mr'],
+            'doctor_questions': organ_data['doctor_questions']['mr']
+        }
+    }
+
+    return simple_exp, comprehensive, ocr_status
+
+
+def analyze_blood_test(text: str, filename: str = "", manual_data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Analyzes Laboratory Blood Tests (CBC, Sugar, Lipids, LFT, KFT, Bone, Thyroid)."""
+    from services.ocr_service import MEDICAL_DICTIONARY, parse_medical_report_text
+
+    parameters, multilingual_summary = parse_medical_report_text(text, manual_data=manual_data)
+
+    # Track organ deviation scores to accurately identify the primary affected body part
+    organ_scores = {
+        'bones': 0,
+        'kidneys': 0,
+        'liver': 0,
+        'pancreas': 0,
+        'heart': 0,
+        'lungs': 0,
+        'brain': 0
+    }
+    
+    abnormal_parameters = []
+    condition_candidates = []
+    high_critical = False
+
+    for p in parameters:
+        key = p.get('key', '')
+        val = p.get('value', 0)
+        status = p.get('status', 'Normal')
+        organ = p.get('associated_organ', 'heart')
+
+        if status != 'Normal':
+            abnormal_parameters.append(p)
+            weight = 2 if status in ['High', 'Low'] else 1
+            if organ in organ_scores:
+                organ_scores[organ] += weight
+
+            # Critical threshold checks
+            if key == 'platelets' and val < 0.2:  # < 20,000 / cu mm
+                high_critical = True
+                condition_candidates.append('Critical Thrombocytopenia (Risk of spontaneous hemorrhage)')
+                organ_scores['liver'] += 10
+            elif key == 'hemoglobin' and val < 6.5:
+                high_critical = True
+                condition_candidates.append('Severe Life-Threatening Anemia')
+                organ_scores['heart'] += 10
+            elif key == 'glucose_fasting' and val > 250:
+                high_critical = True
+                condition_candidates.append('Severe Hyperglycemia / Diabetic Ketoacidosis Risk')
+                organ_scores['pancreas'] += 10
+            elif key == 'creatinine' and val > 3.5:
+                high_critical = True
+                condition_candidates.append('Severe Acute / Chronic Renal Impairment')
+                organ_scores['kidneys'] += 10
+            elif key == 'troponin' and val > 0.04:
+                high_critical = True
+                condition_candidates.append('Acute Myocardial Injury / Troponin Elevation')
+                organ_scores['heart'] += 10
+            elif key == 'calcium' and val < 7.0:
+                high_critical = True
+                condition_candidates.append('Severe Hypocalcemia / Bone Mineral Crisis')
+                organ_scores['bones'] += 10
+
+            # Organ-specific conditions
+            if key in ['calcium', 'alkaline_phosphatase', 'vitamin_d', 'phosphorus']:
+                organ_scores['bones'] += 3
+                if 'Bone Mineral Deficiency / Altered Bone Turnover' not in condition_candidates:
+                    condition_candidates.append('Bone Mineral Deficiency / Altered Bone Turnover')
+            elif key in ['glucose_fasting', 'glucose_pp', 'glucose_random', 'hba1c']:
+                organ_scores['pancreas'] += 3
+                if 'Type 2 Diabetes / Glycemic Dysregulation' not in condition_candidates:
+                    condition_candidates.append('Type 2 Diabetes / Glycemic Dysregulation')
+            elif key in ['cholesterol', 'triglycerides', 'ldl', 'hdl', 'vldl', 'homocysteine', 'troponin']:
+                organ_scores['heart'] += 3
+                if 'Hyperlipidemia / Cardiovascular Atheroma Risk' not in condition_candidates:
+                    condition_candidates.append('Hyperlipidemia / Cardiovascular Atheroma Risk')
+            elif key in ['sgpt', 'sgot', 'bilirubin_total', 'bilirubin_direct', 'total_protein', 'albumin']:
+                organ_scores['liver'] += 3
+                if 'Hepatic Dysfunction / Elevated Liver Enzymes' not in condition_candidates:
+                    condition_candidates.append('Hepatic Dysfunction / Elevated Liver Enzymes')
+            elif key in ['creatinine', 'blood_urea', 'bun', 'uric_acid']:
+                organ_scores['kidneys'] += 3
+                if 'Renal Biomarker Elevation / Kidney Strain' not in condition_candidates:
+                    condition_candidates.append('Renal Biomarker Elevation / Kidney Strain')
+            elif key in ['hemoglobin', 'rbc', 'mcv', 'mch']:
+                organ_scores['heart'] += 2
+                if 'Anemia (Nutritional / Microcytic)' not in condition_candidates:
+                    condition_candidates.append('Anemia (Nutritional / Microcytic)')
+            elif key in ['wbc', 'esr']:
+                organ_scores['lungs'] += 2
+                if 'Inflammatory / Leukocyte Elevation' not in condition_candidates:
+                    condition_candidates.append('Inflammatory / Leukocyte Elevation')
+            elif key in ['tsh', 'vitamin_b12']:
+                organ_scores['brain'] += 2
+                if 'Thyroid / Neurological Deficiency' not in condition_candidates:
+                    condition_candidates.append('Thyroid / Neurological Deficiency')
+
+    # Determine primary affected body part
+    abnormal_count = len(abnormal_parameters)
+    best_organ = max(organ_scores, key=organ_scores.get)
+    if organ_scores[best_organ] > 0:
+        affected_organ = best_organ
+    else:
+        affected_organ = 'heart'
+
+    # Severity decision
+    if len(parameters) == 0:
+        severity = 'Verification Needed'
+        urgency = 'Image received. Please confirm numeric values in Quick Biomarker Entry for instant 3D twin analysis.'
+    elif high_critical:
+        severity = 'Critical'
+        urgency = 'CRITICAL: Urgent physician evaluation required immediately'
+    elif abnormal_count >= 4 or any('Severe' in c for c in condition_candidates):
+        severity = 'Severe'
+        urgency = 'Specialist review needed within 24-48 hours'
+    elif abnormal_count >= 2:
+        severity = 'Moderate'
+        urgency = 'Scheduled doctor consultation recommended'
+    elif abnormal_count == 1:
+        severity = 'Mild'
+        urgency = 'Mild variance; lifestyle & dietary adjustments advised'
+    else:
+        severity = 'Normal'
+        urgency = 'All evaluated biomarkers are within standard reference intervals'
+
+    if len(parameters) == 0:
+        condition_name = 'Laboratory Report Received - Biomarker Entry Required'
+    else:
+        condition_name = condition_candidates[0] if condition_candidates else 'Optimal Baseline Health Profile'
+
+    # Map specialist based on exact affected body part
+    if affected_organ == 'bones':
+        specialist = 'Orthopedic Surgeon / Bone Specialist'
+        qualification = 'MBBS + MS (Orthopaedics) or DNB (Orthopaedics)'
+        reason = 'Comprehensive bone density evaluation, calcium-vitamin D homeostasis, and skeletal fracture prevention.'
+    elif affected_organ == 'pancreas':
+        specialist = 'Diabetologist / Endocrinologist'
+        qualification = 'MBBS + MD (Medicine) + DM (Endocrinology) or Dip. Diab'
+        reason = 'Comprehensive glycemic monitoring, HbA1c optimization, and microvascular complication prevention.'
+    elif affected_organ == 'liver':
+        specialist = 'Gastroenterologist / Hepatologist'
+        qualification = 'MBBS + MD + DM (Gastroenterology)'
+        reason = 'Investigation of liver enzyme elevation, viral screen, and hepatic metabolic recovery.'
+    elif affected_organ == 'kidneys':
+        specialist = 'Nephrologist'
+        qualification = 'MBBS + MD + DM (Nephrology)'
+        reason = 'Glomerular filtration assessment, electrolytes balancing, and renal preservation protocols.'
+    elif affected_organ == 'lungs':
+        specialist = 'Pulmonologist / General Physician'
+        qualification = 'MBBS + MD (Pulmonary Medicine) or MD (Medicine)'
+        reason = 'Evaluation of inflammatory markers, respiratory function, and infection management.'
+    elif affected_organ == 'brain':
+        specialist = 'Neurologist / Endocrinologist'
+        qualification = 'MBBS + MD + DM (Neurology / Endocrinology)'
+        reason = 'Thyroid gland regulation, neurological vitamin optimization, and metabolic recovery.'
+    else:
+        specialist = 'Cardiologist / General Physician'
+        qualification = 'MBBS + MD (General Medicine) / DM (Cardiology)'
+        reason = 'Lipid profile management, cardiovascular risk score calculation, and blood pressure control.'
+
+    organ_names_display = {
+        'bones': {'en': 'Skeletal System (Bones & Joints)', 'hi': 'कंकाल तंत्र (हड्डियां व जोड़)', 'mr': 'हाडे व सांगाडा (अस्थी संस्था)'},
+        'kidneys': {'en': 'Kidneys (Renal Filtration)', 'hi': 'गुर्दे (किडनी)', 'mr': 'मूत्रपिंड (किडनी)'},
+        'liver': {'en': 'Liver (Hepatic System)', 'hi': 'यकृत (लिवर)', 'mr': 'यकृत (लिव्हर)'},
+        'pancreas': {'en': 'Pancreas (Endocrine System)', 'hi': 'अग्न्याशय (पैंक्रियाज)', 'mr': 'स्वादुपिंड (इन्सुलिन नियंत्रण)'},
+        'heart': {'en': 'Cardiovascular System (Heart & Vessels)', 'hi': 'हृदय व रक्तवाहिनियां', 'mr': 'हृदय व रक्तवाहिन्या'},
+        'lungs': {'en': 'Respiratory System (Lungs)', 'hi': 'श्वसन तंत्र (फेफड़े)', 'mr': 'श्वसन संस्था (फुफ्फुसे)'},
+        'brain': {'en': 'Neurological & Endocrine System (Brain / Thyroid)', 'hi': 'मस्तिष्क व तंत्रिका तंत्र', 'mr': 'मेंदू व मज्जासंस्था'}
+    }
+
+    display_organ = organ_names_display.get(affected_organ, {'en': affected_organ.capitalize(), 'hi': affected_organ, 'mr': affected_organ})
+
+    # Generate the comprehensive multi-section explanation
+    simple_explanation, comprehensive_explanation, ocr_status = build_comprehensive_biomarker_explanation(
+        affected_organ=affected_organ,
+        condition_name=condition_name,
+        abnormal_parameters=abnormal_parameters,
+        all_parameters=parameters,
+        specialist=specialist,
+        severity=severity
+    )
+
+    primary_finding = (
+        f"Evaluated {len(parameters)} biomarkers in {display_organ['en']}: {abnormal_count} parameter(s) outside standard physiological intervals."
+        if len(parameters) > 0 else
+        "Document uploaded successfully; please enter test values in the Quick Entry form."
+    )
+
+    return {
+        'modality': 'blood_test',
+        'modality_display': 'Blood Investigation / Clinical Pathology',
+        'condition_name': condition_name,
+        'affected_organ': affected_organ,
+        'organ_display': display_organ['en'],
+        'severity': severity,
+        'urgency': urgency,
+        'primary_finding': primary_finding,
+        'simple_explanation': simple_explanation,
+        'comprehensive_explanation': comprehensive_explanation,
+        'parameters': parameters,
+        'multilingual_summary': multilingual_summary,
+        'specialist_recommended': specialist,
+        'specialist_qualification': qualification,
+        'specialist_reason': reason,
+        'recommended_organ_3d': affected_organ,
+        'ocr_status': ocr_status
+    }
+
+
+# ==============================================================================
+# 3. UNIFIED REPORT ANALYSIS DISPATCHER
+# ==============================================================================
+
+def process_medical_report(text: str, filename: str = "", user_specified_modality: Optional[str] = None, manual_data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """
+    Unified entry point for medical report analysis:
+    1. Identifies modality (X-Ray, MRI, CT, USG, ECG, Blood test).
+    2. Dispatches to the corresponding clinically grounded analysis engine.
+    3. Guarantees NEVER applying an X-ray model to an MRI or blood test.
+    4. Formulates severity, 3D anatomical organ mapping, and doctor recommendation.
+    """
+    if manual_data and any(v is not None and str(v).strip() != '' for v in manual_data.values()):
+        modality = 'blood_test'
+    elif user_specified_modality and user_specified_modality in MODALITY_PATTERNS:
+        modality = user_specified_modality
+    else:
+        modality = detect_report_modality(text, filename)
+
+    logger.info(f"Processing medical report: filename='{filename}', detected_modality='{modality}'")
+
+    if modality == 'xray':
+        result = analyze_xray(text, filename)
+    elif modality == 'mri':
+        result = analyze_mri(text, filename)
+    elif modality == 'ct_scan':
+        result = analyze_ct(text, filename)
+    elif modality == 'ultrasound':
+        result = analyze_ultrasound(text, filename)
+    elif modality == 'ecg':
+        result = analyze_ecg(text, filename)
+    else:
+        result = analyze_blood_test(text, filename, manual_data=manual_data)
+
+    # Attach common clinical metadata & safety disclaimer
+    result['analysis_timestamp'] = datetime.utcnow().isoformat()
+    result['disclaimer'] = (
+        "Clinical Decision Support & Educational Visualization Only. "
+        "This automated interpretation does not replace certified physician diagnosis. "
+        "Never self-medicate or delay emergency care based on automated analysis."
+    )
+
+    # Sanitize all strings: strip any '#' symbols and raw markdown tags to guarantee clean plain text
+    def _clean_plain_text(data):
+        if isinstance(data, str):
+            cleaned = re.sub(r'#+\s*', '', data)
+            cleaned = re.sub(r'\*\*(.*?)\*\*', r'\1', cleaned)
+            return cleaned
+        elif isinstance(data, dict):
+            return {k: _clean_plain_text(v) for k, v in data.items()}
+        elif isinstance(data, list):
+            return [_clean_plain_text(item) for item in data]
+        return data
+
+    return _clean_plain_text(result)
+
+
+# ==============================================================================
+# 4. AUTHENTIC DEMO CLINICAL SCENARIOS
+# ==============================================================================
+
+DEMO_SCENARIOS = {
+    'xray_pneumonia': {
+        'id': 'xray_pneumonia',
+        'title': 'Chest X-Ray PA View - Respiratory Infection',
+        'modality': 'xray',
+        'filename': 'CXR_PA_Pneumonia_Right_Lower_Lobe.pdf',
+        'text': """
+PATIENT CHEST RADIOGRAPH (PA VIEW)
+CLINICAL INDICATION: High fever, productive cough, right-sided pleuritic chest pain for 4 days.
+FINDINGS:
+Trachea is midline.
+There is a dense, inhomogeneous opacity with prominent air bronchograms in the right lower lung zone,
+partially silhouetting the right hemidiaphragmatic contour, consistent with right lower lobe lobar pneumonia.
+Left lung field is well aerated without focal consolidation.
+Costophrenic angles are acute bilaterally.
+Cardiothoracic ratio is normal (0.46).
+Bony cage and soft tissues appear unremarkable.
+IMPRESSION:
+Acute right lower lobe consolidation consistent with bacterial lobar pneumonia.
+Correlate clinically and follow up post antibiotic therapy.
+        """
+    },
+    'xray_fracture': {
+        'id': 'xray_fracture',
+        'title': 'Femur X-Ray AP/Lateral - Post-Trauma',
+        'modality': 'xray',
+        'filename': 'Right_Femur_Trauma_Radiograph.pdf',
+        'text': """
+RADIOLOGY REPORT: RIGHT THIGH / FEMUR (AP & LATERAL)
+CLINICAL HISTORY: Road traffic collision; severe thigh deformity, acute pain and inability to bear weight.
+FINDINGS:
+There is a complete transverse fracture through the mid-diaphysis of the right femur.
+There is mild lateral displacement (approximately 8 mm) of the distal fracture fragment with 5 degrees of varus angulation.
+No comminuted bone fragments identified.
+Overlying soft tissue swelling is marked.
+The hip and knee joints appear anatomically aligned with intact articular surfaces.
+IMPRESSION:
+Displaced transverse fracture of the right mid-femoral shaft.
+Recommend urgent orthopedic surgical reduction and intramedullary fixation.
+        """
+    },
+    'mri_spine': {
+        'id': 'mri_spine',
+        'title': 'Lumbar Spine MRI - Radicular Sciatica',
+        'modality': 'mri',
+        'filename': 'Lumbosacral_Spine_MRI_Scan.pdf',
+        'text': """
+MAGNETIC RESONANCE IMAGING (MRI) OF THE LUMBOSACRAL SPINE
+TECHNIQUE: Multiplanar T1, T2, and STIR weighted sequences.
+CLINICAL INDICATION: Chronic lower backache radiating down the right lower limb in L5 distribution.
+FINDINGS:
+Vertebral body heights and alignment are preserved.
+L4-L5: Disc desiccation with significant loss of T2 signal. Large posterocentral and right paracentral disc herniation/extrusion
+measuring 6.5 mm, indenting the anterior thecal sac and causing significant impingement on the traversing right L5 nerve root.
+L5-S1: Mild circumferential disc bulge without significant canal compromise.
+Conus medullaris terminates normally at L1 level.
+Paraspinal muscles appear symmetric.
+IMPRESSION:
+Right paracentral L4-L5 disc extrusion with severe compression of the right L5 nerve root (Sciatica).
+        """
+    },
+    'mri_brain_stroke': {
+        'id': 'mri_brain_stroke',
+        'title': 'Brain MRI DWI - Acute Neurological Deficit',
+        'modality': 'mri',
+        'filename': 'Brain_MRI_Diffusion_Weighted.pdf',
+        'text': """
+EMERGENCY BRAIN MRI REPORT
+CLINICAL INDICATION: Sudden onset right-sided hemiparesis and expressive aphasia commencing 3 hours ago.
+FINDINGS:
+Diffusion-weighted imaging (DWI) demonstrates a focal area of marked restricted diffusion with high signal intensity
+in the left middle cerebral artery (MCA) frontoparietal territory.
+Corresponding ADC map shows prominent hypointensity, confirming acute cytotoxic edema.
+No evidence of intracranial hemorrhage on GRE/SWI sequences.
+Ventricles and basal cisterns are patent.
+IMPRESSION:
+Acute non-hemorrhagic ischemic infarction involving the left MCA territory.
+CRITICAL ALERT: Immediate acute stroke team evaluation and neurocritical care required.
+        """
+    },
+    'ct_appendicitis': {
+        'id': 'ct_appendicitis',
+        'title': 'Abdominal CT Scan - Right Lower Quadrant Pain',
+        'modality': 'ct_scan',
+        'filename': 'Abdominal_CECT_Appendicitis.pdf',
+        'text': """
+CONTRAST ENHANCED COMPUTED TOMOGRAPHY (CECT) OF ABDOMEN & PELVIS
+CLINICAL HISTORY: Acute right lower quadrant pain, localized guarding, vomiting, leukocytosis.
+FINDINGS:
+The appendix is visualized in the retrocecal position and is dilated, measuring 10.2 mm in maximum outer diameter.
+Appendiceal wall shows circumferential mucosal enhancement and thickening.
+A calcified appendicolith is noted at the base of the appendix.
+Prominent inflammatory fat stranding is observed in the periappendiceal and cecal mesenteric fat.
+Minimal localized reactive fluid is noted in the right iliac fossa.
+No evidence of extraluminal free air or organized phlegmon.
+IMPRESSION:
+Acute suppurative appendicitis with obstructing appendicolith.
+Prompt surgical consultation recommended.
+        """
+    },
+    'usg_fatty_liver': {
+        'id': 'usg_fatty_liver',
+        'title': 'Abdominal Sonography - Liver & Gallbladder',
+        'modality': 'ultrasound',
+        'filename': 'USG_Abdomen_Liver_Gallbladder.pdf',
+        'text': """
+ULTRASOUND OF UPPER ABDOMEN
+CLINICAL INDICATION: Routine executive health screen, dyspepsia, elevated liver enzymes.
+FINDINGS:
+LIVER: Symmetrically enlarged measuring 15.6 cm in craniocaudal dimension (Hepatomegaly).
+The hepatic parenchyma shows diffuse, homogeneous increase in echogenicity with fine echoes.
+Visualisation of the deeper posterior parenchyma and intrahepatic vascular architecture is moderately impaired.
+Changes are consistent with Grade 2 Hepatic Steatosis (Fatty Liver).
+GALLBLADDER: Normal size. Two mobile echogenic foci measuring 6 mm and 8 mm are noted in the gallbladder lumen
+with acoustic shadowing, suggestive of cholelithiasis. No gallbladder wall thickening or pericholecystic fluid.
+PANCREAS & SPLEEN: Normal in size and echotexture.
+KIDNEYS: Normal bilateral cortical thickness with clear corticomedullary differentiation.
+IMPRESSION:
+1. Grade II Hepatic Steatosis (Fatty Liver) with Hepatomegaly.
+2. Cholelithiasis (Gallstones) without signs of acute cholecystitis.
+        """
+    },
+    'ecg_stemi': {
+        'id': 'ecg_stemi',
+        'title': '12-Lead ECG - Acute Crushing Chest Pain',
+        'modality': 'ecg',
+        'filename': '12_Lead_ECG_Acute_Ischemia.pdf',
+        'text': """
+12-LEAD ELECTROCARDIOGRAM (ECG) REPORT
+PATIENT SYMPTOMS: Severe retrosternal crushing chest pain radiating to left shoulder, diaphoresis.
+ELECTROPHYSIOLOGICAL PARAMETERS:
+Heart Rate: 104 bpm (Sinus Tachycardia)
+PR Interval: 162 ms
+QRS Duration: 90 ms
+QT/QTc: 388 / 442 ms
+OBSERVATIONS:
+Prominent, convex ST-segment elevation (> 3.5 mm) in leads V2, V3, V4, and V5 with hyperacute T waves.
+Reciprocal ST-segment depression in leads II, III, and aVF.
+Loss of normal anterior R-wave progression.
+INTERPRETATION:
+Acute Extensive Anterior Wall ST-Elevation Myocardial Infarction (STEMI).
+CRITICAL EMERGENCY: Activate Cardiac Cath Lab immediately.
+        """
+    },
+    'blood_diabetic_panel': {
+        'id': 'blood_diabetic_panel',
+        'title': 'Diabetic, Lipid & Metabolic Investigation Panel',
+        'modality': 'blood_test',
+        'filename': 'Diabetic_Lipid_Metabolic_Report.pdf',
+        'text': """
+CENTRAL CLINICAL PATHOLOGY LABORATORY REPORT
+PATIENT: Comprehensive Diabetic & Metabolic Evaluation
+-----------------------------------------------------------------------------
+TEST NAME                       VALUE       UNIT            REFERENCE RANGE
+-----------------------------------------------------------------------------
+Fasting Blood Sugar (FBS)       184.0       mg/dL           70.0 - 100.0 (High)
+Post-Prandial Glucose (PPBS)    262.0       mg/dL           70.0 - 140.0 (High)
+HbA1c (Glycated Hemoglobin)      9.4        %               4.0 - 5.6 (High)
+Total Cholesterol               248.0       mg/dL           125.0 - 200.0 (High)
+Triglycerides                   230.0       mg/dL           50.0 - 150.0 (High)
+HDL Cholesterol                  34.0       mg/dL           40.0 - 60.0 (Low)
+LDL Cholesterol                 168.0       mg/dL           60.0 - 100.0 (High)
+Serum Creatinine                  1.2       mg/dL           0.7 - 1.2 (Normal)
+Blood Urea Nitrogen (BUN)        22.0       mg/dL           7.0 - 20.0 (High)
+SGPT / ALT                       48.0       U/L             7.0 - 45.0 (High)
+Hemoglobin (Hb)                  11.4       g/dL            12.0 - 16.5 (Low)
+-----------------------------------------------------------------------------
+COMMENTS: Uncontrolled glycemic indices with diabetic dyslipidemia and mild microcytic anemia.
+        """
+    }
+}

@@ -1,0 +1,1126 @@
+import os
+import re
+from PIL import Image
+import pypdf
+
+# Check if pytesseract or rapidocr can run
+try:
+    from rapidocr_onnxruntime import RapidOCR
+    RAPID_OCR_AVAILABLE = True
+    _rapid_ocr_engine = None
+
+    def get_rapid_ocr_engine():
+        global _rapid_ocr_engine
+        if _rapid_ocr_engine is None:
+            _rapid_ocr_engine = RapidOCR()
+        return _rapid_ocr_engine
+except Exception:
+    RAPID_OCR_AVAILABLE = False
+
+try:
+    import pytesseract
+    PYTESSERACT_AVAILABLE = True
+except Exception:
+    PYTESSERACT_AVAILABLE = False
+
+# Dictionary of standard medical parameters, normal ranges, units, associated organs, and multilingual explanations
+MEDICAL_DICTIONARY = {
+    # -------------------------------------------------------------
+    # 1. Complete Blood Count (CBC) / Hematology
+    # -------------------------------------------------------------
+    'hemoglobin': {
+        'aliases': [
+            'hemoglobin', 'hb', 'hgb', 'haemoglobin', 'total hb', 's. hemoglobin',
+            's.haemoglobin', 'total haemoglobin', 'totalhaemoglobin', 'totalhemoglobin',
+            'hb%', 'haemoglobin (hb)', 'hemoglobin (hb)'
+        ],
+        'display_name': 'Hemoglobin (Hb)',
+        'unit': 'g/dL',
+        'low_ref': 12.0,
+        'high_ref': 16.5,
+        'category': 'cbc',
+        'associated_organ': 'heart',
+        'meaning_en': 'Protein in red blood cells that transports vital oxygen from your lungs to tissues across the body.',
+        'meaning_hi': 'लाल रक्त कोशिकाओं में पाया जाने वाला प्रोटीन जो फेफड़ों से पूरे शरीर में ऑक्सीजन पहुंचाता है।',
+        'meaning_mr': 'लाल रक्तपेशींमधील प्रथिन जे फुफ्फुसांमधून शरीरातील सर्व अवयवांना प्राणवायू (ऑक्सिजन) पुरवते.',
+        'low_advice_en': 'Low value (anemia) causes fatigue, paleness, or breathlessness. Iron-rich foods (spinach, jaggery, beetroot) and vitamin C are recommended.',
+        'low_advice_hi': 'कम स्तर (एनीमिया) से कमजोरी व सांस फूलना संभव है। हरी पत्तेदार सब्जियां, गुड़ और आयरनयुक्त आहार लें।',
+        'low_advice_mr': 'कमी प्रमाणामुळे (ॲनिमिया/रक्तक्षय) थकवा व धाप लागते. आहारात गूळ, पालक, डाळिंब व लोहयुक्त घटकांचा समावेश करा.',
+        'high_advice_en': 'Elevated levels may reflect dehydration, smoking, or living at higher altitudes.',
+        'high_advice_hi': 'अधिक स्तर डिहाइड्रेशन (पानी की कमी) या धूम्रपान से संबंधित हो सकता है।',
+        'high_advice_mr': 'जास्त प्रमाण शरीरातील पाण्याचे प्रमाण कमी असणे किंवा जास्त उंचीवर राहण्याशी संबंधित असू शकते.'
+    },
+    'rbc': {
+        'aliases': ['rbc', 'red blood cell count', 'total rbc', 'erythrocyte count', 'rbc count'],
+        'display_name': 'Red Blood Cell (RBC) Count',
+        'unit': 'million/mcL',
+        'low_ref': 4.2,
+        'high_ref': 5.8,
+        'category': 'cbc',
+        'associated_organ': 'heart',
+        'meaning_en': 'The total count of oxygen-carrying erythrocytes circulating in the bloodstream.',
+        'meaning_hi': 'शरीर में ऑक्सीजन संचारित करने वाली लाल रक्त कोशिकाओं की कुल संख्या।',
+        'meaning_mr': 'रक्तातील प्राणवायू वाहून नेणाऱ्या तांबड्या पेशींची एकूण संख्या.',
+        'low_advice_en': 'Low RBCs suggest blood loss, nutritional anemia, or decreased marrow production.',
+        'low_advice_hi': 'कम आरबीसी पोषण की कमी, खून की कमी या रक्तस्राव का संकेत है।',
+        'low_advice_mr': 'कमी प्रमाण कुपोषण, व्हिटॅमिन बी१२ ची कमतरता किंवा अंतर्गत रक्तस्राव दर्शवू शकते.',
+        'high_advice_en': 'High RBC count (polycythemia) warrants hydration and cardiovascular review.',
+        'high_advice_hi': 'अधिक आरबीसी से खून गाढ़ा हो सकता है; पर्याप्त पानी पिएं।',
+        'high_advice_mr': 'वाढलेले प्रमाण रक्त घट्ट होण्यास कारणीभूत ठरू शकते; भरपूर पाणी प्यावे.'
+    },
+    'wbc': {
+        'aliases': [
+            'wbc', 'white blood cells', 'total leukocyte count', 'tlc', 'white blood cell count',
+            'leukocyte count', 'w.b.c.count', 'w.b.c.', 'wbccount', 'w.b.c', 'wbc.count',
+            'totalleukocytecount', 'total leukocytes', 'total leucocyte count', 'wbc count'
+        ],
+        'display_name': 'Total Leukocyte Count (WBC)',
+        'unit': '/cu mm',
+        'low_ref': 4000,
+        'high_ref': 11000,
+        'category': 'cbc',
+        'associated_organ': 'lungs',
+        'meaning_en': 'Immune defence cells that actively protect your body from infections and foreign pathogens.',
+        'meaning_hi': 'रोग प्रतिरोधक कोशिकाएं जो शरीर को बैक्टीरिया और वायरस के संक्रमण से बचाती हैं।',
+        'meaning_mr': 'रोगप्रतिकारक पेशी ज्या शरीराचे विषाणू व जिवाणूंच्या संसर्गापासून रक्षण करतात.',
+        'low_advice_en': 'Low counts (leukopenia) may arise from viral infections or immunosuppressive conditions.',
+        'low_advice_hi': 'कम स्तर वायरल संक्रमण या कमजोर प्रतिरक्षा का संकेत हो सकता है।',
+        'low_advice_mr': 'कमी प्रमाणामुळे शरीराची संसर्गाशी लढण्याची प्रतिकारशक्ती तात्पुरती मंदावलेली असू शकते.',
+        'high_advice_en': 'Elevated counts usually indicate active bacterial infection, acute inflammation, or physical stress.',
+        'high_advice_hi': 'बढ़ा हुआ स्तर शरीर में किसी संक्रमण (इन्फेक्शन) या सूजन से लड़ने का संकेत देता है।',
+        'high_advice_mr': 'वाढलेले प्रमाण शरीरात कसला तरी संसर्ग (इन्फेक्शन) किंवा सूज असल्याचे दर्शवते.'
+    },
+    'platelets': {
+        'aliases': [
+            'platelet count', 'platelets', 'plt', 'thrombocytes', 'total platelets',
+            'plateletcount', 'totalplateletcount', 'platelets count', 'platelet'
+        ],
+        'display_name': 'Platelet Count',
+        'unit': 'lakhs/cu mm',
+        'low_ref': 1.5,
+        'high_ref': 4.5,
+        'category': 'cbc',
+        'associated_organ': 'liver',
+        'meaning_en': 'Essential cell fragments that clot blood at wound sites to halt bleeding.',
+        'meaning_hi': 'रक्त कोशिकाएं जो चोट लगने पर खून का थक्का जमाकर रक्तस्राव को रोकती हैं।',
+        'meaning_mr': 'रक्तातील पेशी घटक जे जखम झाल्यावर रक्त गोठवून रक्तस्राव थांबवण्याचे काम करतात.',
+        'low_advice_en': 'Low platelets (thrombocytopenia, common in dengue/viral fevers) require monitoring for easy bruising.',
+        'low_advice_hi': 'कम प्लेटलेट (डेंगू या वायरल बुखार में सामान्य) पर नजर रखनी चाहिए ताकि रक्तस्राव न हो।',
+        'low_advice_mr': 'कमी प्लेटलेट्स (डेंग्यू किंवा व्हायरल तापात वारंवार दिसणारे) असल्यास अंतर्गत रक्तस्रावाचा धोका टाळण्यासाठी डॉक्टरी सल्ला आवश्यक.',
+        'high_advice_en': 'High platelets can be reactive to systemic inflammation or iron deficiency.',
+        'high_advice_hi': 'बढ़ा स्तर शरीर में किसी पुरानी सूजन या आयरन की कमी के कारण हो सकता है।',
+        'high_advice_mr': 'जास्त प्रमाण शरीरातील जुनाट सूज किंवा लोहाच्या कमतरतेमुळे असू शकते.'
+    },
+    'pcv': {
+        'aliases': ['pcv', 'hematocrit', 'hct', 'packed cell volume'],
+        'display_name': 'Packed Cell Volume (Hematocrit)',
+        'unit': '%',
+        'low_ref': 36.0,
+        'high_ref': 48.0,
+        'category': 'cbc',
+        'associated_organ': 'heart',
+        'meaning_en': 'The percentage of blood volume occupied by red blood cells.',
+        'meaning_hi': 'खून में लाल रक्त कोशिकाओं का प्रतिशत अनुपात।',
+        'meaning_mr': 'रक्ताच्या एकूण घनतेमध्ये लाल रक्तपेशींचे शेकडा प्रमाण.',
+        'low_advice_en': 'Low hematocrit correlates with anemia or chronic fluid overload.',
+        'low_advice_hi': 'कम स्तर खून की कमी या अत्यधिक तरल प्रतिधारण का संकेत है।',
+        'low_advice_mr': 'कमी प्रमाण ॲनिमियाचे लक्षण आहे; डॉक्टरी सल्ला घ्या.',
+        'high_advice_en': 'High hematocrit is frequently seen in severe dehydration or hypoxia.',
+        'high_advice_hi': 'अधिक स्तर पानी की कमी या श्वसन समस्याओं में देखा जाता है।',
+        'high_advice_mr': 'जास्त प्रमाण शरीरातील निर्जलीकरण (डिहायड्रेशन) दर्शवते; पाणी जास्त प्यावे.'
+    },
+    'mcv': {
+        'aliases': ['mcv', 'mean corpuscular volume'],
+        'display_name': 'Mean Corpuscular Volume (MCV)',
+        'unit': 'fL',
+        'low_ref': 80.0,
+        'high_ref': 100.0,
+        'category': 'cbc',
+        'associated_organ': 'heart',
+        'meaning_en': 'Average physical size and volume of a single red blood cell.',
+        'meaning_hi': 'लाल रक्त कोशिका के औसत आकार और आयतन का मापन।',
+        'meaning_mr': 'एका लाल रक्तपेशीचा सरासरी आकार व घनफळ.',
+        'low_advice_en': 'Low MCV indicates microcytic anemia, very characteristic of iron deficiency.',
+        'low_advice_hi': 'कम एमसीवी आयरन की कमी से होने वाले एनीमिया का मुख्य लक्षण है।',
+        'low_advice_mr': 'कमी प्रमाण हे लोहाच्या कमतरतेमुळे होणारे ॲनिमिया दर्शवते.',
+        'high_advice_en': 'High MCV indicates macrocytic anemia, commonly related to Vitamin B12 or Folate deficiency.',
+        'high_advice_hi': 'अधिक एमसीवी विटामिन बी12 या फोलिक एसिड की कमी से संबंधित होता है।',
+        'high_advice_mr': 'जास्त प्रमाण व्हिटॅमिन बी१२ किंवा फॉलिक ॲसिडच्या कमतरतेशी संबंधित असते.'
+    },
+    'mch': {
+        'aliases': ['mch', 'mean corpuscular hemoglobin'],
+        'display_name': 'Mean Corpuscular Hemoglobin (MCH)',
+        'unit': 'pg',
+        'low_ref': 27.0,
+        'high_ref': 33.0,
+        'category': 'cbc',
+        'associated_organ': 'heart',
+        'meaning_en': 'Average amount of hemoglobin contained inside a single red blood cell.',
+        'meaning_hi': 'प्रत्येक लाल रक्त कोशिका में मौजूद हीमोग्लोबिन की औसत मात्रा।',
+        'meaning_mr': 'एका तांबड्या रक्तपेशीमध्ये असणारे सरासरी हिमोग्लोबिनचे प्रमाण.',
+        'low_advice_en': 'Low MCH reflects hypochromic anemia (iron deficiency).',
+        'low_advice_hi': 'कम एमसीएच आयरन की कमी को दर्शाता है।',
+        'low_advice_mr': 'कमी प्रमाण शरीरातील लोहाच्या कमतरतेचे लक्षण आहे.',
+        'high_advice_en': 'High MCH is frequently seen in macrocytic anemias.',
+        'high_advice_hi': 'अधिक एमसीएच बी12 की कमी से संबंधित हो सकता है।',
+        'high_advice_mr': 'जास्त प्रमाण बी१२ च्या कमतरतेशी संबंधित असू शकते.'
+    },
+    'esr': {
+        'aliases': ['esr', 'erythrocyte sedimentation rate', 'sed rate', 'westergren esr'],
+        'display_name': 'Erythrocyte Sedimentation Rate (ESR)',
+        'unit': 'mm/hr',
+        'low_ref': 0.0,
+        'high_ref': 20.0,
+        'category': 'cbc',
+        'associated_organ': 'lungs',
+        'meaning_en': 'Rate at which red blood cells settle, acting as a non-specific inflammatory gauge.',
+        'meaning_hi': 'शरीर में सूजन, जोड़ों के दर्द या संक्रमण का आकलन करने वाला टेस्ट।',
+        'meaning_mr': 'शरीरातील सूज, संसर्ग किंवा संधिवातासारख्या त्रासाचे प्रमाण दर्शवणारी चाचणी.',
+        'low_advice_en': 'Normal baseline settling rate.',
+        'low_advice_hi': 'सामान्य स्थिति।',
+        'low_advice_mr': 'सामान्य निरोगी स्थिती.',
+        'high_advice_en': 'Elevated ESR signals bodily inflammation, autoimmune response, or ongoing infection.',
+        'high_advice_hi': 'बढ़ा स्तर शरीर में किसी छिपी सूजन, संक्रमण या गठिया का संकेत देता है।',
+        'high_advice_mr': 'वाढलेला ईएसआर शरीरातील सूज, सांधेदुखी किंवा जुनाट संसर्ग दर्शवतो; डॉक्टरांशी संपर्क साधा.'
+    },
+
+    # -------------------------------------------------------------
+    # 2. Metabolic & Pancreatic Glycemic Panel (Diabetes)
+    # -------------------------------------------------------------
+    'glucose_fasting': {
+        'aliases': [
+            'fasting blood sugar', 'fasting glucose', 'fbs', 'blood glucose fasting',
+            'glucose fasting', 'fasting blood glucose', 'fastingbloodsugar', 'fastingglucose',
+            'glucose fasting (plasma)', 'glucose fasting(plasma)', 'fbs (plasma)'
+        ],
+        'display_name': 'Fasting Blood Sugar (FBS)',
+        'unit': 'mg/dL',
+        'low_ref': 70.0,
+        'high_ref': 100.0,
+        'category': 'diabetes',
+        'associated_organ': 'pancreas',
+        'meaning_en': 'Blood glucose concentration measured after 8 to 10 hours of overnight fasting; regulated by pancreatic beta-cell insulin.',
+        'meaning_hi': 'रात भर (8-10 घंटे) भूखे रहने के बाद खून में शर्करा का स्तर; पैंक्रियाज के इंसुलिन से नियंत्रित होता है।',
+        'meaning_mr': '८ ते १० तास उपाशीपोटी घेतलेल्या रक्तातील साखरेचे प्रमाण; स्वादुपिंडातील इन्सुलिनद्वारे नियंत्रित केले जाते.',
+        'low_advice_en': 'Hypoglycemia (<70 mg/dL) causes dizziness, shaking, sweating. Ingest simple fast carbohydrates immediately.',
+        'low_advice_hi': 'लो शुगर से पसीना, चक्कर व कंपकंपी आ सकती है; तुरंत ग्लूकोज या मीठा पानी लें।',
+        'low_advice_mr': 'साखर फार कमी झाल्यास थरथर, घाम व चक्कर येते; त्वरित गूळ किंवा साखर खावी.',
+        'high_advice_en': '100-125 mg/dL indicates prediabetes; >=126 mg/dL indicates diabetes. Minimize refined sugar and carbohydrates.',
+        'high_advice_hi': '100 से अधिक मान प्रीडायबिटीज और 126 से अधिक डायबिटीज की ओर इशारा करता है। मीठा कम करें।',
+        'high_advice_mr': '१०० पेक्षा जास्त प्रमाण प्रीडायबेटिस तर १२६ पेक्षा जास्त असल्यास मधुमेह दर्शवते; भात, साखर कमी करा.'
+    },
+    'glucose_pp': {
+        'aliases': [
+            'post prandial blood sugar', 'ppbs', 'glucose pp', 'postprandial glucose',
+            'pp blood sugar', 'post prandial glucose', '2hr pp glucose', 'postprandialbloodsugar',
+            'postprandialglucose', 'glucose pp (plasma)', 'glucose pp(plasma)', 'ppbs (plasma)', 'pp glucose'
+        ],
+        'display_name': 'Postprandial Blood Sugar (PPBS)',
+        'unit': 'mg/dL',
+        'low_ref': 80.0,
+        'high_ref': 140.0,
+        'category': 'diabetes',
+        'associated_organ': 'pancreas',
+        'meaning_en': 'Blood glucose concentration measured exactly 2 hours after a standard meal; tests pancreatic insulin secretion capacity.',
+        'meaning_hi': 'भोजन करने के ठीक 2 घंटे बाद खून में शुगर का स्तर; पैंक्रियाज की क्षमता दर्शाता है।',
+        'meaning_mr': 'जेवणानंतर बरोबर २ तासांनी तपासलेले रक्तातील साखरेचे प्रमाण; स्वादुपिंडाची कार्यक्षमता दर्शवते.',
+        'low_advice_en': 'Low post-meal sugar can result from delayed gastric emptying or medication overshoot.',
+        'low_advice_hi': 'भोजन पश्चात कम शुगर दवाओं के असंतुलन से हो सकती है।',
+        'low_advice_mr': 'कमी प्रमाण असल्यास डॉक्टरांच्या सल्ल्याने औषधांचे डोस तपासून घ्या.',
+        'high_advice_en': 'Values > 140 mg/dL indicate impaired glucose tolerance; > 200 mg/dL confirms clinical diabetes.',
+        'high_advice_hi': '140 से अधिक मान शुगर प्रोसेसिंग में गड़बड़ी दिखाता है; वॉक करें व आहार नियंत्रित रखें।',
+        'high_advice_mr': '१४० पेक्षा जास्त प्रमाण मधुमेहाची लक्षणे दर्शवते; नियमित चालण्याचा व्यायाम करा.'
+    },
+    'glucose_random': {
+        'aliases': ['random blood sugar', 'rbs', 'random glucose', 'blood sugar random'],
+        'display_name': 'Random Blood Sugar (RBS)',
+        'unit': 'mg/dL',
+        'low_ref': 70.0,
+        'high_ref': 140.0,
+        'category': 'diabetes',
+        'associated_organ': 'pancreas',
+        'meaning_en': 'Blood glucose measured at any random time, offering a quick glycemic screen.',
+        'meaning_hi': 'किसी भी समय ली गई रक्त शर्करा की तात्कालिक जांच।',
+        'meaning_mr': 'दिवसाच्या कोणत्याही वेळी मोजलेली रक्तातील साखर.',
+        'low_advice_en': 'Low random glucose (<70 mg/dL) requires quick carb intake.',
+        'low_advice_hi': 'तुरंत मीठा पानी या ग्लूकोज लें।',
+        'low_advice_mr': 'त्वरित साखर किंवा बिस्किटे खावीत.',
+        'high_advice_en': 'Values > 200 mg/dL accompanied by excessive thirst or urination suggest clinical diabetes.',
+        'high_advice_hi': '200 से अधिक स्तर पर डॉक्टर से मिलकर विस्तृत जांच कराएं।',
+        'high_advice_mr': '२०० पेक्षा जास्त असल्यास डॉक्टरांचा तातडीने सल्ला घ्या.'
+    },
+    'hba1c': {
+        'aliases': [
+            'hba1c', 'glycated hemoglobin', 'glycosylated hemoglobin', 'a1c', 'glycohemoglobin',
+            'glycosylatedhaemoglobin', 'glycosylatedhemoglobin', 'glycatedhaemoglobin', 'glycatedhemoglobin',
+            'glycosylated haemoglobin', 'glycated haemoglobin', '%glycosylatedhaemoglobin', '%glycatedhemoglobin',
+            '%glycosylatedhaemoglobinofblood', 'glycosylatedhaemoglobinofblood'
+        ],
+        'display_name': 'HbA1c (Glycated Hemoglobin)',
+        'unit': '%',
+        'low_ref': 4.0,
+        'high_ref': 5.6,
+        'category': 'diabetes',
+        'associated_organ': 'pancreas',
+        'meaning_en': 'Reflects your average blood sugar control over the previous 90 days (3 months); gold standard for diabetes monitoring.',
+        'meaning_hi': 'पिछले 3 महीनों (90 दिनों) का औसत शुगर स्तर दर्शाने वाला सबसे सटीक टेस्ट।',
+        'meaning_mr': 'गेल्या ३ महिन्यांतील रक्तातील साखरेची सरासरी पातळी अचूक मोजणारी चाचणी.',
+        'low_advice_en': 'Values under 4.0% may occur in hemolytic conditions or frequent hypoglycemia.',
+        'low_advice_hi': 'बहुत कम स्तर बार-बार लो शुगर होने का संकेत हो सकता है।',
+        'low_advice_mr': 'खूप कमी प्रमाण वारंवार साखर कमी होणे किंवा रक्ताचे आजार दर्शवू शकते.',
+        'high_advice_en': '5.7-6.4% indicates prediabetes; >=6.5% indicates diabetes. Structured lifestyle and diet modifications are essential.',
+        'high_advice_hi': '5.7% से 6.4% प्रीडायबिटीज व 6.5% से ऊपर डायबिटीज है; डॉक्टर से परामर्श कर दवाएं शुरू करें।',
+        'high_advice_mr': '५.७% ते ६.४% प्रीडायबेटिस तर ६.५% पेक्षा जास्त प्रमाण मधुमेह दर्शवते; तात्काळ डॉक्टरांना भेटा.'
+    },
+
+    # -------------------------------------------------------------
+    # 3. Cardiovascular & Lipid Profile
+    # -------------------------------------------------------------
+    'cholesterol': {
+        'aliases': ['total cholesterol', 'cholesterol', 'serum cholesterol', 's. cholesterol', 'totalcholesterol', 'serumcholesterol', 's.cholesterol'],
+        'display_name': 'Total Cholesterol',
+        'unit': 'mg/dL',
+        'low_ref': 125.0,
+        'high_ref': 200.0,
+        'category': 'lipids',
+        'associated_organ': 'heart',
+        'meaning_en': 'Total circulating lipids in blood necessary for cell membranes and steroid hormone synthesis.',
+        'meaning_hi': 'खून में मौजूद कुल वसा; अधिक होने पर दिल की धमनियों में रुकावट पैदा कर सकती है।',
+        'meaning_mr': 'रक्तातील चरबीयुक्त घटक; जास्त वाढल्यास हृदयाच्या रक्तवाहिन्यांमध्ये अडथळा निर्माण होतो.',
+        'low_advice_en': 'Unusually low cholesterol may link to malabsorption or hyperthyroidism.',
+        'low_advice_hi': 'अत्यधिक कम स्तर कुपोषण से संबंधित हो सकता है।',
+        'low_advice_mr': 'फार कमी प्रमाण कुपोषण किंवा थायरॉईडच्या त्रासाशी संबंधित असू शकते.',
+        'high_advice_en': 'Elevated cholesterol (>200 mg/dL) accelerates arterial plaque buildup. Limit saturated fats, trans fats, and deep-fried snacks.',
+        'high_advice_hi': 'बढ़ा स्तर दिल के दौरे का खतरा बढ़ाता है; तेल-घी कम करें और रोज 30 मिनट तेज चलें।',
+        'high_advice_mr': 'वाढलेले कोलेस्ट्रॉल हृदयविकाराचा धोका वाढवते; तळलेले पदार्थ वर्ज्य करा व नियमित व्यायाम करा.'
+    },
+    'triglycerides': {
+        'aliases': ['triglycerides', 'tg', 'serum triglycerides', 's. triglycerides', 's.triglycerides', 'serumtriglycerides', 'total triglycerides'],
+        'display_name': 'Triglycerides',
+        'unit': 'mg/dL',
+        'low_ref': 50.0,
+        'high_ref': 150.0,
+        'category': 'lipids',
+        'associated_organ': 'heart',
+        'meaning_en': 'Fat stored in the body converted from unused dietary calories.',
+        'meaning_hi': 'अतिरिक्त कैलोरी से बनने वाली वसा जो नसों में जम सकती है।',
+        'meaning_mr': 'आहारातील अतिरिक्त कॅलरीजमुळे शरीरात साठवली जाणारी चरबी.',
+        'low_advice_en': 'Low triglycerides are typically benign and associated with low-fat diets.',
+        'low_advice_hi': 'कम स्तर सुरक्षित है।',
+        'low_advice_mr': 'कमी प्रमाण सुरक्षित मानले जाते.',
+        'high_advice_en': 'High triglycerides (>150 mg/dL) increase cardiovascular and pancreatic risk. Reduce sugar, alcohol, and refined carbohydrates.',
+        'high_advice_hi': '150 से अधिक मान दिल व पैनक्रियाज के लिए हानिकारक है; शराब व मीठे से बचें।',
+        'high_advice_mr': '१५० पेक्षा जास्त प्रमाण हृदय व स्वादुपिंडासाठी धोकादायक ठरते; गोड पदार्थ व मद्यपान टाळा.'
+    },
+    'hdl': {
+        'aliases': ['hdl', 'hdl cholesterol', 'good cholesterol', 'high density lipoprotein', 'hdlcholesterol', 'hdl-c', 'hdlc', 's.hdl', 'serum hdl'],
+        'display_name': 'HDL ("Good") Cholesterol',
+        'unit': 'mg/dL',
+        'low_ref': 40.0,
+        'high_ref': 60.0,
+        'category': 'lipids',
+        'associated_organ': 'heart',
+        'meaning_en': 'Protective lipoprotein that shuttles cholesterol away from arteries back to the liver for excretion.',
+        'meaning_hi': 'अच्छा कोलेस्ट्रॉल जो नसों से वसा को हटाकर दिल की रक्षा करता है।',
+        'meaning_mr': 'चांगले कोलेस्ट्रॉल जे रक्तवाहिन्यांमधील चरबी यकृताकडे पाठवून हृदयविकारापासून संरक्षण करते.',
+        'low_advice_en': 'Low HDL (<40 mg/dL) raises heart disease risk. Boost it with aerobic exercise, nuts (almonds, walnuts), and olive oil.',
+        'low_advice_hi': 'कम एचडीएल हृदय के लिए ठीक नहीं है; कसरत करें और बादाम-अखरोट खाएं।',
+        'low_advice_mr': 'कमी प्रमाण हृदयविकाराचा धोका वाढवते; दररोज चालणे व सुकामेवा खाणे फायदेशीर ठरते.',
+        'high_advice_en': 'Values >= 60 mg/dL offer strong cardioprotective benefit.',
+        'high_advice_hi': '60 से अधिक मान दिल के लिए बहुत उत्तम और सुरक्षात्मक है।',
+        'high_advice_mr': '६० पेक्षा जास्त प्रमाण हृदयासाठी अत्यंत सुरक्षित व उत्तम मानले जाते.'
+    },
+    'ldl': {
+        'aliases': ['ldl', 'ldl cholesterol', 'bad cholesterol', 'low density lipoprotein', 'ldlcholesterol', 'ldl-c', 'ldlc', 's.ldl', 'serum ldl'],
+        'display_name': 'LDL ("Bad") Cholesterol',
+        'unit': 'mg/dL',
+        'low_ref': 60.0,
+        'high_ref': 100.0,
+        'category': 'lipids',
+        'associated_organ': 'heart',
+        'meaning_en': 'Lipoprotein that deposits excess cholesterol onto artery walls, leading to atheroma plaques.',
+        'meaning_hi': 'खराब कोलेस्ट्रॉल जो खून की नलियों में जमकर रुकावट बनाता है।',
+        'meaning_mr': 'घातक कोलेस्ट्रॉल जे रक्तवाहिन्यांच्या आतील भिंतीवर साठून अडथळे निर्माण करते.',
+        'low_advice_en': 'Low LDL is generally optimal for cardiovascular health.',
+        'low_advice_hi': 'कम एलडीएल दिल के स्वास्थ्य के लिए सबसे बेहतर है।',
+        'low_advice_mr': 'कमी एलडीएल हृदयाच्या आरोग्यासाठी उत्तम असते.',
+        'high_advice_en': 'High LDL (>100 mg/dL, especially >130) is the prime cause of coronary artery disease. Clinician review advised.',
+        'high_advice_hi': 'बढ़ा हुआ एलडीएल दिल के ब्लॉकेज का कारण बनता है; तुरंत डॉक्टर से परामर्श लें।',
+        'high_advice_mr': 'वाढलेले एलडीएल रक्तवाहिन्या ब्लॉक करू शकते; तात्काळ डॉक्टरांचा सल्ला घेऊन उपचार सुरू करा.'
+    },
+    'vldl': {
+        'aliases': ['vldl', 'vldl cholesterol', 'vldl-c', 'vldlc', 'very low density lipoprotein', 'vldlcholesterol'],
+        'display_name': 'VLDL Cholesterol',
+        'unit': 'mg/dL',
+        'low_ref': 5.0,
+        'high_ref': 30.0,
+        'category': 'lipids',
+        'associated_organ': 'heart',
+        'meaning_en': 'Very low-density lipoprotein synthesized by liver to transport triglycerides throughout the body.',
+        'meaning_hi': 'वेरी लो-डेंसिटी लिपोप्रोटीन जो यकृत द्वारा ट्राइग्लिसराइड्स को शरीर में संचारित करने के लिए बनता है।',
+        'meaning_mr': 'यकृताद्वारे तयार होणारे अति-कमी घनतेचे लिपोप्रोटीन जे शरीरात ट्रायग्लिसराइड्सचे वहन करते.',
+        'low_advice_en': 'Low values are generally favorable for cardiovascular wellness.',
+        'low_advice_hi': 'कम स्तर हृदय के लिए अच्छा माना जाता है।',
+        'low_advice_mr': 'कमी प्रमाण हृदयाच्या आरोग्यासाठी उत्तम मानले जाते.',
+        'high_advice_en': 'Elevated VLDL is strongly associated with high triglycerides and elevated cardiovascular atheroma risk. Reduce refined carbs and sugars.',
+        'high_advice_hi': 'बढ़ा वीएलडीएल हृदय रोगों और ट्राइग्लिसराइड्स के खतरे को बढ़ाता है; मीठा व तला भोजन कम करें।',
+        'high_advice_mr': 'वाढलेले वीएलडीएल हृदयविकाराचा संभाव्य धोका वाढवते; गोड व तेलकट पदार्थ टाळा.'
+    },
+    'homocysteine': {
+        'aliases': ['homocysteine', 'serum homocysteine', 'homocystine', 'homocystine test', 'serum homocystine', 'serumhomocystine'],
+        'display_name': 'Serum Homocysteine',
+        'unit': 'umol/L',
+        'low_ref': 4.0,
+        'high_ref': 15.0,
+        'category': 'cardiac',
+        'associated_organ': 'heart',
+        'meaning_en': 'Amino acid biomarker; elevated levels inflame arterial linings and accelerate arterial clot/plaque formation.',
+        'meaning_hi': 'रक्त में पाया जाने वाला अमीनो एसिड; बढ़ा स्तर धमनियों में सूजन और थक्के (क्लॉट) का खतरा पैदा करता है।',
+        'meaning_mr': 'रक्तातील अमिनो ॲसिड; वाढल्यास रक्तवाहिन्यांमध्ये सूज येऊन हृदयविकार व रक्ताच्या गुठळ्या होण्याचा धोका वाढतो.',
+        'low_advice_en': 'Desirable normal arterial vascular status.',
+        'low_advice_hi': 'सामान्य और सुरक्षित स्थिति।',
+        'low_advice_mr': 'सामान्य व सुरक्षित स्थिती.',
+        'high_advice_en': 'Hyperhomocysteinemia indicates vascular inflammation and deficiency of Vitamin B12 or Folic Acid. Folic acid and B-complex supplementation recommended.',
+        'high_advice_hi': 'बढ़ा होमोसिस्टीन फोलिक एसिड या विटामिन बी12 की कमी दिखाता है; हरी सब्जियां खाएं व डॉक्टर से मिलें।',
+        'high_advice_mr': 'वाढलेले होमोसिस्टीन व्हिटॅमिन बी१२ किंवा फॉलिक ॲसिडच्या कमतरतेमुळे असू शकते; आहारात पालेभाज्या वाढवा व सल्ला घ्या.'
+    },
+    'troponin': {
+        'aliases': ['troponin', 'troponin i', 'troponin t', 'cardiac troponin', 'trop i', 'trop t'],
+        'display_name': 'Cardiac Troponin',
+        'unit': 'ng/mL',
+        'low_ref': 0.0,
+        'high_ref': 0.04,
+        'category': 'cardiac',
+        'associated_organ': 'heart',
+        'meaning_en': 'Specific cardiac contractile protein released into circulation during myocardial damage or heart attack.',
+        'meaning_hi': 'हार्ट अटैक या दिल की मांसपेशियों में चोट लगने पर खून में मिलने वाला अत्यंत महत्वपूर्ण प्रोटीन।',
+        'meaning_mr': 'हार्ट अटॅक किंवा हृदयाच्या स्नायूंना इजा झाल्यास रक्तात आढळणारे अत्यंत संवेदनशील प्रथिन.',
+        'low_advice_en': 'Normal baseline indicates no active myocardial cell death.',
+        'low_advice_hi': 'सामान्य स्वस्थ स्थिति, दिल को कोई तात्कालिक नुकसान नहीं है।',
+        'low_advice_mr': 'सामान्य सुरक्षित स्थिती, हृदयाच्या स्नायूंना कोणताही तात्काळ धोका नाही.',
+        'high_advice_en': 'CRITICAL ALERT: Elevated cardiac troponin indicates myocardial infarction / heart muscle injury. Seek immediate emergency cardiology care!',
+        'high_advice_hi': 'गंभीर चेतावनी: बढ़ा हुआ ट्रोपोनिन हार्ट अटैक का संकेत हो सकता है; तुरंत नजदीकी अस्पताल के इमरजेंसी में जाएं!',
+        'high_advice_mr': 'तातडीची चेतावणी: वाढलेले ट्रोपोनिन हे हृदयविकाराचा झटका (हार्ट अटॅक) दर्शवते; त्वरित आपत्कालीन वैद्यकीय मदत घ्या!'
+    },
+    'crp': {
+        'aliases': ['crp', 'c-reactive protein', 'c reactive protein', 'hs crp', 'hs-crp'],
+        'display_name': 'C-Reactive Protein (CRP)',
+        'unit': 'mg/L',
+        'low_ref': 0.0,
+        'high_ref': 6.0,
+        'category': 'cardiac',
+        'associated_organ': 'heart',
+        'meaning_en': 'Acute-phase reactant synthesized by the liver in response to systemic inflammation and arterial stress.',
+        'meaning_hi': 'शरीर में सूजन, संक्रमण या हृदय रोगों के खतरे का सटीक मापदंड।',
+        'meaning_mr': 'शरीरातील तीव्र सूज, संसर्ग किंवा हृदयविकाराचा संभाव्य धोका दर्शवणारा घटक.',
+        'low_advice_en': 'Desirable baseline level reflecting low systemic inflammation.',
+        'low_advice_hi': 'सामान्य स्थिति, शरीर में कोई गंभीर सूजन नहीं है।',
+        'low_advice_mr': 'सामान्य सुरक्षित स्थिती, शरीरात कसलीही तीव्र सूज नाही.',
+        'high_advice_en': 'Elevated CRP signals active bacterial infection, autoimmune flare, or heightened vascular risk. Immediate physician evaluation advised.',
+        'high_advice_hi': 'बढ़ा स्तर गंभीर संक्रमण या दिल पर दबाव दिखाता है; तुरंत डॉक्टर को दिखाएं।',
+        'high_advice_mr': 'वाढलेले प्रमाण शरीरात तीव्र संसर्ग किंवा हृदयावर ताण दर्शवते; त्वरित वैद्यकीय तपासणी करा.'
+    },
+
+    # -------------------------------------------------------------
+    # 4. Kidney Function Test (KFT / RFT)
+    # -------------------------------------------------------------
+    'creatinine': {
+        'aliases': ['creatinine', 'serum creatinine', 's. creatinine', 's.creatinine', 'serumcreatinine'],
+        'display_name': 'Serum Creatinine',
+        'unit': 'mg/dL',
+        'low_ref': 0.6,
+        'high_ref': 1.2,
+        'category': 'kidney',
+        'associated_organ': 'kidneys',
+        'meaning_en': 'Muscle metabolic waste byproduct filtered out exclusively by healthy renal glomeruli.',
+        'meaning_hi': 'मांसपेशियों के टूटने से बनने वाला अपशिष्ट, जिसे स्वस्थ गुर्दे (किडनी) खून से छानते हैं।',
+        'meaning_mr': 'स्नायूंच्या झिजेमुळे तयार होणारा टाकाऊ घटक, जो निरोगी मूत्रपिंड (किडनी) रक्तावाटे गाळून बाहेर टाकतात.',
+        'low_advice_en': 'Low values are usually benign and linked to low muscle mass or low protein diets.',
+        'low_advice_hi': 'कम स्तर आमतौर पर कम मांसपेशियों या कम प्रोटीन वाले आहार से जुड़ा होता है।',
+        'low_advice_mr': 'कमी प्रमाण हे स्नायूंची ताकद कमी असणे किंवा कमी प्रथिनांच्या आहाराशी संबंधित असते.',
+        'high_advice_en': 'Elevated creatinine indicates impaired renal filtration. Hydrate well, avoid nephrotoxic NSAIDs, and consult a nephrologist.',
+        'high_advice_hi': 'बढ़ा स्तर किडनी पर दबाव या कार्यक्षमता कम होने का संकेत है; पानी पिएं व डॉक्टर से मिलें।',
+        'high_advice_mr': 'वाढलेले प्रमाण हे किडनीचे कार्य मंदावल्याचे लक्षण आहे; पेनकिलर गोळ्या टाळा व डॉक्टरांना भेटा.'
+    },
+    'blood_urea': {
+        'aliases': ['blood urea', 'urea', 'serum urea', 's. urea', 's.urea', 'bloodurea', 'serumurea'],
+        'display_name': 'Blood Urea',
+        'unit': 'mg/dL',
+        'low_ref': 15.0,
+        'high_ref': 40.0,
+        'category': 'kidney',
+        'associated_organ': 'kidneys',
+        'meaning_en': 'Nitrogen waste produced in liver from protein breakdown, eliminated through kidneys.',
+        'meaning_hi': 'प्रोटीन के पचने से बनने वाला यूरिया जिसे गुर्दे मूत्र के जरिए बाहर निकालते हैं।',
+        'meaning_mr': 'प्रथिनांच्या पचनानंतर तयार होणारा युरिया जो निरोगी किडन्या लघवीवाटे बाहेर टाकतात.',
+        'low_advice_en': 'Low urea may be seen in low-protein diets or severe liver disorders.',
+        'low_advice_hi': 'कम स्तर कम प्रोटीन वाले भोजन या यकृत की कमजोरी में देखा जाता है।',
+        'low_advice_mr': 'कमी प्रमाण आहारातील कमी प्रोटीन किंवा यकृताच्या विकाराशी संबंधित असू शकते.',
+        'high_advice_en': 'Elevated urea indicates dehydration, high-protein intake, or compromised renal clearance.',
+        'high_advice_hi': 'बढ़ा यूरिया पानी की कमी या किडनी की समस्या दर्शाता है; पर्याप्त पानी पिएं।',
+        'high_advice_mr': 'वाढलेले प्रमाण शरीरातील पाण्याचे प्रमाण कमी असणे किंवा किडनीचा विकार दर्शवते; भरपूर पाणी प्या.'
+    },
+    'bun': {
+        'aliases': ['bun', 'blood urea nitrogen', 'urea nitrogen', 'bloodureanitrogen', 'ureanitrogen'],
+        'display_name': 'Blood Urea Nitrogen (BUN)',
+        'unit': 'mg/dL',
+        'low_ref': 7.0,
+        'high_ref': 20.0,
+        'category': 'kidney',
+        'associated_organ': 'kidneys',
+        'meaning_en': 'Direct measurement of nitrogen within circulating urea, sensitive indicator of renal hydration and perfusion.',
+        'meaning_hi': 'खून में यूरिया नाइट्रोजन का प्रत्यक्ष मापन, किडनी के स्वास्थ्य और पानी की मात्रा का सूचक।',
+        'meaning_mr': 'रक्तातील युरिया नायट्रोजनची पातळी, मूत्रपिंडाच्या कार्यक्षमतेचा अचूक मापदंड.',
+        'low_advice_en': 'Low BUN can occur in malnutrition or overhydration.',
+        'low_advice_hi': 'कम स्तर कुपोषण या अत्यधिक पानी पीने से हो सकता है।',
+        'low_advice_mr': 'कमी प्रमाण अपुरे पोषण दर्शवू शकते.',
+        'high_advice_en': 'Elevated BUN suggests decreased renal filtration, congestive heart failure, or dehydration.',
+        'high_advice_hi': 'बढ़ा स्तर किडनी की कमजोरी या पानी की कमी दिखाता है; डॉक्टर से मिलें।',
+        'high_advice_mr': 'वाढलेले प्रमाण किडनीवर ताण दर्शवते; डॉक्टरांचा सल्ला घ्या.'
+    },
+    'uric_acid': {
+        'aliases': ['uric acid', 'serum uric acid', 's. uric acid', 's.uric acid', 'serumuricacid', 'uricacid'],
+        'display_name': 'Serum Uric Acid',
+        'unit': 'mg/dL',
+        'low_ref': 3.5,
+        'high_ref': 7.2,
+        'category': 'kidney',
+        'associated_organ': 'kidneys',
+        'meaning_en': 'Product of purine breakdown; crystallization causes severe joint pain (Gout) or kidney stones.',
+        'meaning_hi': 'प्यूरीन के टूटने से बनने वाला एसिड; बढ़ने पर जोड़ों में दर्द (गठिया/गाउट) व पथरी हो सकती है।',
+        'meaning_mr': 'प्युरिन घटकांमुळे तयार होणारे ॲसिड; जास्त वाढल्यास पायाच्या बोटांमध्ये सांधेदुखी (गाऊट) व मुतखडा होतो.',
+        'low_advice_en': 'Low values are uncommon and usually insignificant clinically.',
+        'low_advice_hi': 'कम स्तर आमतौर पर कोई चिंता की बात नहीं है।',
+        'low_advice_mr': 'कमी प्रमाण सामान्यतः काळजीचे कारण नसते.',
+        'high_advice_en': 'High uric acid (>7.2 mg/dL) precipitates gouty arthritis. Limit red meat, seafood, legumes, and beer. Drink 3L of water daily.',
+        'high_advice_hi': 'अधिक यूरिक एसिड से जोड़ों में तेज दर्द होता है; दालें, मांस कम करें और खूब पानी पिएं।',
+        'high_advice_mr': 'वाढलेले युरिक ॲसिड सांधेदुखी व मुतखडा करते; मांसाहार व मद्यपान टाळा, दररोज ३ लिटर पाणी प्या.'
+    },
+
+    # -------------------------------------------------------------
+    # 5. Liver Function Test (LFT)
+    # -------------------------------------------------------------
+    'sgpt': {
+        'aliases': ['sgpt', 'alt', 'alanine aminotransferase', 'sgpt / alt', 'alt (sgpt)', 'sgpt(alt)'],
+        'display_name': 'SGPT / ALT (Liver Enzyme)',
+        'unit': 'U/L',
+        'low_ref': 7.0,
+        'high_ref': 50.0,
+        'category': 'liver',
+        'associated_organ': 'liver',
+        'meaning_en': 'Enzyme primarily localized in liver parenchymal cells; leaks into bloodstream during hepatic irritation.',
+        'meaning_hi': 'लिवर कोशिकाओं में मौजूद एंजाइम; लिवर पर सूजन या दबाव आने पर रक्त में बढ़ जाता है।',
+        'meaning_mr': 'यकृताच्या (लिव्हरच्या) पेशींमध्ये असणारे महत्त्वाचे एन्झाईम; यकृताला सूज किंवा ताण आल्यास रक्तात वाढते.',
+        'low_advice_en': 'Normal baseline enzyme level.',
+        'low_advice_hi': 'सामान्य स्वस्थ स्थिति।',
+        'low_advice_mr': 'सामान्य निरोगी स्थिती.',
+        'high_advice_en': 'Elevated ALT signals fatty liver (steatosis), viral hepatitis, or medication toxicity. Avoid alcohol and greasy foods.',
+        'high_advice_hi': 'बढ़ा स्तर फैटी लिवर, हेपेटाइटिस या दवाओं का दुष्प्रभाव दिखाता है; तेल-मसाले से बचें।',
+        'high_advice_mr': 'वाढलेले प्रमाण फॅटी लिव्हर किंवा कावीळ दर्शवते; मद्यपान व तेलकट जेवण पूर्णपणे बंद करा.'
+    },
+    'sgot': {
+        'aliases': ['sgot', 'ast', 'aspartate aminotransferase', 'sgot / ast', 'ast (sgot)', 'sgot(ast)'],
+        'display_name': 'SGOT / AST (Liver & Heart Enzyme)',
+        'unit': 'U/L',
+        'low_ref': 8.0,
+        'high_ref': 45.0,
+        'category': 'liver',
+        'associated_organ': 'liver',
+        'meaning_en': 'Enzyme found in liver, heart muscle, and skeletal muscle cells.',
+        'meaning_hi': 'लिवर, हृदय और मांसपेशियों में पाया जाने वाला एंजाइम।',
+        'meaning_mr': 'यकृत, हृदय आणि स्नायूंमध्ये असणारे एन्झाईम.',
+        'low_advice_en': 'Normal baseline enzyme level.',
+        'low_advice_hi': 'सामान्य स्वस्थ स्थिति।',
+        'low_advice_mr': 'सामान्य निरोगी स्थिती.',
+        'high_advice_en': 'Elevated AST occurs in liver inflammation, strenuous muscle exercise, or myocardial strain.',
+        'high_advice_hi': 'बढ़ा एएसटी लिवर या मांसपेशियों पर खिंचाव का संकेत दे सकता है।',
+        'high_advice_mr': 'वाढलेले प्रमाण यकृत किंवा हृदयावरील ताण दर्शवू शकते; डॉक्टरांचा सल्ला घ्या.'
+    },
+    'bilirubin_total': {
+        'aliases': ['bilirubin total', 'total bilirubin', 's. bilirubin', 'serum bilirubin', 'bilirubin (total)'],
+        'display_name': 'Bilirubin Total',
+        'unit': 'mg/dL',
+        'low_ref': 0.2,
+        'high_ref': 1.2,
+        'category': 'liver',
+        'associated_organ': 'liver',
+        'meaning_en': 'Yellow pigment produced during the normal breakdown of aging red blood cells.',
+        'meaning_hi': 'रक्त कोशिकाओं के टूटने से बनने वाला पीला रंगद्रव्य; बढ़ने पर पीलिया (जॉन्डिस) होता है।',
+        'meaning_mr': 'रक्तपेशी नष्ट झाल्यावर तयार होणारे पिवळे रंगद्रव्य; जास्त वाढल्यास कावीळ (जॉन्डिस) होते.',
+        'low_advice_en': 'Normal physiological clearance.',
+        'low_advice_hi': 'सामान्य स्वस्थ स्थिति।',
+        'low_advice_mr': 'सामान्य निरोगी स्थिती.',
+        'high_advice_en': 'High bilirubin (>1.2 mg/dL) causes jaundice with yellow eyes, dark urine, and pale stools. Prompt clinical evaluation needed.',
+        'high_advice_hi': 'अधिक स्तर से आंखें पीली पड़ सकती हैं (पीलिया); तुरंत डॉक्टर से मिलकर जांच कराएं।',
+        'high_advice_mr': 'वाढलेले प्रमाण डोळे पिवळे होणे व कावीळ दर्शवते; त्वरित तज्ज्ञ डॉक्टरांकडून तपासणी करून घ्या.'
+    },
+    'bilirubin_direct': {
+        'aliases': ['bilirubin direct', 'direct bilirubin', 'conjugated bilirubin'],
+        'display_name': 'Bilirubin Direct',
+        'unit': 'mg/dL',
+        'low_ref': 0.0,
+        'high_ref': 0.3,
+        'category': 'liver',
+        'associated_organ': 'liver',
+        'meaning_en': 'Conjugated bilirubin processed by hepatic hepatocytes, ready for bile secretion.',
+        'meaning_hi': 'लिवर द्वारा संसाधित बिलीरुबिन जो पित्त में जाने के लिए तैयार होता है।',
+        'meaning_mr': 'यकृताने प्रक्रिया केलेले बिलीरुबिन.',
+        'low_advice_en': 'Normal baseline value.',
+        'low_advice_hi': 'सामान्य स्थिति।',
+        'low_advice_mr': 'सामान्य सुरक्षित स्थिती.',
+        'high_advice_en': 'High direct bilirubin indicates biliary duct obstruction (gallstones) or acute hepatitis.',
+        'high_advice_hi': 'पित्त नली में रुकावट या हेपेटाइटिस का संकेत है; डॉक्टर से मिलें।',
+        'high_advice_mr': 'पित्ताशयातील खडे किंवा कावीळ दर्शवते; त्वरित तपासणी करा.'
+    },
+    'total_protein': {
+        'aliases': ['total protein', 'serum total protein', 'protein total'],
+        'display_name': 'Total Protein',
+        'unit': 'g/dL',
+        'low_ref': 6.0,
+        'high_ref': 8.3,
+        'category': 'liver',
+        'associated_organ': 'liver',
+        'meaning_en': 'Measures albumin and globulin proteins synthesized mainly by the liver.',
+        'meaning_hi': 'खून में कुल प्रोटीन की मात्रा, जो पोषण और लिवर की कार्यप्रणाली को दर्शाती है।',
+        'meaning_mr': 'रक्तातील एकूण प्रथिनांचे प्रमाण, जे यकृताचे आरोग्य दर्शवते.',
+        'low_advice_en': 'Low protein suggests liver failure, nephrotic protein loss, or severe malnutrition.',
+        'low_advice_hi': 'कम प्रोटीन पोषण की कमी या लिवर-किडनी की कमजोरी दिखाता है।',
+        'low_advice_mr': 'कमी प्रमाण कुपोषण किंवा यकृताचे विकार दर्शवते.',
+        'high_advice_en': 'High protein may reflect dehydration or chronic inflammatory states.',
+        'high_advice_hi': 'शरीर में पानी की कमी या पुरानी सूजन का संकेत हो सकता है।',
+        'high_advice_mr': 'पाणी कमी पडल्यास किंवा जुनाट सूज असल्यास वाढू शकते.'
+    },
+    'albumin': {
+        'aliases': ['albumin', 'serum albumin', 's. albumin'],
+        'display_name': 'Serum Albumin',
+        'unit': 'g/dL',
+        'low_ref': 3.5,
+        'high_ref': 5.5,
+        'category': 'liver',
+        'associated_organ': 'liver',
+        'meaning_en': 'Major blood protein that maintains oncotic vascular pressure and transports hormones and nutrients.',
+        'meaning_hi': 'खून का मुख्य प्रोटीन जो नसों में तरल पदार्थ का संतुलन बनाए रखता है।',
+        'meaning_mr': 'रक्तातील मुख्य प्रथिन जे शरीरातील पाण्याचा समतोल राखते.',
+        'low_advice_en': 'Hypoalbuminemia leads to leg/ankle swelling (edema) and ascites; consult a hepatologist.',
+        'low_advice_hi': 'कम एल्ब्यूमिन से पैरों में सूजन (एडिमा) आ सकती है; डॉक्टर को दिखाएं।',
+        'low_advice_mr': 'कमी प्रमाणामुळे पायावर सूज येते; डॉक्टरांचा सल्ला घ्या.'
+    },
+
+    # -------------------------------------------------------------
+    # 6. Skeletal System & Bone Health (Bones & Joints)
+    # -------------------------------------------------------------
+    'calcium': {
+        'aliases': ['calcium', 'serum calcium', 's. calcium', 'total calcium', 's.calcium', 'ca', 'serumcalcium', 'totalcalcium'],
+        'display_name': 'Serum Calcium',
+        'unit': 'mg/dL',
+        'low_ref': 8.5,
+        'high_ref': 10.5,
+        'category': 'bones',
+        'associated_organ': 'bones',
+        'meaning_en': 'Most abundant mineral in human body; 99% resides in the skeletal matrix providing structural rigidity to bones and teeth.',
+        'meaning_hi': 'मानव शरीर का सबसे मुख्य खनिज; 99% हड्डियों और दांतों में जमा होकर उन्हें ठोस मजबूती प्रदान करता है।',
+        'meaning_mr': 'शरीरातील अत्यंत महत्त्वाचे खनिज; ९९% हाडे व दातांमध्ये साठवून त्यांना मजबूत बनवते.',
+        'low_advice_en': 'Hypocalcemia (<8.5 mg/dL) causes muscle cramps, bone aches, and heightened risk of osteoporosis/fractures. Take dairy products, sesame seeds, and calcium + D3 supplements.',
+        'low_advice_hi': 'कम कैल्शियम से हड्डियों में कमजोरी, जोड़ों में दर्द और फ्रैक्चर का खतरा रहता है; दूध, दही, पनीर व सप्लीमेंट लें।',
+        'low_advice_mr': 'कमी कॅल्शियममुळे हाडे ठिसूळ होतात, सांधेदुखी व हाडे मोडण्याचा (फ्रॅक्चर) धोका वाढतो; आहारात दूध, नाचणी, खसखस व कॅल्शियम गोळ्या घ्या.',
+        'high_advice_en': 'Hypercalcemia (>10.5 mg/dL) can lead to kidney stones, bone pain, and abdominal distress. Consult an endocrinologist.',
+        'high_advice_hi': 'अधिक कैल्शियम से पथरी व हड्डियों में दर्द हो सकता है; डॉक्टर से परामर्श लें।',
+        'high_advice_mr': 'जास्त कॅल्शियममुळे मुतखडा (किडनी स्टोन) होण्याचा धोका असतो; डॉक्टरांचा सल्ला घ्या.'
+    },
+    'alkaline_phosphatase': {
+        'aliases': ['alkaline phosphatase', 'alp', 'alk phos', 'serum alp', 'alkalinephosphatase', 'serumalp'],
+        'display_name': 'Alkaline Phosphatase (ALP - Bone & Liver)',
+        'unit': 'U/L',
+        'low_ref': 44.0,
+        'high_ref': 147.0,
+        'category': 'bones',
+        'associated_organ': 'bones',
+        'meaning_en': 'Enzyme concentrated in osteoblasts (bone-forming cells) and hepatic bile ducts; primary biomarker for bone turnover and skeletal healing.',
+        'meaning_hi': 'हड्डियों के निर्माण वाली कोशिकाओं (ऑस्टियोब्लास्ट) और लिवर में पाया जाने वाला एंजाइम; हड्डियों के स्वास्थ्य का मुख्य सूचक।',
+        'meaning_mr': 'हाडांच्या पुनर्निर्मिती पेशींमध्ये व यकृतात असणारे महत्त्वाचे एन्झाईम; हाडांचे विकार व वाढ तपासण्यासाठी महत्त्वाचे.',
+        'low_advice_en': 'Low ALP is rare and may link to zinc, magnesium deficiency, or hypothyroidism.',
+        'low_advice_hi': 'कम स्तर जिंक या मैग्नीशियम की कमी से हो सकता है।',
+        'low_advice_mr': 'कमी प्रमाण शरीरात झिंक किंवा खनिजांची कमतरता दर्शवू शकते.',
+        'high_advice_en': 'Elevated ALP signals accelerated bone remodeling, healing fractures, Paget disease, rickets, or bile duct blockage. Orthopedic evaluation recommended.',
+        'high_advice_hi': 'बढ़ा स्तर हड्डियों की कमजोरी, फ्रैक्चर हीलिंग या पित्त नली की समस्या का संकेत है; हड्डी रोग विशेषज्ञ (ऑर्थोपेडिक) को दिखाएं।',
+        'high_advice_mr': 'वाढलेले प्रमाण हाडांची झीज, ऑस्टिओपोरोसिस किंवा फ्रॅक्चर हीलिंग दर्शवते; त्वरित अस्थिरोग तज्ज्ञांना (ऑर्थोपेडिक) भेटा.'
+    },
+    'vitamin_d': {
+        'aliases': ['vitamin d', 'vit d', '25-hydroxy vitamin d', '25 oh vitamin d', 'vitamin d3', '25-oh vit d', 'vit d3', 'vitamind', 'vitamind3', '25-oh-vit-d'],
+        'display_name': 'Vitamin D3 (25-OH) - Bone Mineralizer',
+        'unit': 'ng/mL',
+        'low_ref': 30.0,
+        'high_ref': 100.0,
+        'category': 'bones',
+        'associated_organ': 'bones',
+        'meaning_en': 'Essential pro-hormone required for intestinal calcium absorption and bone mineralization; deficiency leads to osteomalacia and osteoporosis.',
+        'meaning_hi': 'धूप से मिलने वाला विटामिन जो हड्डियों में कैल्शियम सोखकर उन्हें मजबूत बनाता है; कमी से हड्डियां कमजोर हो जाती हैं।',
+        'meaning_mr': 'हाडांमध्ये कॅल्शियम शोषून घेऊन हाडे मजबूत बनवणारे अत्यावश्यक जीवनसत्त्व; कमतरतेमुळे हाडे ठिसूळ होतात.',
+        'low_advice_en': 'Deficiency (<20 ng/mL) leads to severe bone demineralization, joint stiffness, and spontaneous fracture risk. Safe sun exposure and weekly 60,000 IU D3 supplementation recommended.',
+        'low_advice_hi': 'कम विटामिन डी से हड्डियों व जोड़ों में तेज दर्द, कमजोरी होती है; सुबह की धूप लें व साप्ताहिक 60,000 IU सप्लीमेंट लें।',
+        'low_advice_mr': 'कमतरतेमुळे हाडे दुखणे, सांधे आखडणे व हाडे मोडण्याची भीती असते; सकाळचे कोवळे ऊन घ्या व डॉक्टरांच्या सल्ल्याने डी३ गोळ्या घ्या.',
+        'high_advice_en': 'Values > 100 ng/mL risk hypercalcemia; reduce high-dose supplements.',
+        'high_advice_hi': 'अधिक स्तर से बचें; अत्यधिक सप्लीमेंट न लें।',
+        'high_advice_mr': 'खूप जास्त प्रमाण असल्यास अतिरिक्त औषधांचा डोस डॉक्टरांकडून कमी करून घ्या.'
+    },
+    'phosphorus': {
+        'aliases': ['phosphorus', 'serum phosphorus', 'inorganic phosphorus', 'phosphate'],
+        'display_name': 'Serum Phosphorus (Bone Mineral)',
+        'unit': 'mg/dL',
+        'low_ref': 2.5,
+        'high_ref': 4.5,
+        'category': 'bones',
+        'associated_organ': 'bones',
+        'meaning_en': 'Works intimately with calcium to build the hydroxyapatite crystalline matrix of healthy skeleton.',
+        'meaning_hi': 'कैल्शियम के साथ मिलकर हड्डियों के ढांचे का निर्माण करने वाला अनिवार्य खनिज।',
+        'meaning_mr': 'कॅल्शियम सोबत मिळून मानवी हाडांची रचना घडवणारे महत्त्वाचे खनिज.',
+        'low_advice_en': 'Low phosphorus weakens skeletal structural strength.',
+        'low_advice_hi': 'कम स्तर से हड्डियां कमजोर हो सकती हैं।',
+        'low_advice_mr': 'कमी प्रमाण हाडांची मजबुती कमी करते.',
+        'high_advice_en': 'High phosphorus typically indicates chronic kidney dysfunction or hypoparathyroidism.',
+        'high_advice_hi': 'अधिक स्तर किडनी की समस्या की ओर संकेत करता है।',
+        'high_advice_mr': 'जास्त प्रमाण मूत्रपिंडाच्या विकाराशी संबंधित असू शकते.'
+    },
+
+    # -------------------------------------------------------------
+    # 7. Thyroid & Neurological Panel
+    # -------------------------------------------------------------
+    'tsh': {
+        'aliases': ['tsh', 'thyroid stimulating hormone', 'serum tsh', 's. tsh', 's.tsh'],
+        'display_name': 'TSH (Thyroid Stimulating Hormone)',
+        'unit': 'uIU/mL',
+        'low_ref': 0.45,
+        'high_ref': 4.5,
+        'category': 'thyroid',
+        'associated_organ': 'brain',
+        'meaning_en': 'Pituitary hormone directing the thyroid gland how much thyroxine metabolic hormone to release.',
+        'meaning_hi': 'मस्तिष्क की ग्रंथि द्वारा छोड़ा जाने वाला हार्मोन जो थायरॉयड ग्रंथि को नियंत्रित करता है।',
+        'meaning_mr': 'मेंदूतील ग्रंथीद्वारे सोडले जाणारे संप्रेरक जे थायरॉईड ग्रंथीच्या चयापचय कार्याचे नियंत्रण करते.',
+        'low_advice_en': 'Low TSH indicates Hyperthyroidism (overactive thyroid), causing rapid pulse, anxiety, and weight loss.',
+        'low_advice_hi': 'कम टीएसएच हाइपरथायरॉयडिज्म (वजन घटना, धड़कन तेज होना) का संकेत है।',
+        'low_advice_mr': 'कमी टीएसएच म्हणजे थायरॉईड ग्रंथी अतिसक्रिय असणे (वजन झपाट्याने घटणे, छातीत धडधडणे).',
+        'high_advice_en': 'High TSH indicates Hypothyroidism (underactive thyroid), causing fatigue, sluggish metabolism, cold sensitivity, and weight gain.',
+        'high_advice_hi': 'बढ़ा टीएसएच हाइपोथायरॉयडिज्म (थकान, वजन बढ़ना, सुस्ती) दर्शाता है; थायरोक्सिन जांच कराएं।',
+        'low_advice_mr': 'वाढलेले टीएसएच म्हणजे थायरॉईड ग्रंथीचे कार्य मंदावणे (थकवा, वजन वाढणे, सुस्ती); गोळ्या सुरू करणे गरजेचे.'
+    },
+    'vitamin_b12': {
+        'aliases': ['vitamin b12', 'vit b12', 'cyanocobalamin', 'b12', 'serum b12', 'vit. b12', 'vitaminb12', 'serumb12'],
+        'display_name': 'Vitamin B12 (Cobalamin)',
+        'unit': 'pg/mL',
+        'low_ref': 211.0,
+        'high_ref': 911.0,
+        'category': 'vitamins',
+        'associated_organ': 'brain',
+        'meaning_en': 'Crucial micronutrient needed for nerve myelin insulation, brain cognition, and red blood cell formation.',
+        'meaning_hi': 'नसों के स्वास्थ्य, मस्तिष्क की कार्यक्षमता और खून बनने के लिए अत्यंत जरूरी विटामिन।',
+        'meaning_mr': 'मज्जातंतूंचे आरोग्य, मेंदूची कार्यक्षमता आणि लाल रक्तपेशींच्या निर्मितीसाठी आवश्यक जीवनसत्त्व.',
+        'low_advice_en': 'Deficiency causes nerve tingling, numbness in hands/feet, memory lapses, and fatigue. Common in pure vegetarians; supplementation restores levels.',
+        'low_advice_hi': 'कमी से हाथ-पैरों में झनझनाहट, सुन्नपन और कमजोरी आती है; दूध, पनीर या सप्लीमेंट लें।',
+        'low_advice_mr': 'कमतरतेमुळे हात-पायांना मुंग्या येणे, विसरभोळेपणा व थकवा येतो; दुग्धजन्य पदार्थ व बी१२ औषध घेणे गरजेचे.',
+        'high_advice_en': 'Elevated levels are generally safe and cleared through renal filtration.',
+        'high_advice_hi': 'अधिक स्तर आमतौर पर सुरक्षित होता है।',
+        'high_advice_mr': 'जास्त प्रमाण सामान्यतः सुरक्षित मानले जाते.'
+    }
+}
+
+
+def group_ocr_boxes_into_lines(ocr_result):
+    """
+    Groups RapidOCR bounding boxes into coherent horizontal lines.
+    Reconstructs table rows (Test Name + Observed Result + Units + Reference Range)
+    from 2D coordinate boxes so columnar lab reports are properly assembled.
+    """
+    if not ocr_result:
+        return []
+
+    items = []
+    for item in ocr_result:
+        if not item or len(item) < 2:
+            continue
+        box = item[0]
+        text = str(item[1]).strip()
+        if not text:
+            continue
+        try:
+            ys = [p[1] for p in box]
+            xs = [p[0] for p in box]
+            ymin, ymax = min(ys), max(ys)
+            xmin, xmax = min(xs), max(xs)
+            ymid = (ymin + ymax) / 2.0
+            height = max(ymax - ymin, 1.0)
+            items.append({
+                'text': text,
+                'ymin': ymin,
+                'ymax': ymax,
+                'ymid': ymid,
+                'xmin': xmin,
+                'xmax': xmax,
+                'height': height
+            })
+        except Exception:
+            items.append({'text': text, 'ymin': 0, 'ymax': 0, 'ymid': 0, 'xmin': 0, 'xmax': 0, 'height': 10})
+
+    if not items:
+        return []
+
+    # Sort items top-to-bottom by vertical midpoint
+    items.sort(key=lambda it: it['ymid'])
+
+    # Cluster into horizontal row lines
+    lines = []
+    current_line = [items[0]]
+    current_ymid = items[0]['ymid']
+    current_h = items[0]['height']
+
+    for it in items[1:]:
+        tolerance = max(current_h, it['height']) * 0.65
+        if abs(it['ymid'] - current_ymid) <= tolerance:
+            current_line.append(it)
+            current_ymid = sum(x['ymid'] for x in current_line) / len(current_line)
+            current_h = max(x['height'] for x in current_line)
+        else:
+            current_line.sort(key=lambda x: x['xmin'])
+            lines.append("  ".join(x['text'] for x in current_line))
+            current_line = [it]
+            current_ymid = it['ymid']
+            current_h = it['height']
+
+    if current_line:
+        current_line.sort(key=lambda x: x['xmin'])
+        lines.append("  ".join(x['text'] for x in current_line))
+
+    return lines
+
+
+def extract_text_from_file(file_path):
+    """Extract raw text from PDF or image using RapidOCR, PyPDF, or PyTesseract with layout reconstruction"""
+    ext = file_path.lower().split('.')[-1]
+    extracted_text = ""
+
+    if ext == 'pdf':
+        try:
+            reader = pypdf.PdfReader(file_path)
+            for page in reader.pages:
+                text = page.extract_text()
+                if text:
+                    extracted_text += text + "\n"
+
+            # If digital text was empty (scanned PDF), extract page images and OCR them
+            if not extracted_text.strip() and RAPID_OCR_AVAILABLE:
+                ocr = get_rapid_ocr_engine()
+                for page in reader.pages:
+                    for img_file in page.images:
+                        res, _ = ocr(img_file.data)
+                        if res:
+                            table_rows = group_ocr_boxes_into_lines(res)
+                            raw_lines = [item[1] for item in res if len(item) > 1 and item[1]]
+                            extracted_text += "\n".join(table_rows) + "\n\n" + "\n".join(raw_lines) + "\n"
+        except Exception as e:
+            extracted_text = f"Error reading PDF: {str(e)}"
+
+    elif ext in ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'tiff']:
+        # Primary OCR: RapidOCR (ONNX CPU, highly accurate on medical laboratory photos)
+        if RAPID_OCR_AVAILABLE:
+            try:
+                ocr = get_rapid_ocr_engine()
+                result, _ = ocr(file_path)
+                if result:
+                    table_rows = group_ocr_boxes_into_lines(result)
+                    raw_lines = [item[1] for item in result if len(item) > 1 and item[1]]
+                    # Combine horizontal assembled rows with sequential lines for maximal matching
+                    extracted_text = "\n".join(table_rows) + "\n\n" + "\n".join(raw_lines)
+            except Exception:
+                extracted_text = ""
+
+        # Fallback to PyTesseract if RapidOCR was empty
+        if not extracted_text.strip() and PYTESSERACT_AVAILABLE:
+            try:
+                img = Image.open(file_path)
+                extracted_text = pytesseract.image_to_string(img)
+            except Exception:
+                pass
+
+    return extracted_text.strip()
+
+
+def parse_medical_report_text(raw_text, manual_data=None):
+    """
+    Parses extracted text or direct manual inputs for key clinical parameters.
+    Employs robust multi-strategy scanning (table columns, key-value, parentheses, ranges)
+    with strict isolation of reference bounds, qualifier tags, and attached units.
+    """
+    detected_parameters = []
+    if not raw_text and not manual_data:
+        return detected_parameters, {}
+
+    # Normalize fullwidth colons, semicolons, and dashes commonly found in OCR outputs
+    normalized_text = raw_text.replace('：', ':').replace(';', ':').replace('–', '-').replace('—', '-') if raw_text else ""
+    text_lower = normalized_text.lower()
+    lines = [line.strip() for line in normalized_text.splitlines() if line.strip()]
+
+    # Strategy 1: Check direct structured manual_data if provided
+    direct_values = {}
+    if isinstance(manual_data, dict):
+        for k, v in manual_data.items():
+            if v is not None and str(v).strip() != '':
+                try:
+                    direct_values[k.lower()] = float(str(v).replace(',', '').strip())
+                except ValueError:
+                    pass
+
+    # Processing priority: compound/specific tests evaluated before generic tests
+    # (e.g. hba1c before hemoglobin, glucose_pp before glucose_fasting, vitamin_d before generic)
+    param_priority_order = [
+        'hba1c', 'glucose_pp', 'glucose_fasting', 'glucose_random',
+        'vitamin_d', 'vitamin_b12', 'alkaline_phosphatase', 'calcium', 'phosphorus',
+        'creatinine', 'blood_urea', 'bun', 'uric_acid',
+        'sgpt', 'sgot', 'bilirubin_direct', 'bilirubin_total', 'total_protein', 'albumin',
+        'homocysteine', 'vldl', 'cholesterol', 'triglycerides', 'ldl', 'hdl', 'troponin', 'crp',
+        'hemoglobin', 'rbc', 'wbc', 'platelets', 'pcv', 'mcv', 'mch', 'esr', 'tsh'
+    ]
+
+    ordered_keys = [k for k in param_priority_order if k in MEDICAL_DICTIONARY]
+    for k in MEDICAL_DICTIONARY:
+        if k not in ordered_keys:
+            ordered_keys.append(k)
+
+    for param_key in ordered_keys:
+        info = MEDICAL_DICTIONARY[param_key]
+        found = False
+        detected_val = None
+
+        # Check if direct value was supplied
+        if param_key in direct_values:
+            detected_val = direct_values[param_key]
+            found = True
+
+        # Check aliases in direct_values
+        if not found:
+            for alias in info['aliases']:
+                clean_alias = alias.replace(' ', '_').replace('.', '').lower()
+                if clean_alias in direct_values:
+                    detected_val = direct_values[clean_alias]
+                    found = True
+                    break
+
+        # Strategy 2: Line-by-line scanning with reference-range isolation & multi-line OCR handling
+        if not found and lines:
+            sorted_aliases = sorted(info['aliases'], key=len, reverse=True)
+
+            for i, line in enumerate(lines):
+                l_lower = line.lower().lstrip('%').strip()
+
+                # Ignore guideline interpretation tables (risk classifications, desirable, etc.)
+                if any(h in l_lower for h in [
+                    'risk classification', 'borderline high', 'clinical significance', 'standardisation',
+                    'desirable <', 'very good control', 'modratediabetic control', 'poordiabetic control',
+                    'estimated mean blood', 'normal value:(reference for guideline)'
+                ]):
+                    continue
+
+                # Guardrails to prevent cross-parameter contamination
+                if param_key == 'hemoglobin' and any(x in l_lower for x in ['hba1c', 'a1c', 'glycated', 'glycosylated']):
+                    continue
+                if param_key == 'glucose_fasting' and any(x in l_lower for x in ['post prandial', 'ppbs', 'postprandial', 'pp glucose', '2 hr', '2 hrs', '2 hours']):
+                    continue
+                if param_key == 'bilirubin_total' and any(x in l_lower for x in ['direct', 'conjugated']):
+                    continue
+
+                matched_alias = None
+                for alias in sorted_aliases:
+                    if len(alias) <= 3:
+                        if re.search(rf'\b{re.escape(alias)}\b', l_lower):
+                            matched_alias = alias
+                            break
+                    else:
+                        if alias in l_lower:
+                            matched_alias = alias
+                            break
+
+                if matched_alias:
+                    # 1. Strip out reference range strings like "(Ref: 8.5 - 10.5)", "8.5 - 10.5", "150000-450000", "< 100", "> 50"
+                    scrubbed = re.sub(r'\(?\s*(?:ref|reference|normal|biological|standard|bio\.?\s*ref\.?)?\s*(?:range|interval|limits|values?)?[:.]?\s*\d+(?:[\.,]\d+)?\s*[-–—~to/]+\s*\d+(?:[\.,]\d+)?\s*(?:mg/dl|g/dl|u/l|ng/ml|pg/ml|%|mmol/l|umol/l|cells/cumm|/cumm)?\s*\)?', ' ', l_lower)
+                    scrubbed = re.sub(r'\b\d+(?:[\.,]\d+)?\s*[-–—~to/]+\s*\d+(?:[\.,]\d+)?\b', ' ', scrubbed)
+                    scrubbed = re.sub(r'\(?\s*(?:ref|reference|normal)?\.?\s*[<>=≤≥]\s*\d+(?:[\.,]\d+)?\s*(?:mg/dl|g/dl|u/l|ng/ml|pg/ml|%|umol/l)?\s*\)?', ' ', scrubbed)
+
+                    # 2. Scrub parenthetical qualifiers that contain numbers like (25-OH), (2 hrs), (2 hours), (Method: ...)
+                    scrubbed = re.sub(r'\(\s*(?:25-?oh|25-?hydroxy|25\(oh\)d)\s*\)', ' ', scrubbed)
+                    scrubbed = re.sub(r'\(\s*2\s*(?:hrs?|hours?)(?:\s*after\s*meal)?\s*\)', ' ', scrubbed)
+                    scrubbed = re.sub(r'\(\s*glycated\s*hb\s*\)', ' ', scrubbed)
+                    scrubbed = re.sub(r'\(\s*total\s*\)', ' ', scrubbed)
+                    scrubbed = re.sub(r'\(\s*plasma\s*\)', ' ', scrubbed)
+                    scrubbed = re.sub(r'\(\s*serum\s*\)', ' ', scrubbed)
+                    scrubbed = re.sub(r'\(\s*haematology\s*\)', ' ', scrubbed)
+                    scrubbed = re.sub(r'\(\s*method[^)]*\)', ' ', scrubbed)
+                    scrubbed = re.sub(r'\b25-?oh\b', ' ', scrubbed)
+                    scrubbed = re.sub(r'\b2\s*(?:hrs?|hours?)\b', ' ', scrubbed)
+
+                    # 3. Look for the first valid floating-point number after the alias position
+                    alias_pos = scrubbed.find(matched_alias)
+                    after_alias = scrubbed[alias_pos + len(matched_alias):]
+
+                    # Remove non-value prefixes right after alias: dots, colons, words like 'of blood', status flags (*, High, Low)
+                    after_alias = re.sub(r'^(?:of\s*blood|level|value|plasma|serum|count|test)?\s*[:=–\-*.\s]+', '', after_alias)
+                    after_alias = re.sub(r'^(?:high|low|normal|abnormal|critical|borderline|[hl])\b\s*', '', after_alias)
+                    after_alias = re.sub(r'^[.:=–\-*\s]+', '', after_alias)
+
+                    # Match number (including commas as decimals like 7,1 or thousands like 8,500)
+                    num_match = re.search(r'([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:[\.,][0-9]+)?)', after_alias)
+
+                    # If number wasn't found on the same line, check the next line (handles OCR column wrap)
+                    if (not num_match or not num_match.group(1)) and i + 1 < len(lines):
+                        next_line = lines[i + 1].lower()
+                        next_scrubbed = re.sub(r'\(?\s*(?:ref|reference|normal|biological)?\.?\s*(?:range|interval)?[:.]?\s*\d+(?:[\.,]\d+)?\s*[-–—~to/]+\s*\d+(?:[\.,]\d+)?\s*\)?', ' ', next_line)
+                        next_scrubbed = re.sub(r'\b\d+(?:[\.,]\d+)?\s*[-–—~to/]+\s*\d+(?:[\.,]\d+)?\b', ' ', next_scrubbed)
+                        next_scrubbed = re.sub(r'[<>=]\s*\d+(?:[\.,]\d+)?', ' ', next_scrubbed)
+                        next_scrubbed = re.sub(r'\(\s*(?:25-?oh|2\s*hrs?|plasma)\s*\)', ' ', next_scrubbed)
+                        num_match = re.search(r'^\s*[:=–\-*\s]*([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:[\.,][0-9]+)?)', next_scrubbed)
+
+                    if num_match and num_match.group(1):
+                        raw_num = num_match.group(1).strip()
+                        # Differentiate decimal comma (7,1) from thousands separator (8,500)
+                        if ',' in raw_num and '.' not in raw_num:
+                            parts = raw_num.split(',')
+                            if len(parts) == 2 and len(parts[1]) != 3:
+                                raw_num = f"{parts[0]}.{parts[1]}"
+                            else:
+                                raw_num = raw_num.replace(',', '')
+                        else:
+                            raw_num = raw_num.replace(',', '')
+
+                        try:
+                            val = float(raw_num)
+                            # Unit adjustment: if platelets reported in absolute count (e.g. 240,000 /mcL), convert to lakhs (2.4)
+                            if param_key == 'platelets' and val > 1000:
+                                val = round(val / 100000.0, 2)
+                            if val > 0:
+                                detected_val = val
+                                found = True
+                                break
+                        except ValueError:
+                            pass
+
+        # Strategy 3: Global regex fallback if line-by-line missed (allows linebreaks between alias & value)
+        if not found and text_lower:
+            sorted_aliases = sorted(info['aliases'], key=len, reverse=True)
+            for alias in sorted_aliases:
+                if len(alias) <= 3:
+                    alias_pat = rf'\b{re.escape(alias)}\b'
+                else:
+                    alias_pat = re.escape(alias)
+                pattern = rf'{alias_pat}[\s\S]{{0,50}}?([0-9]{{1,3}}(?:,[0-9]{{3}})*(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)'
+                match = re.search(pattern, text_lower)
+                if match:
+                    # Guardrails for Strategy 3:
+                    match_snippet = text_lower[max(0, match.start() - 20):min(len(text_lower), match.end() + 20)]
+                    if any(h in match_snippet for h in ['risk classification', 'borderline high', 'clinical significance', 'desirable <', 'estimated mean blood', 'normal value:(reference']):
+                        continue
+                    if param_key == 'hemoglobin' and any(x in match_snippet for x in ['hba1c', 'a1c', 'glycated', 'glycosylated']):
+                        continue
+                    if param_key == 'glucose_fasting' and any(x in match_snippet for x in ['post prandial', 'ppbs', 'postprandial', 'pp glucose', '2 hr', '2 hrs']):
+                        continue
+                    if param_key == 'bilirubin_total' and any(x in match_snippet for x in ['direct', 'conjugated']):
+                        continue
+                    raw_num = match.group(1).replace(',', '')
+                    try:
+                        val = float(raw_num)
+                        # Avoid capturing small integers like 3 in D3 or 1 in a1c or 2 in 2 hrs
+                        if param_key == 'vitamin_d' and val == 3.0:
+                            continue
+                        if param_key == 'glucose_pp' and val == 2.0:
+                            continue
+                        if param_key == 'platelets' and val > 1000:
+                            val = round(val / 100000.0, 2)
+                        if val > 0:
+                            detected_val = val
+                            found = True
+                            break
+                    except ValueError:
+                        continue
+
+        if found and detected_val is not None:
+            # Determine status
+            if detected_val < info['low_ref']:
+                status = 'Low'
+                flag = 'low'
+                advice_en = info['low_advice_en']
+                advice_hi = info['low_advice_hi']
+                advice_mr = info['low_advice_mr']
+            elif detected_val > info['high_ref']:
+                status = 'High'
+                flag = 'high'
+                advice_en = info['high_advice_en']
+                advice_hi = info['high_advice_hi']
+                advice_mr = info['high_advice_mr']
+            else:
+                status = 'Normal'
+                flag = 'normal'
+                advice_en = 'Within standard biological reference intervals.'
+                advice_hi = 'मानक जैविक संदर्भ सीमा के भीतर सुरक्षित स्थिति।'
+                advice_mr = 'प्रमाणित वैद्यकीय संदर्भ मर्यादेच्या आत सुरक्षित.'
+
+            detected_parameters.append({
+                'key': param_key,
+                'name': info['display_name'],
+                'value': detected_val,
+                'unit': info['unit'],
+                'category': info.get('category', 'general'),
+                'associated_organ': info.get('associated_organ', 'heart'),
+                'low_ref': info['low_ref'],
+                'high_ref': info['high_ref'],
+                'reference_range': f"{info['low_ref']} - {info['high_ref']}",
+                'status': status,
+                'flag': flag,
+                'meaning': {
+                    'en': info['meaning_en'],
+                    'hi': info['meaning_hi'],
+                    'mr': info['meaning_mr']
+                },
+                'guidance': {
+                    'en': advice_en,
+                    'hi': advice_hi if isinstance(advice_hi, str) else advice_hi[0],
+                    'mr': advice_mr
+                }
+            })
+
+    # Generate Multilingual Summaries
+    abnormal_count = sum(1 for p in detected_parameters if p['status'] != 'Normal')
+    normal_count = len(detected_parameters) - abnormal_count
+
+    if detected_parameters:
+        summary_en = (
+            f"Successfully analyzed {len(detected_parameters)} clinical biomarkers. "
+            f"{normal_count} are within optimal biological range, while {abnormal_count} parameter(s) show clinical variance. "
+            "Review highlighted organs and recommendations below."
+        )
+        summary_hi = (
+            f"सफलतापूर्वक कुल {len(detected_parameters)} रक्त मापदंडों का विश्लेषण किया गया। "
+            f"{normal_count} सामान्य सीमा में हैं, जबकि {abnormal_count} मापदंडों में असंतुलन देखा गया है। "
+            "नीचे दिए गए प्रभावित अंगों और विवरण को अपने डॉक्टर के साथ अवश्य साझा करें।"
+        )
+        summary_mr = (
+            f"एकूण {len(detected_parameters)} रक्त तपासणी घटकांचे विश्लेषण अचूकपणे केले गेले. "
+            f"{normal_count} प्रमाण सामान्य मर्यादेत आहेत, तर {abnormal_count} घटकांचे प्रमाण मर्यादेबाहेर आढळले आहे. "
+            "संबंधित अवयव आणि सविस्तर मार्गदर्शनासाठी खालील माहिती पहा."
+        )
+    else:
+        summary_en = (
+            "No standardized biomarker values could be extracted from the file text. "
+            "Please ensure the document is clear, or paste your lab report text / enter values directly."
+        )
+        summary_hi = (
+            "अपलोड की गई फ़ाइल से कोई स्पष्ट मापदंड नहीं मिला। कृपया टेक्स्ट पेस्ट करें या मैन्युअल रूप से दर्ज करें।"
+        )
+        summary_mr = (
+            "अपलोड केलेल्या फाईलमधून तपासणी घटक स्पष्ट वाचता आले नाहीत. कृपया रिपोर्ट मजकूर पेस्ट करा किंवा मॅन्युअल नोंद करा."
+        )
+
+    multilingual_summary = {
+        'en': summary_en,
+        'hi': summary_hi,
+        'mr': summary_mr,
+        'abnormal_count': abnormal_count,
+        'total_count': len(detected_parameters)
+    }
+
+    return detected_parameters, multilingual_summary

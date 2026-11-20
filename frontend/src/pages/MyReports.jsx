@@ -1,0 +1,309 @@
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  FileText, Activity, Stethoscope, AlertTriangle, CheckCircle2,
+  Calendar, Trash2, ExternalLink, ArrowRight, Upload, Filter,
+  ShieldAlert, RefreshCw, Eye, Sparkles, Layers, LogIn, Lock
+} from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
+import { PatientPortalLogo, UrgencyBadge } from '../components/RoleBadges';
+
+export default function MyReports() {
+  const [reports, setReports] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [modalityFilter, setModalityFilter] = useState('all');
+  const [severityFilter, setSeverityFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const navigate = useNavigate();
+  const { language, t } = useLanguage();
+  const { user, token, isAuthenticated } = useAuth();
+
+  const fetchReports = async () => {
+    setLoading(true);
+    try {
+      if (!token) {
+        setReports([]);
+        return;
+      }
+      const res = await fetch('/api/reports', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setReports(data.reports || []);
+      } else {
+        setReports([]);
+      }
+    } catch (err) {
+      console.warn('Could not fetch user reports:', err);
+      setReports([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchReports();
+  }, [token]);
+
+  const handleDeleteReport = async (reportId) => {
+    if (!window.confirm('Are you sure you want to delete this report from your archive?')) {
+      return;
+    }
+
+    try {
+      if (token) {
+        await fetch(`/api/reports/${reportId}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` }
+        });
+      }
+    } catch (e) {
+      console.warn(e);
+    }
+
+    setReports(prev => prev.filter(r => r.id !== reportId));
+  };
+
+  const filteredReports = reports.filter(r => {
+    const rModality = (r.modality || r.report_type || '').toLowerCase();
+    const rSeverity = (r.severity || '').toLowerCase();
+
+    const matchesModality = modalityFilter === 'all' || rModality.includes(modalityFilter.toLowerCase());
+    const matchesSeverity = severityFilter === 'all' || rSeverity === severityFilter.toLowerCase();
+    const matchesSearch =
+      searchQuery === '' ||
+      (r.title && r.title.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (r.condition_name && r.condition_name.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (r.affected_organ && r.affected_organ.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    return matchesModality && matchesSeverity && matchesSearch;
+  });
+
+  const getModalityIcon = (modality) => {
+    const m = (modality || '').toLowerCase();
+    if (m.includes('xray') || m.includes('x-ray')) return '🩻';
+    if (m.includes('mri')) return '🧲';
+    if (m.includes('ct')) return '🔄';
+    if (m.includes('ultrasound') || m.includes('usg')) return '📡';
+    if (m.includes('blood') || m.includes('pathology')) return '🩸';
+    if (m.includes('ecg')) return '📈';
+    return '📄';
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-6xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <PatientPortalLogo size="lg" />
+
+          <div className="shrink-0 flex items-center gap-3">
+            <Link
+              to="/upload"
+              className="px-5 py-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-md shadow-sky-600/30 transition-all"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Upload New Report</span>
+            </Link>
+          </div>
+        </div>
+
+        {!isAuthenticated && (
+          <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <Lock className="w-5 h-5 text-sky-600 shrink-0" />
+              <p className="text-xs text-sky-950">
+                <span className="font-bold">Guest Mode:</span> Sign in to access your personal patient dossier and doctor-reviewed lab reports.
+              </p>
+            </div>
+            <Link
+              to="/login"
+              className="px-4 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-bold shrink-0 hover:bg-sky-700"
+            >
+              Sign In
+            </Link>
+          </div>
+        )}
+
+        {/* Filter & Search Bar */}
+        <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <div className="sm:col-span-6">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search reports by title, condition, or affected organ..."
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-xs sm:text-sm font-medium"
+              />
+            </div>
+
+            <div className="sm:col-span-3">
+              <select
+                value={modalityFilter}
+                onChange={(e) => setModalityFilter(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-xs sm:text-sm font-medium bg-white"
+              >
+                <option value="all">All Modalities (सर्व प्रकार)</option>
+                <option value="xray">X-Ray Scans</option>
+                <option value="mri">MRI Scans</option>
+                <option value="ct">CT Scans</option>
+                <option value="ultrasound">Ultrasound (USG)</option>
+                <option value="blood">Blood & Pathology</option>
+                <option value="ecg">12-Lead ECG</option>
+              </select>
+            </div>
+
+            <div className="sm:col-span-3">
+              <select
+                value={severityFilter}
+                onChange={(e) => setSeverityFilter(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-xs sm:text-sm font-medium bg-white"
+              >
+                <option value="all">All Severities (सर्व तीव्रता)</option>
+                <option value="normal">Normal</option>
+                <option value="mild">Mild</option>
+                <option value="moderate">Moderate</option>
+                <option value="severe">Severe</option>
+                <option value="critical">Critical</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Reports Grid */}
+        {loading ? (
+          <div className="p-12 text-center text-slate-500 text-sm">
+            <RefreshCw className="w-8 h-8 animate-spin text-sky-600 mx-auto mb-2" />
+            <span>Loading medical reports archive...</span>
+          </div>
+        ) : filteredReports.length === 0 ? (
+          <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 text-slate-500 space-y-3">
+            <FileText className="w-12 h-12 text-slate-300 mx-auto" />
+            <h3 className="font-bold text-base text-slate-800">No medical reports found</h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              No reports match your selected search or filter criteria.
+            </p>
+            <button
+              onClick={() => {
+                setModalityFilter('all');
+                setSeverityFilter('all');
+                setSearchQuery('');
+              }}
+              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700"
+            >
+              Reset Filters
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filteredReports.map((item) => {
+              const severity = item.severity || 'Moderate';
+              const isCritical = severity.toLowerCase() === 'critical';
+              const isSevere = severity.toLowerCase() === 'severe';
+              const isModerate = severity.toLowerCase() === 'moderate';
+
+              const severityColor = isCritical
+                ? 'bg-rose-100 text-rose-800 border-rose-300'
+                : isSevere
+                ? 'bg-orange-100 text-orange-800 border-orange-300'
+                : isModerate
+                ? 'bg-amber-100 text-amber-800 border-amber-300'
+                : 'bg-emerald-100 text-emerald-800 border-emerald-300';
+
+              const organ = item.affected_organ || 'lungs';
+              const specialist = item.specialist_recommended || 'General Physician';
+              const condition = item.condition_name || item.title;
+
+              return (
+                <div
+                  key={item.id}
+                  className="bg-white rounded-3xl p-6 border border-slate-200 hover:border-sky-300 hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-6"
+                >
+                  <div className="flex items-start gap-4">
+                    <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-3xl shrink-0 shadow-inner">
+                      {getModalityIcon(item.modality || item.report_type)}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 uppercase">
+                          {item.modality || item.report_type}
+                        </span>
+                        <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${severityColor}`}>
+                          {severity}
+                        </span>
+                        <span className="text-xs text-slate-400 flex items-center gap-1">
+                          <Calendar className="w-3.5 h-3.5" />
+                          <span>{new Date(item.created_at || Date.now()).toLocaleDateString()}</span>
+                        </span>
+                      </div>
+
+                      <h3 className="text-lg font-black text-slate-900">
+                        {item.title}
+                      </h3>
+
+                      <p className="text-xs text-slate-600 line-clamp-2 max-w-2xl leading-relaxed">
+                        {item.summary || 'Clinical evaluation performed.'}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
+                        <span className="font-semibold text-slate-700">
+                          Affected Organ: <span className="font-bold text-sky-700 uppercase">{organ}</span>
+                        </span>
+                        <span className="text-slate-300">&bull;</span>
+                        <span className="font-semibold text-slate-700">
+                          Recommended Specialist: <span className="font-bold text-teal-700">{specialist}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Actions Column */}
+                  <div className="shrink-0 flex flex-wrap md:flex-col items-center md:items-end gap-2">
+                    <Link
+                      to={`/analysis/${item.id}`}
+                      state={{ report: item }}
+                      className="w-full md:w-auto px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>View Full Analysis</span>
+                    </Link>
+
+                    <Link
+                      to={`/anatomy?organ=${encodeURIComponent(organ)}&condition=${encodeURIComponent(condition)}&severity=${encodeURIComponent(severity)}`}
+                      className="w-full md:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+                    >
+                      <Activity className="w-3.5 h-3.5 text-sky-600" />
+                      <span>Inspect in 3D</span>
+                    </Link>
+
+                    <Link
+                      to={`/doctors?specialization=${encodeURIComponent(specialist)}&affected_organ=${encodeURIComponent(organ)}&severity=${encodeURIComponent(severity)}`}
+                      className="w-full md:w-auto px-4 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-all border border-teal-200"
+                    >
+                      <Stethoscope className="w-3.5 h-3.5 text-teal-600" />
+                      <span>Find Doctor in Sangli</span>
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteReport(item.id)}
+                      className="p-2 text-slate-400 hover:text-red-600 rounded-xl hover:bg-red-50 transition-colors"
+                      title="Delete Report"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

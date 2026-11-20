@@ -1,0 +1,448 @@
+import os
+import sys
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+import pytest
+import json
+from app import create_app
+from models import db
+from config import Config
+
+class TestConfig(Config):
+    TESTING = True
+    SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
+    JWT_SECRET_KEY = 'test-secret-key-medikiosk-2026-very-secure-sha256'
+    SECRET_KEY = 'test-flask-secret-2026'
+    WTF_CSRF_ENABLED = False
+
+@pytest.fixture(scope='module')
+def client():
+    app = create_app(TestConfig)
+    with app.app_context():
+        # Seed test database
+        from services.seed_data import seed_database
+        seed_database()
+        with app.test_client() as test_client:
+            yield test_client
+
+# 1. Health check
+def test_health_check(client):
+    res = client.get('/api/health')
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data['status'] == 'healthy'
+    assert 'Medikiosk' in data['platform']
+
+# 2. Authentication: Login demo accounts
+def test_login_demo_patient(client):
+    res = client.post('/api/auth/login', json={
+        'email': 'patient@medikiosk.com',
+        'password': 'patient123'
+    })
+    assert res.status_code == 200
+    data = res.get_json()
+    assert 'token' in data
+    assert data['user']['role'] == 'patient'
+    assert data['user']['email'] == 'patient@medikiosk.com'
+
+def test_login_demo_admin(client):
+    res = client.post('/api/auth/login', json={
+        'email': 'admin@medikiosk.com',
+        'password': 'admin123'
+    })
+    assert res.status_code == 200
+    data = res.get_json()
+    assert 'token' in data
+    assert data['user']['role'] == 'admin'
+
+def test_login_invalid_password(client):
+    res = client.post('/api/auth/login', json={
+        'email': 'patient@medikiosk.com',
+        'password': 'wrongpassword'
+    })
+    assert res.status_code == 401
+
+# 3. Registration
+def test_register_new_patient(client):
+    res = client.post('/api/auth/register', json={
+        'email': 'newpatient@example.com',
+        'password': 'securepassword123',
+        'full_name': 'Kavita Gaikwad',
+        'phone': '+91 98811 22334',
+        'village_town': 'Saswad',
+        'district': 'Pune',
+        'pin_code': '412301',
+        'blood_group': 'A+'
+    })
+    assert res.status_code == 201
+    data = res.get_json()
+    assert 'token' in data
+    assert data['user']['email'] == 'newpatient@example.com'
+
+# 4. Doctors discovery & Specializations
+def test_get_doctor_specializations(client):
+    res = client.get('/api/doctors/specializations')
+    assert res.status_code == 200
+    data = res.get_json()
+    assert 'specializations' in data
+    assert len(data['specializations']) > 0
+
+def test_search_doctors_all(client):
+    res = client.get('/api/doctors')
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data['count'] > 0
+    assert len(data['doctors']) > 0
+
+def test_filter_doctors_by_specialization(client):
+    res = client.get('/api/doctors?specialization=Cardiologist')
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data['count'] > 0
+    for doc in data['doctors']:
+        assert doc['specialization'] == 'Cardiologist'
+
+# 5. Appointments: Booking & Tracking
+def test_book_and_track_appointment(client):
+    # Login as patient
+    login_res = client.post('/api/auth/login', json={
+        'email': 'patient@medikiosk.com',
+        'password': 'patient123'
+    })
+    token = login_res.get_json()['token']
+    headers = {'Authorization': f'Bearer {token}'}
+
+    # Get first doctor
+    docs_res = client.get('/api/doctors')
+    first_doc_id = docs_res.get_json()['doctors'][0]['id']
+
+    # Book appointment
+    book_res = client.post('/api/appointments', headers=headers, json={
+        'doctor_id': first_doc_id,
+        'appointment_date': '2026-10-25',
+        'time_slot': '10:30 AM',
+        'symptoms_description': 'Mild cough and seasonal fatigue'
+    })
+    assert book_res.status_code == 201
+    appt_id = book_res.get_json()['appointment']['id']
+
+    # Get my appointments
+    my_appts = client.get('/api/appointments', headers=headers)
+    assert my_appts.status_code == 200
+    ids = [a['id'] for a in my_appts.get_json()['appointments']]
+    assert appt_id in ids
+
+    # Reschedule appointment
+    resched = client.put(f'/api/appointments/{appt_id}/status', headers=headers, json={
+        'status': 'rescheduled',
+        'appointment_date': '2026-10-28',
+        'time_slot': '02:00 PM'
+    })
+    assert resched.status_code == 200
+    assert resched.get_json()['appointment']['status'] == 'rescheduled'
+
+    # Cancel appointment
+    cancel = client.put(f'/api/appointments/{appt_id}/status', headers=headers, json={
+        'status': 'cancelled'
+    })
+    assert cancel.status_code == 200
+    assert cancel.get_json()['appointment']['status'] == 'cancelled'
+
+# 6. 3D Anatomy: Organs & Educational Diseases
+def test_get_anatomy_organs(client):
+    res = client.get('/api/anatomy/organs')
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data['count'] >= 6
+    organ_codes = [o['organ_code'] for o in data['organs']]
+    for expected in ['brain', 'heart', 'lungs', 'liver', 'kidneys', 'stomach', 'bones', 'pancreas', 'intestines']:
+        assert expected in organ_codes
+
+def test_get_single_organ_heart(client):
+    res = client.get('/api/anatomy/organs/heart')
+    assert res.status_code == 200
+    data = res.get_json()['organ']
+    assert data['name_en'] == 'Heart'
+    assert 'diseases' in data
+    assert len(data['diseases']) > 0
+    # Check multilingual support
+    assert 'hi' in data['name_hi'] or len(data['name_hi']) > 0
+    assert 'mr' in data['name_mr'] or len(data['name_mr']) > 0
+
+# 7. Healthcare Facilities & Map Discovery
+def test_get_facilities_and_filter(client):
+    res = client.get('/api/facilities')
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data['count'] > 0
+
+    # Filter by facility type
+    hosp_res = client.get('/api/facilities?type=hospital')
+    assert hosp_res.status_code == 200
+    for fac in hosp_res.get_json()['facilities']:
+        assert fac['facility_type'] == 'hospital'
+
+# 8. Government Schemes & Insurance
+def test_get_government_schemes(client):
+    res = client.get('/api/schemes')
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data['count'] >= 5
+    scheme_codes = [s['scheme_code'] for s in data['schemes']]
+    assert 'PMJAY' in scheme_codes
+    assert 'MJPJAY' in scheme_codes
+
+def test_get_insurance_guidance(client):
+    res = client.get('/api/insurance')
+    assert res.status_code == 200
+    data = res.get_json()
+    assert len(data['policies']) > 0
+
+# 9. Multilingual Healthcare Assistant & Guardrails
+def test_assistant_general_navigation(client):
+    res = client.post('/api/assistant/chat', json={
+        'query': 'How do I book an appointment?',
+        'lang': 'en'
+    })
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data['is_emergency'] is False
+    assert '/doctors' in data.get('action_link', '')
+
+def test_assistant_emergency_guardrail_english(client):
+    res = client.post('/api/assistant/chat', json={
+        'query': 'Patient has severe chest pain and cannot breathe!',
+        'lang': 'en'
+    })
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data['is_emergency'] is True
+    assert '108' in data['response']
+
+def test_assistant_emergency_guardrail_hindi(client):
+    res = client.post('/api/assistant/chat', json={
+        'query': 'मरीज को सीने में दर्द है और सांस नहीं आ रही',
+        'lang': 'hi'
+    })
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data['is_emergency'] is True
+    assert '108' in data['response']
+
+def test_assistant_prescription_refusal(client):
+    res = client.post('/api/assistant/chat', json={
+        'query': 'Give me medicine for fever and headache',
+        'lang': 'en'
+    })
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data['is_emergency'] is False
+    assert '/doctors' in data.get('action_link', '')
+
+# 10. Medical Report Analyzer: Sample panel & Multi-modality Scenarios
+def test_report_demo_sample(client):
+    res = client.get('/api/reports/demo-sample')
+    assert res.status_code == 200
+    res_data = res.get_json()
+    report = res_data.get('report', res_data)
+    assert len(report['parameters']) >= 8
+    assert 'multilingual_summary' in report
+    assert 'en' in report['multilingual_summary']
+    assert 'hi' in report['multilingual_summary']
+    assert 'mr' in report['multilingual_summary']
+
+def test_multimodality_analysis_scenarios(client):
+    # Test Chest X-Ray Scenario
+    xray_res = client.post('/api/reports/analyze-scenario/xray_pneumonia')
+    assert xray_res.status_code == 200
+    xray_data = xray_res.get_json()['report']
+    assert xray_data['modality'] == 'xray'
+    assert xray_data['affected_organ'] == 'lungs'
+    assert xray_data['severity'] in ['Severe', 'Moderate']
+    assert 'Pulmonologist' in xray_data['specialist_recommended']
+
+    # Test Brain MRI Stroke Scenario
+    mri_res = client.post('/api/reports/analyze-scenario/mri_brain_stroke')
+    assert mri_res.status_code == 200
+    mri_data = mri_res.get_json()['report']
+    assert mri_data['modality'] == 'mri'
+    assert mri_data['affected_organ'] == 'brain'
+    assert mri_data['severity'] == 'Critical'
+    assert 'Neurologist' in mri_data['specialist_recommended']
+
+    # Test Bone Fracture X-Ray
+    bone_res = client.post('/api/reports/analyze-scenario/xray_fracture')
+    assert bone_res.status_code == 200
+    bone_data = bone_res.get_json()['report']
+    assert bone_data['affected_organ'] == 'bones'
+    assert 'Orthopedic' in bone_data['specialist_recommended']
+
+def test_doctor_recommendations_sangli_region(client):
+    # Recommend doctors for knee / bone problem in Tasgaon
+    rec_res = client.get('/api/doctors/recommend?affected_organ=bones&location=Tasgaon&severity=Moderate')
+    assert rec_res.status_code == 200
+    rec_data = rec_res.get_json()
+    assert rec_data['count'] > 0
+    # First doctor should be in Tasgaon or an Orthopedic specialist
+    top_doc = rec_data['doctors'][0]
+    assert 'Orthopedic' in top_doc['specialization'] or 'Tasgaon' in top_doc['location']
+    assert 'google_maps_url' in top_doc
+    assert 'Sangli' in top_doc['google_maps_url'] or 'Tasgaon' in top_doc['google_maps_url']
+
+# 11. Admin Access & RBAC Security
+def test_admin_endpoints_require_admin_role(client):
+    # Patient token should be rejected with 403 Forbidden
+    patient_res = client.post('/api/auth/login', json={
+        'email': 'patient@medikiosk.com',
+        'password': 'patient123'
+    })
+    patient_token = patient_res.get_json()['token']
+    forbidden_res = client.get('/api/admin/stats', headers={
+        'Authorization': f'Bearer {patient_token}'
+    })
+    assert forbidden_res.status_code == 403
+
+def test_admin_dashboard_stats_and_audit(client):
+    admin_res = client.post('/api/auth/login', json={
+        'email': 'admin@medikiosk.com',
+        'password': 'admin123'
+    })
+    admin_token = admin_res.get_json()['token']
+    stats_res = client.get('/api/admin/stats', headers={
+        'Authorization': f'Bearer {admin_token}'
+    })
+    assert stats_res.status_code == 200
+    stats = stats_res.get_json()['stats']
+    assert stats['total_users'] > 0
+    assert stats['total_doctors'] > 0
+
+# 12. Doctor Portal Endpoints & Role Authorization
+def test_doctor_portal_workflow(client):
+    # Doctor login
+    doc_res = client.post('/api/auth/login', json={
+        'email': 'doctor@medikiosk.com',
+        'password': 'doctor123'
+    })
+    assert doc_res.status_code == 200
+    doc_token = doc_res.get_json()['token']
+
+    # Get Doctor Dashboard
+    dash_res = client.get('/api/doctor/dashboard', headers={
+        'Authorization': f'Bearer {doc_token}'
+    })
+    assert dash_res.status_code == 200
+    dash_data = dash_res.get_json()
+    assert 'doctor' in dash_data
+    assert 'enrolled_patients' in dash_data
+    assert 'stats' in dash_data
+    assert 'reports' in dash_data
+    assert len(dash_data['enrolled_patients']) > 0
+    assert dash_data['stats']['total_enrolled_patients'] > 0
+
+    enrolled_patient = dash_data['enrolled_patients'][0]
+    p_id = enrolled_patient['id']
+
+    # Doctor views patient history
+    hist_res = client.get(f'/api/doctor/patients/{p_id}/history', headers={
+        'Authorization': f'Bearer {doc_token}'
+    })
+    assert hist_res.status_code == 200
+    hist_data = hist_res.get_json()
+    assert 'patient' in hist_data
+    assert hist_data['patient']['id'] == p_id
+
+    # Doctor views reports
+    rep_res = client.get('/api/doctor/reports', headers={
+        'Authorization': f'Bearer {doc_token}'
+    })
+    assert rep_res.status_code == 200
+
+    # Patient token cannot access doctor dashboard
+    pat_res = client.post('/api/auth/login', json={
+        'email': 'patient@medikiosk.com',
+        'password': 'patient123'
+    })
+    pat_token = pat_res.get_json()['token']
+    forbidden_res = client.get('/api/doctor/dashboard', headers={
+        'Authorization': f'Bearer {pat_token}'
+    })
+    assert forbidden_res.status_code == 403
+
+# 13. Admin Enrolled Patient Management & Clinical Data Loading
+def test_admin_enrolled_patients_and_load_data(client):
+    admin_res = client.post('/api/auth/login', json={
+        'email': 'admin@medikiosk.com',
+        'password': 'admin123'
+    })
+    admin_token = admin_res.get_json()['token']
+
+    # Get enrolled patients directory
+    pat_list_res = client.get('/api/admin/patients', headers={
+        'Authorization': f'Bearer {admin_token}'
+    })
+    assert pat_list_res.status_code == 200
+    pat_list = pat_list_res.get_json()
+    assert 'patients' in pat_list
+    assert pat_list['stats']['total_enrolled'] > 0
+    assert 'stats' in pat_list
+    assert pat_list['stats']['critical_count'] >= 1
+
+    first_patient_id = pat_list['patients'][0]['id']
+
+    # Admin loads a clinical scenario data for patient
+    load_res = client.post('/api/admin/load-patient-data', headers={
+        'Authorization': f'Bearer {admin_token}'
+    }, json={
+        'patient_id': first_patient_id,
+        'scenario': 'chest_pain_ecg'
+    })
+    assert load_res.status_code == 201
+    load_data = load_res.get_json()
+    assert 'report' in load_data
+    assert load_data['report']['patient_id'] == first_patient_id
+    assert 'message' in load_data
+
+    # Admin views patient history
+    hist_res = client.get(f'/api/admin/patients/{first_patient_id}/history', headers={
+        'Authorization': f'Bearer {admin_token}'
+    })
+    assert hist_res.status_code == 200
+    assert 'patient' in hist_res.get_json()
+
+# 14. Strict Patient Privacy / Data Isolation
+def test_patient_privacy_isolation(client):
+    # Patient 1 logs in
+    p1_res = client.post('/api/auth/login', json={
+        'email': 'patient@medikiosk.com',
+        'password': 'patient123'
+    })
+    p1_token = p1_res.get_json()['token']
+    p1_id = p1_res.get_json()['user']['id']
+
+    # Admin uploads report specifically for Patient with ID 4 (Anita Sharma)
+    admin_res = client.post('/api/auth/login', json={
+        'email': 'admin@medikiosk.com',
+        'password': 'admin123'
+    })
+    admin_token = admin_res.get_json()['token']
+
+    upload_res = client.post('/api/admin/reports/upload-for-patient', headers={
+        'Authorization': f'Bearer {admin_token}'
+    }, json={
+        'patient_id': 4,
+        'title': 'Confidential Cardiology Assessment',
+        'report_type': 'ecg',
+        'extracted_text': 'Confidential ST-elevation myocardial infarction tracing for Patient 4 only.',
+        'clinical_notes': 'Strict patient privacy test.'
+    })
+    assert upload_res.status_code == 201
+    new_report_id = upload_res.get_json()['report']['id']
+
+    # If Patient 1 is NOT patient 4, attempting to access this report should return 403 Forbidden
+    if p1_id != 4:
+        unauthorized_res = client.get(f'/api/reports/{new_report_id}', headers={
+            'Authorization': f'Bearer {p1_token}'
+        })
+        assert unauthorized_res.status_code == 403
+        err = unauthorized_res.get_json()
+        assert 'Unauthorized' in err.get('error', '')
+

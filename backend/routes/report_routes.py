@@ -1,0 +1,305 @@
+import os
+import json
+from flask import Blueprint, request, jsonify, current_app
+from werkzeug.utils import secure_filename
+from models import db, MedicalReport, AuditLog
+from auth_helper import token_required, optional_token
+from services.ocr_service import extract_text_from_file
+from services.medical_ai_service import process_medical_report, DEMO_SCENARIOS
+from services.firebase_service import save_doc_to_firestore
+from datetime import datetime
+
+report_bp = Blueprint('report_bp', __name__)
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in current_app.config['ALLOWED_EXTENSIONS']
+
+@report_bp.route('/upload', methods=['POST'])
+@report_bp.route('/analyze', methods=['POST'])
+@optional_token
+def upload_and_analyze_report(current_user):
+    json_data = request.get_json(silent=True) or {}
+    title = json_data.get('title') or request.form.get('title', 'Medical Investigation Report')
+    report_type = json_data.get('report_type') or request.form.get('report_type')
+    modality = json_data.get('modality') or request.form.get('modality')
+    firebase_url = json_data.get('firebase_url') or request.form.get('firebase_url')
+    manual_text = json_data.get('text', '') or request.form.get('text', '')
+    
+    raw_manual_data = json_data.get('manual_data') or request.form.get('manual_data')
+    manual_dict = None
+    if isinstance(raw_manual_data, dict):
+        manual_dict = raw_manual_data
+    elif isinstance(raw_manual_data, str) and raw_manual_data.strip():
+        try:
+            manual_dict = json.loads(raw_manual_data)
+        except Exception:
+            manual_dict = None
+
+    file = request.files.get('file')
+    extracted_text = manual_text or ""
+    file_path = firebase_url if firebase_url else None
+    filename_hint = file.filename if file else (title or "")
+
+    if file and allowed_file(file.filename):
+        os.makedirs(current_app.config['UPLOAD_FOLDER'], exist_ok=True)
+        user_prefix = f"user_{current_user.id}_" if current_user else "guest_"
+        filename = f"{user_prefix}{secure_filename(file.filename)}"
+        full_path = os.path.join(current_app.config['UPLOAD_FOLDER'], filename)
+        file.save(full_path)
+        file_path = filename
+
+        # Extract text via PDF/OCR
+        file_text = extract_text_from_file(full_path)
+        if file_text and not file_text.startswith("Error"):
+            extracted_text = f"{extracted_text}\n{file_text}".strip()
+
+    # Process through Medical AI Service (guarantees modality-appropriate analysis)
+    analysis = process_medical_report(
+        text=extracted_text,
+        filename=filename_hint,
+        user_specified_modality=modality or report_type,
+        manual_data=manual_dict
+    )
+
+    detected_modality = analysis.get('modality', 'blood_test')
+    severity = analysis.get('severity', 'Normal')
+    affected_organ = analysis.get('affected_organ', 'heart')
+    condition_name = analysis.get('condition_name', 'Medical Report Finding')
+    specialist_recommended = analysis.get('specialist_recommended', 'General Physician')
+    parameters = analysis.get('parameters', [])
+    multilingual_summary = analysis.get('simple_explanation', {})
+
+    # If user is authenticated, save to database and write audit log
+    if current_user:
+        report = MedicalReport(
+            patient_id=current_user.id,
+            title=title or condition_name,
+            report_type=analysis.get('modality_display', detected_modality.capitalize()),
+            modality=detected_modality,
+            severity=severity,
+            affected_organ=affected_organ,
+            condition_name=condition_name,
+            specialist_recommended=specialist_recommended,
+            file_path=file_path,
+            extracted_text=extracted_text,
+            structured_data=json.dumps(parameters),
+            multilingual_summary=json.dumps(multilingual_summary),
+            analysis_json=json.dumps(analysis),
+            disclaimer=analysis.get('disclaimer')
+        )
+        db.session.add(report)
+        db.session.flush()
+
+        log = AuditLog(
+            user_id=current_user.id,
+            action='REPORT_ANALYZED',
+            target_table='medical_reports',
+            record_id=report.id,
+            ip_address=request.remote_addr,
+            details=f"Analyzed {detected_modality.upper()} report: {condition_name} ({severity})"
+        )
+        db.session.add(log)
+        db.session.commit()
+
+        report_dict = report.to_dict()
+        report_dict['comprehensive_explanation'] = analysis.get('comprehensive_explanation')
+        report_dict['ocr_status'] = analysis.get('ocr_status', 'success')
+        if firebase_url:
+            report_dict['firebase_url'] = firebase_url
+
+        # Mirror report record directly to Cloud Firestore
+        save_doc_to_firestore('medical_reports', report.id, report_dict)
+
+        return jsonify({
+            'message': 'Report processed and analyzed successfully',
+            'report': report_dict
+        }), 201
+
+    # Guest mode - return complete analysis without saving to persistent DB
+    guest_report = {
+        'id': None,
+        'patient_id': None,
+        'title': title or condition_name,
+        'report_type': analysis.get('modality_display', detected_modality.capitalize()),
+        'modality': detected_modality,
+        'severity': severity,
+        'affected_organ': affected_organ,
+        'condition_name': condition_name,
+        'specialist_recommended': specialist_recommended,
+        'file_path': file_path or firebase_url,
+        'firebase_url': firebase_url,
+        'parameters': parameters,
+        'multilingual_summary': multilingual_summary,
+        'analysis': analysis,
+        'primary_finding': analysis.get('primary_finding'),
+        'simple_explanation': analysis.get('simple_explanation'),
+        'comprehensive_explanation': analysis.get('comprehensive_explanation'),
+        'ocr_status': analysis.get('ocr_status', 'success'),
+        'pathological_details': analysis.get('pathological_details'),
+        'specialist_qualification': analysis.get('specialist_qualification'),
+        'specialist_reason': analysis.get('specialist_reason'),
+        'urgency': analysis.get('urgency'),
+        'recommended_organ_3d': analysis.get('recommended_organ_3d'),
+        'disclaimer': analysis.get('disclaimer'),
+        'uploaded_at': datetime.utcnow().isoformat()
+    }
+    return jsonify({
+        'message': 'Report analyzed successfully (Guest mode: Not saved to database)',
+        'report': guest_report
+    }), 200
+
+
+@report_bp.route('', methods=['GET'])
+@token_required
+def get_user_reports(current_user):
+    reports = MedicalReport.query.filter_by(patient_id=current_user.id).order_by(MedicalReport.uploaded_at.desc()).all()
+    return jsonify({
+        'count': len(reports),
+        'reports': [r.to_dict() for r in reports]
+    }), 200
+
+
+@report_bp.route('/<int:report_id>', methods=['GET'])
+@token_required
+def get_report_detail(current_user, report_id):
+    report = MedicalReport.query.get_or_404(report_id)
+    if current_user.role == 'patient' and report.patient_id != current_user.id:
+        return jsonify({'error': 'Unauthorized to view this report. Access is restricted to the enrolled patient.'}), 403
+    elif current_user.role == 'doctor':
+        from models import Doctor, Appointment
+        doc = Doctor.query.filter_by(user_id=current_user.id).first()
+        if doc:
+            has_appt = Appointment.query.filter_by(doctor_id=doc.id, patient_id=report.patient_id).first()
+            if not has_appt:
+                return jsonify({'error': 'Unauthorized. Patient is not enrolled in your clinical practice.'}), 403
+    return jsonify({'report': report.to_dict()}), 200
+
+
+@report_bp.route('/<int:report_id>', methods=['DELETE'])
+@token_required
+def delete_report(current_user, report_id):
+    report = MedicalReport.query.get_or_404(report_id)
+    if current_user.role != 'admin' and report.patient_id != current_user.id:
+        return jsonify({'error': 'Unauthorized to delete this report'}), 403
+
+    db.session.delete(report)
+    db.session.commit()
+    return jsonify({'message': 'Report deleted successfully'}), 200
+
+
+@report_bp.route('/scenarios', methods=['GET'])
+def get_demo_scenarios():
+    """Returns available authentic clinical scenarios for user demonstration."""
+    scenario_list = []
+    for s_id, s_data in DEMO_SCENARIOS.items():
+        scenario_list.append({
+            'id': s_id,
+            'title': s_data['title'],
+            'modality': s_data['modality'],
+            'filename': s_data['filename']
+        })
+    return jsonify({'scenarios': scenario_list}), 200
+
+
+def run_scenario_analysis(current_user, scenario_id):
+    scenario = DEMO_SCENARIOS.get(scenario_id)
+    if not scenario:
+        return jsonify({'error': 'Scenario not found', 'valid_ids': list(DEMO_SCENARIOS.keys())}), 404
+
+    analysis = process_medical_report(
+        text=scenario['text'],
+        filename=scenario['filename'],
+        user_specified_modality=scenario['modality']
+    )
+
+    detected_modality = analysis.get('modality', scenario['modality'])
+    severity = analysis.get('severity', 'Normal')
+    affected_organ = analysis.get('affected_organ', 'heart')
+    condition_name = analysis.get('condition_name', scenario['title'])
+    specialist_recommended = analysis.get('specialist_recommended', 'General Physician')
+    parameters = analysis.get('parameters', [])
+    multilingual_summary = analysis.get('simple_explanation', {})
+
+    if current_user:
+        report = MedicalReport(
+            patient_id=current_user.id,
+            title=scenario['title'],
+            report_type=analysis.get('modality_display', detected_modality.capitalize()),
+            modality=detected_modality,
+            severity=severity,
+            affected_organ=affected_organ,
+            condition_name=condition_name,
+            specialist_recommended=specialist_recommended,
+            file_path=f"demo_{scenario['filename']}",
+            extracted_text=scenario['text'],
+            structured_data=json.dumps(parameters),
+            multilingual_summary=json.dumps(multilingual_summary),
+            analysis_json=json.dumps(analysis),
+            disclaimer=analysis.get('disclaimer')
+        )
+        db.session.add(report)
+        db.session.commit()
+
+        report_dict = report.to_dict()
+        save_doc_to_firestore('medical_reports', report.id, report_dict)
+
+        return jsonify({
+            'message': 'Demo report analyzed and saved successfully',
+            'report': report_dict
+        }), 201
+
+    guest_report = {
+        'id': None,
+        'patient_id': None,
+        'title': scenario['title'],
+        'report_type': analysis.get('modality_display', detected_modality.capitalize()),
+        'modality': detected_modality,
+        'severity': severity,
+        'affected_organ': affected_organ,
+        'condition_name': condition_name,
+        'specialist_recommended': specialist_recommended,
+        'file_path': f"demo_{scenario['filename']}",
+        'parameters': parameters,
+        'multilingual_summary': multilingual_summary,
+        'analysis': analysis,
+        'primary_finding': analysis.get('primary_finding'),
+        'simple_explanation': analysis.get('simple_explanation'),
+        'pathological_details': analysis.get('pathological_details'),
+        'specialist_qualification': analysis.get('specialist_qualification'),
+        'specialist_reason': analysis.get('specialist_reason'),
+        'urgency': analysis.get('urgency'),
+        'recommended_organ_3d': analysis.get('recommended_organ_3d'),
+        'disclaimer': analysis.get('disclaimer'),
+        'uploaded_at': datetime.utcnow().isoformat()
+    }
+    return jsonify({
+        'message': 'Demo report analyzed successfully (Guest mode)',
+        'report': guest_report
+    }), 200
+
+
+@report_bp.route('/analyze-scenario/<scenario_id>', methods=['POST', 'GET'])
+@optional_token
+def analyze_demo_scenario(current_user, scenario_id):
+    return run_scenario_analysis(current_user, scenario_id)
+
+
+@report_bp.route('/demo-sample', methods=['GET'])
+@optional_token
+def get_legacy_demo_sample(current_user):
+    """Maintains backward compatibility with earlier frontend requests."""
+    scenario = request.args.get('scenario', 'metabolic_lipid')
+    mapping = {
+        'metabolic_lipid': 'blood_diabetic_panel',
+        'cbc_anemia': 'blood_diabetic_panel',
+        'hepatorenal': 'usg_fatty_liver',
+        'xray_pneumonia': 'xray_pneumonia',
+        'xray_fracture': 'xray_fracture',
+        'mri_spine': 'mri_spine',
+        'mri_brain': 'mri_brain_stroke',
+        'ct_appendicitis': 'ct_appendicitis',
+        'usg_fatty_liver': 'usg_fatty_liver',
+        'ecg_stemi': 'ecg_stemi'
+    }
+    target_id = mapping.get(scenario, 'blood_diabetic_panel')
+    return run_scenario_analysis(current_user, target_id)

@@ -1,0 +1,1317 @@
+import json
+from models import (
+    db, User, PatientProfile, DoctorSpecialization, Doctor,
+    HealthcareFacility, HealthcareService, GovernmentScheme,
+    InsuranceInfo, AnatomyOrgan, OrganDisease,
+    BloodBank, BloodStock, BloodDonor, BloodRequest
+)
+
+def seed_database():
+    # Only seed if users table is empty
+    if User.query.first():
+        print("Database already contains data. Ensuring doctor link and enrolled patient records...")
+        ensure_doctor_and_enrolled_data()
+        return
+
+    print("Seeding database with comprehensive healthcare data...")
+
+    # 1. Users
+    admin = User(
+        email='admin@medikiosk.com',
+        full_name='Dr. Sneha Kulkarni (Administrator)',
+        phone='+91 98220 12345',
+        role='admin',
+        language_pref='en'
+    )
+    admin.set_password('admin123')
+
+    doctor_user = User(
+        email='doctor@medikiosk.com',
+        full_name='Dr. Rajesh Deshmukh, MD',
+        phone='+91 98221 23456',
+        role='doctor',
+        language_pref='mr'
+    )
+    doctor_user.set_password('doctor123')
+
+    patient_user = User(
+        email='patient@medikiosk.com',
+        full_name='Ramesh Tukaram Patil',
+        phone='+91 94223 34567',
+        role='patient',
+        language_pref='mr'
+    )
+    patient_user.set_password('patient123')
+
+    patient2 = User(
+        email='anita.sharma@example.com',
+        full_name='Anita Sharma',
+        phone='+91 98901 45678',
+        role='patient',
+        language_pref='hi'
+    )
+    patient2.set_password('patient123')
+
+    db.session.add_all([admin, doctor_user, patient_user, patient2])
+    db.session.commit()
+
+    # Patient Profile
+    profile1 = PatientProfile(
+        user_id=patient_user.id,
+        date_of_birth='1982-08-15',
+        gender='Male',
+        blood_group='O+',
+        emergency_contact_name='Savitri Patil (Wife)',
+        emergency_contact_phone='+91 94223 34568',
+        address='Plot 14, Near Ganpati Temple, Gaonbhag',
+        village_town='Sangli',
+        district='Sangli',
+        state='Maharashtra',
+        pin_code='416416',
+        allergies='Penicillin, Sulfa drugs',
+        chronic_conditions='Mild Hypertension',
+        height_cm=172.0,
+        weight_kg=71.5
+    )
+
+    profile2 = PatientProfile(
+        user_id=patient2.id,
+        date_of_birth='1991-03-22',
+        gender='Female',
+        blood_group='B+',
+        emergency_contact_name='Vikas Jadhav (Brother)',
+        emergency_contact_phone='+91 98901 45679',
+        address='House 32, Station Road',
+        village_town='Tasgaon',
+        district='Sangli',
+        state='Maharashtra',
+        pin_code='416312',
+        allergies='None known',
+        chronic_conditions='None',
+        height_cm=160.0,
+        weight_kg=58.0
+    )
+
+    db.session.add_all([profile1, profile2])
+    db.session.commit()
+
+    # 2. Doctor Specializations
+    specs = [
+        DoctorSpecialization(name='General Physician', name_hi='सामान्य चिकित्सक', name_mr='सर्वसाधारण फिजिशियन', description='Primary care, fevers, infections, chronic disease triage', icon_name='Stethoscope'),
+        DoctorSpecialization(name='Cardiologist', name_hi='हृदय रोग विशेषज्ञ', name_mr='हृदयरोगतज्ज्ञ', description='Heart conditions, blood pressure, ECG/ECHO, cardiac care', icon_name='HeartPulse'),
+        DoctorSpecialization(name='Pulmonologist', name_hi='श्वसन एवं फेफड़ा रोग विशेषज्ञ', name_mr='श्वसन व फुफ्फुसरोगतज्ज्ञ', description='Asthma, respiratory issues, chronic cough, pneumonia, COPD', icon_name='Wind'),
+        DoctorSpecialization(name='Neurologist', name_hi='न्यूरोलॉजिस्ट (मस्तिष्क रोग विशेषज्ञ)', name_mr='मेंदू व मज्जारोगतज्ज्ञ', description='Stroke rehabilitation, epilepsy, headaches, nerve disorders', icon_name='Brain'),
+        DoctorSpecialization(name='Gastroenterologist', name_hi='पेट एवं यकृत रोग विशेषज्ञ', name_mr='पोट व यकृतविकारतज्ज्ञ', description='Digestive tract, liver disorders, fatty liver, acid reflux', icon_name='Utensils'),
+        DoctorSpecialization(name='Nephrologist', name_hi='गुर्दा (किडनी) रोग विशेषज्ञ', name_mr='मूत्रपिंड (किडनी) विकारतज्ज्ञ', description='Kidney diseases, dialysis consultation, stone management', icon_name='Activity'),
+        DoctorSpecialization(name='Orthopedic Surgeon', name_hi='अस्थि एवं जोड़ रोग विशेषज्ञ', name_mr='अस्थिरोग व सांधेतज्ज्ञ', description='Bone fractures, joint pain, osteoarthritis, spine care', icon_name='Bone'),
+        DoctorSpecialization(name='General Surgeon', name_hi='शल्य चिकित्सक (सर्जन)', name_mr='शस्त्रक्रिया तज्ज्ञ (सर्जन)', description='Laparoscopic surgery, appendicitis, gallstones, hernia repair', icon_name='Scissors'),
+        DoctorSpecialization(name='Pediatrician', name_hi='शिशु एवं बाल रोग विशेषज्ञ', name_mr='बालरोगतज्ज्ञ', description='Child care, vaccination, developmental assessments', icon_name='Baby'),
+        DoctorSpecialization(name='Radiologist', name_hi='रेडियोलॉजिस्ट (एक्स-रे एवं इमेजिंग विशेषज्ञ)', name_mr='रेडिऑलॉजिस्ट (इमेजिंग तज्ज्ञ)', description='X-Ray, MRI, CT scan, and Ultrasound interpretation', icon_name='Eye'),
+        DoctorSpecialization(name='Diabetologist', name_hi='मधुमेह रोग विशेषज्ञ', name_mr='मधुमेहतज्ज्ञ', description='Blood sugar control, HbA1c optimization, endocrine care', icon_name='Sparkles'),
+        DoctorSpecialization(name='Dermatologist', name_hi='त्वचा रोग विशेषज्ञ', name_mr='त्वचारोगतज्ज्ञ', description='Skin diseases, allergies, infections, hair & nail care', icon_name='Shield')
+    ]
+    db.session.add_all(specs)
+    db.session.commit()
+
+    # 3. Doctors - Focused on Sangli, Tasgaon, Budhgaon, and nearby Miraj
+    spec_map = {s.name: s.id for s in DoctorSpecialization.query.all()}
+
+    doctors_data = [
+        # --- SANGLI REGION ---
+        Doctor(
+            name='Dr. Anant S. Kulkarni',
+            specialization_id=spec_map['Cardiologist'],
+            qualification='MBBS, MD (Medicine), DM (Cardiology)',
+            experience_years=17,
+            hospital_affiliation='Bharati Hospital & Research Centre, Wanlesswadi',
+            consultation_fee=500,
+            available_days='Mon, Wed, Fri, Sat',
+            available_time_slots=json.dumps(['09:30 AM', '11:00 AM', '02:30 PM', '05:00 PM', '06:30 PM']),
+            rating=4.9,
+            review_count=192,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Senior Interventional Cardiologist in Sangli region. Expert in coronary angiography, acute myocardial infarction (STEMI) triage, echocardiography, and preventive cardiology.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Snehal P. Patil',
+            specialization_id=spec_map['Orthopedic Surgeon'],
+            qualification='MBBS, MS (Orthopaedics), DNB (Orthopaedics)',
+            experience_years=15,
+            hospital_affiliation='Apex Super Speciality Hospital & Trauma Care',
+            consultation_fee=500,
+            available_days='Mon, Tue, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['10:00 AM', '11:30 AM', '04:00 PM', '06:30 PM']),
+            rating=4.9,
+            review_count=215,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Leading Orthopedic Surgeon in South Shivaji Nagar, Sangli. Specializes in fracture trauma fixation, knee/hip osteoarthritis joint preservation, and spinal disc management.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Pravin R. Deshmukh',
+            specialization_id=spec_map['General Physician'],
+            qualification='MBBS, MD (General Medicine)',
+            experience_years=18,
+            hospital_affiliation='Civil Hospital Sangli (Government District Hospital)',
+            consultation_fee=200,
+            available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['09:00 AM', '10:30 AM', '12:00 PM', '03:00 PM', '05:00 PM']),
+            rating=4.8,
+            review_count=340,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Head Physician at Civil Hospital Sangli. Extensive experience in acute infections, dengue, chronic diabetes, hypertension triage, and multisystem disease management.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Rajesh V. Kadam',
+            specialization_id=spec_map['Pulmonologist'],
+            qualification='MBBS, MD (Pulmonary Medicine), FCCP',
+            experience_years=14,
+            hospital_affiliation='Sangli Chest Clinic & Bharati Hospital',
+            consultation_fee=450,
+            available_days='Mon, Wed, Fri',
+            available_time_slots=json.dumps(['10:00 AM', '12:00 PM', '04:00 PM', '06:00 PM']),
+            rating=4.8,
+            review_count=138,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Senior Chest Physician on Sangli-Miraj Road. Specializes in bacterial/viral pneumonia, asthma, allergic bronchitis, pleurisy, and COPD pulmonary rehabilitation.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Mahesh A. Shinde',
+            specialization_id=spec_map['General Surgeon'],
+            qualification='MBBS, MS (General Surgery), FMAS (Laparoscopy)',
+            experience_years=16,
+            hospital_affiliation='Lotus Hospital & Trauma Center, Sangli',
+            consultation_fee=500,
+            available_days='Mon, Tue, Thu, Sat',
+            available_time_slots=json.dumps(['10:30 AM', '01:00 PM', '05:00 PM', '07:00 PM']),
+            rating=4.9,
+            review_count=176,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Renowned Laparoscopic General Surgeon in Sangli. Expert in urgent appendectomy, cholecystectomy for gallstones, abdominal trauma, and hernia repair.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Amit S. Vaze',
+            specialization_id=spec_map['Gastroenterologist'],
+            qualification='MBBS, MD, DM (Gastroenterology)',
+            experience_years=13,
+            hospital_affiliation='Vaze Digestive & Liver Hospital, Sangli',
+            consultation_fee=600,
+            available_days='Tue, Thu, Sat',
+            available_time_slots=json.dumps(['11:00 AM', '01:00 PM', '04:30 PM', '06:30 PM']),
+            rating=4.8,
+            review_count=155,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, English, Hindi',
+            bio='Specialist in hepatic steatosis (fatty liver), hepatitis, GERD, diagnostic endoscopy, and biliary tract disorders.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Sachin Ghorpade',
+            specialization_id=spec_map['Nephrologist'],
+            qualification='MBBS, MD (Medicine), DM (Nephrology)',
+            experience_years=15,
+            hospital_affiliation='Wanless Specialty Hospital, Sangli East',
+            consultation_fee=600,
+            available_days='Mon, Wed, Fri',
+            available_time_slots=json.dumps(['09:30 AM', '11:30 AM', '03:00 PM', '05:00 PM']),
+            rating=4.9,
+            review_count=168,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, English, Hindi',
+            bio='Consultant Nephrologist in Sangli. Expert in acute kidney injury, chronic renal disease, kidney stone medical management, and hemodialysis.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Sunita Kulkarni',
+            specialization_id=spec_map['Radiologist'],
+            qualification='MBBS, MD (Radiodiagnosis)',
+            experience_years=14,
+            hospital_affiliation='Sangli Diagnostic & Imaging Centre, Gaonbhag',
+            consultation_fee=400,
+            available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['09:00 AM', '11:00 AM', '02:00 PM', '04:30 PM']),
+            rating=4.8,
+            review_count=145,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Consultant Radiologist specializing in Digital X-Ray, High-Resolution CT, 1.5T MRI, and Color Doppler Ultrasound imaging.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Vidya Joshi',
+            specialization_id=spec_map['Pediatrician'],
+            qualification='MBBS, DCH, MD (Pediatrics)',
+            experience_years=12,
+            hospital_affiliation='Apple Saraswati Children Hospital, Sangli',
+            consultation_fee=400,
+            available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['09:30 AM', '11:30 AM', '04:30 PM', '06:30 PM']),
+            rating=4.9,
+            review_count=210,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Pediatric specialist caring for newborn health, pediatric infections, childhood respiratory illnesses, and routine growth monitoring.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Neha Deshpande',
+            specialization_id=spec_map['Dermatologist'],
+            qualification='MBBS, MD (Dermatology, Venereology & Leprosy)',
+            experience_years=11,
+            hospital_affiliation='Sangli Skin & Laser Care, High School Road',
+            consultation_fee=400,
+            available_days='Mon, Wed, Fri, Sat',
+            available_time_slots=json.dumps(['10:00 AM', '12:00 PM', '05:00 PM', '07:00 PM']),
+            rating=4.8,
+            review_count=180,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Consultant Dermatologist treating skin allergies, dermatitis, eczema, fungal infections, and autoimmune dermatological conditions.',
+            verified=True
+        ),
+
+        # --- TASGAON REGION ---
+        Doctor(
+            name='Dr. Ramesh Thorat',
+            specialization_id=spec_map['Orthopedic Surgeon'],
+            qualification='MBBS, MS (Orthopaedics)',
+            experience_years=16,
+            hospital_affiliation='Patil & Thorat Orthopedic Hospital, Station Road',
+            consultation_fee=350,
+            available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['09:30 AM', '11:30 AM', '03:30 PM', '06:00 PM']),
+            rating=4.9,
+            review_count=245,
+            location='Tasgaon',
+            district='Sangli',
+            pin_code='416312',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Prominent Orthopedic Specialist in Tasgaon. Expert in bone fracture reduction, plaster casting, joint arthritis pain relief, and spine care.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Suhasini Jadhav',
+            specialization_id=spec_map['General Physician'],
+            qualification='MBBS, MD (General Medicine)',
+            experience_years=14,
+            hospital_affiliation='Shree Multispeciality Hospital & ICU, Near Bus Stand',
+            consultation_fee=350,
+            available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['09:00 AM', '11:00 AM', '04:00 PM', '06:30 PM']),
+            rating=4.8,
+            review_count=210,
+            location='Tasgaon',
+            district='Sangli',
+            pin_code='416312',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Senior Consultant Physician in Tasgaon taluka. Treats chronic diabetes, seasonal fevers, respiratory infections, and cardiovascular risk factors.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Sanjay Khot',
+            specialization_id=spec_map['General Physician'],
+            qualification='MBBS, PGDGM',
+            experience_years=20,
+            hospital_affiliation='Sub-District Government Hospital, Tasgaon',
+            consultation_fee=100,
+            available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['09:00 AM', '10:30 AM', '12:00 PM', '02:30 PM', '04:30 PM']),
+            rating=4.7,
+            review_count=380,
+            location='Tasgaon',
+            district='Sangli',
+            pin_code='416312',
+            languages_spoken='Marathi, Hindi',
+            bio='Medical Superintendent and dedicated clinician at Tasgaon Sub-District Hospital, providing accessible government healthcare and emergency triage.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Amol Shinde',
+            specialization_id=spec_map['General Physician'],
+            qualification='MBBS, DNB (Family Medicine)',
+            experience_years=10,
+            hospital_affiliation='Sanjeevani Clinic & Emergency Care, Tasgaon',
+            consultation_fee=250,
+            available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['08:30 AM', '10:30 AM', '05:00 PM', '08:00 PM']),
+            rating=4.8,
+            review_count=165,
+            location='Tasgaon',
+            district='Sangli',
+            pin_code='416312',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Family physician managing adult preventive medicine, diabetes monitoring, routine ECG screening, and rural emergency first aid.',
+            verified=True
+        ),
+
+        # --- BUDHGAON REGION ---
+        Doctor(
+            name='Dr. Deepak S. Mane',
+            specialization_id=spec_map['General Physician'],
+            qualification='MBBS (Medical Officer)',
+            experience_years=12,
+            hospital_affiliation='Primary Health Center (PHC), Budhgaon',
+            consultation_fee=50,
+            available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['09:00 AM', '10:30 AM', '12:00 PM', '03:00 PM']),
+            rating=4.9,
+            review_count=290,
+            location='Budhgaon',
+            district='Sangli',
+            pin_code='416304',
+            languages_spoken='Marathi, Hindi',
+            bio='Government Medical Officer at Primary Health Center Budhgaon. Provides rural primary healthcare, maternal health, immunization, and emergency snakebite management.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Rohini Kadam',
+            specialization_id=spec_map['General Physician'],
+            qualification='MBBS, DGO (Family Health & Antenatal Care)',
+            experience_years=15,
+            hospital_affiliation='Dr. Patangrao Kadam Rural Health Clinic, Budhgaon',
+            consultation_fee=150,
+            available_days='Mon, Tue, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['09:30 AM', '11:30 AM', '04:00 PM', '06:00 PM']),
+            rating=4.8,
+            review_count=195,
+            location='Budhgaon',
+            district='Sangli',
+            pin_code='416304',
+            languages_spoken='Marathi, Hindi',
+            bio='Dedicated community doctor in Budhgaon focusing on women and family health, general medical illnesses, hypertension, and preventive nutrition.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Vikas Nalawade',
+            specialization_id=spec_map['General Physician'],
+            qualification='MBBS, Consulting Family Physician',
+            experience_years=14,
+            hospital_affiliation='Dhanwantari Clinic & Day Care, Main Market Road, Budhgaon',
+            consultation_fee=200,
+            available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['08:30 AM', '10:30 AM', '05:00 PM', '07:30 PM']),
+            rating=4.8,
+            review_count=178,
+            location='Budhgaon',
+            district='Sangli',
+            pin_code='416304',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Trusted family physician in Budhgaon treating daily infections, chronic blood sugar management, minor suturing, and referral triage to Sangli specialty hospitals.',
+            verified=True
+        )
+    ]
+    db.session.add_all(doctors_data)
+    db.session.commit()
+
+    # 4. Interactive 3D Anatomy Organs & Educational Diseases
+    organs_data = [
+        AnatomyOrgan(
+            organ_code='brain',
+            name_en='Brain',
+            name_hi='मस्तिष्क (दिमाग)',
+            name_mr='मेंदू',
+            body_system='Nervous System',
+            location_description_en='Located inside the cranial cavity of the skull, protected by the cerebrospinal fluid and blood-brain barrier.',
+            location_description_hi='खोपड़ी की कपाल गुहा (क्रेनियल कैविटी) के अंदर स्थित, सेरेब्रोस्पाइनल द्रव द्वारा संरक्षित।',
+            location_description_mr='कवटीच्या आत मेंदूच्या आवरणाने व सेरेब्रोस्पाइनल द्रवाने सुरक्षित ठेवलेला मुख्य नियंत्रण अवयव.',
+            primary_function_en='Serves as the command centre of the nervous system, controlling thoughts, voluntary movement, sensory perception, heartbeat, speech, and emotion.',
+            primary_function_hi='तंत्रिका तंत्र का केंद्रीय नियंत्रण कक्ष, जो विचार, याददाश्त, गति, वाणी और शारीरिक संतुलन को नियंत्रित करता है।',
+            primary_function_mr='विचार, स्मरणशक्ती, हालचाली, भावना आणि संपूर्ण शरीराच्या संवेदनांचे नियमन करणारा मुख्य अवयव.',
+            position_x=0.0,
+            position_y=2.1,
+            position_z=0.0
+        ),
+        AnatomyOrgan(
+            organ_code='heart',
+            name_en='Heart',
+            name_hi='हृदय (दिल)',
+            name_mr='हृदय',
+            body_system='Circulatory System',
+            location_description_en='Located in the chest (mediastinum) slightly to the left of the sternum, between both lungs.',
+            location_description_hi='छाती के मध्य भाग में दोनों फेफड़ों के बीच, उरोस्थि (स्टर्नम) के थोड़ा बाईं ओर स्थित।',
+            location_description_mr='छातीच्या मध्यभागी, डाव्या बाजूला किंचित झुकलेला, दोन्ही फुफ्फुसांच्या मधे स्थित स्नायूमय अवयव.',
+            primary_function_en='Pumps oxygen-rich blood through arteries to nourish bodily tissues and returns deoxygenated blood to the lungs.',
+            primary_function_hi='ऑक्सीजन युक्त रक्त को पूरे शरीर में धमनियों के माध्यम से पंप करना और अशुद्ध रक्त को फेफड़ों तक भेजना।',
+            primary_function_mr='ऑक्सिजनयुक्त रक्त संपूर्ण शरीराला पुरवणे आणि अशुद्ध रक्त शुद्धीकरणासाठी फुफ्फुसांकडे पाठवणे.',
+            position_x=-0.2,
+            position_y=1.0,
+            position_z=0.2
+        ),
+        AnatomyOrgan(
+            organ_code='lungs',
+            name_en='Lungs',
+            name_hi='फेफड़े',
+            name_mr='फुफ्फुसे',
+            body_system='Respiratory System',
+            location_description_en='Pair of spongy, cone-shaped organs occupying the majority of the thoracic cavity on either side of the heart.',
+            location_description_hi='छाती की गुहा में हृदय के दोनों ओर स्थित स्पंज जैसे दो शंकु के आकार के अंग।',
+            location_description_mr='छातीच्या पिंजऱ्यात हृदयाच्या दोन्ही बाजूंना पसरलेले दोन स्पंजासारखे श्वसन अवयव.',
+            primary_function_en='Facilitates gas exchange: draws oxygen into the bloodstream upon inhalation and expels carbon dioxide upon exhalation.',
+            primary_function_hi='गैसों का आदान-प्रदान: सांस लेने पर रक्त में ऑक्सीजन मिलाना और कार्बन डाइऑक्साइड को बाहर निकालना।',
+            primary_function_mr='श्वासाद्वारे हवेतील ऑक्सिजन रक्तात मिसळणे आणि चयापचयातील कार्बन डायऑक्साइड शरीराबाहेर टाकणे.',
+            position_x=0.0,
+            position_y=1.05,
+            position_z=0.0
+        ),
+        AnatomyOrgan(
+            organ_code='liver',
+            name_en='Liver',
+            name_hi='यकृत (लिवर/जिगर)',
+            name_mr='यकृत (लिव्हर)',
+            body_system='Digestive / Metabolic System',
+            location_description_en='Located in the upper right quadrant of the abdominal cavity, directly underneath the diaphragm and above the stomach.',
+            location_description_hi='पेट के ऊपरी दाहिने हिस्से में, डायाफ्राम के ठीक नीचे और पेट के ऊपर स्थित।',
+            location_description_mr='पोटाच्या उजव्या वरच्या भागात, बरगड्यांच्या खाली आणि जठराच्या वर असलेला सर्वात मोठा अंतर्गत अवयव.',
+            primary_function_en='Filters toxins from the blood, produces bile for fat digestion, synthesizes essential blood clotting proteins, and stores glycogen.',
+            primary_function_hi='रक्त से विषाक्त पदार्थों को निकालना, पित्त का उत्पादन, प्रोटीन संश्लेषण और ऊर्जा का भंडारण करना।',
+            primary_function_mr='रक्तातील विषारी घटक गाळणे, पचनासाठी पित्तरस तयार करणे, रक्त गोठवणारे घटक निर्माण करणे आणि ऊर्जा साठवणे.',
+            position_x=0.45,
+            position_y=0.45,
+            position_z=0.1
+        ),
+        AnatomyOrgan(
+            organ_code='stomach',
+            name_en='Stomach',
+            name_hi='आमाशय (पेट)',
+            name_mr='जठर (पोट)',
+            body_system='Digestive System',
+            location_description_en='J-shaped muscular sac located on the left side of the upper abdomen, below the esophagus and liver.',
+            location_description_hi='ऊपरी पेट के बाईं ओर स्थित जे-आकार की मांसपेशीय थैली, अन्नप्रणाली के नीचे।',
+            location_description_mr='पोटाच्या डाव्या बाजूला, अन्ननलिकेच्या टोकाशी असलेली ‘J’ आकाराची स्नायूंची पिशवी.',
+            primary_function_en='Secretes gastric acid and digestive enzymes to break down food boluses into semi-liquid chyme before passing to the intestine.',
+            primary_function_hi='पाचक रस और हाइड्रोक्लोरिक एसिड स्रावित करके भोजन का मंथन और पाचन शुरू करना।',
+            primary_function_mr='अन्नाचे बारीक कणांमध्ये विघटन करणे, पाचक आम्ल तयार करून जंतूंचा नाश करणे आणि प्राथमिक पचन घडवणे.',
+            position_x=-0.35,
+            position_y=0.35,
+            position_z=0.15
+        ),
+        AnatomyOrgan(
+            organ_code='kidneys',
+            name_en='Kidneys',
+            name_hi='वृक्क (गुर्दे / किडनी)',
+            name_mr='मूत्रपिंड (किडनी)',
+            body_system='Urinary System',
+            location_description_en='Pair of bean-shaped organs positioned against the back wall of the abdomen, retroperitoneally at rib level T12-L3.',
+            location_description_hi='पेट के पिछले हिस्से में रीढ़ की हड्डी के दोनों तरफ स्थित दो बीन (सेम) के आकार के अंग।',
+            location_description_mr='पाठीच्या कण्याच्या दोन्ही बाजूला, कमरेच्या थोडे वर वसलेले घेवड्याच्या आकाराचे दोन अवयव.',
+            primary_function_en='Filters metabolic waste (urea, creatinine) and excess water from blood to produce urine, regulates blood pressure, and manages electrolyte balance.',
+            primary_function_hi='रक्त से अपशिष्ट और अतिरिक्त तरल को छानकर मूत्र बनाना, रक्तचाप और इलेक्ट्रोलाइट्स को संतुलित रखना।',
+            primary_function_mr='रक्तातील अशुद्ध घटक व युरिया गाळून लघवीवाटे बाहेर काढणे, शरीरातील पाणी व क्षारांचे प्रमाण नियंत्रित ठेवणे.',
+            position_x=0.0,
+            position_y=0.1,
+            position_z=-0.2
+        ),
+        AnatomyOrgan(
+            organ_code='bones',
+            name_en='Skeletal System & Bones',
+            name_hi='कंकाल तंत्र एवं हड्डियां',
+            name_mr='अस्थिसंस्था व हाडे',
+            body_system='Musculoskeletal System',
+            location_description_en='The internal structural framework spanning the skull, vertebral spine, ribcage, pelvis, and limbs.',
+            location_description_hi='पूरे शरीर में फैली 206 हड्डियों का ढांचा जो अंगों की रक्षा करता है और गति प्रदान करता है।',
+            location_description_mr='कवटी, मणका, छातीचा पिंजरा, कंबर व हात-पायांची हाडे यांचा मिळून बनलेला शरीराचा मुख्य सांगाडा.',
+            primary_function_en='Provides structural support, protects delicate organs (brain, heart, lungs), enables locomotion, and manufactures blood cells inside marrow.',
+            primary_function_hi='शरीर को सहारा और आकार देना, महत्वपूर्ण अंगों की सुरक्षा और अस्थि मज्जा में रक्त कोशिकाओं का निर्माण।',
+            primary_function_mr='शरीराला आधार व आकार देणे, महत्त्वाच्या अवयवांचे संरक्षण करणे आणि अस्थिमज्जेमध्ये रक्तपेशींची निर्मिती करणे.',
+            position_x=0.0,
+            position_y=-0.2,
+            position_z=0.0
+        ),
+        AnatomyOrgan(
+            organ_code='pancreas',
+            name_en='Pancreas',
+            name_hi='अग्न्याशय (पैंक्रियाज)',
+            name_mr='स्वादुपिंड (पॅनक्रियाज)',
+            body_system='Endocrine & Digestive System',
+            location_description_en='Oblong organ located transversely across the back of the abdomen, behind the stomach.',
+            location_description_hi='पेट के पीछे स्थित ग्रंथि जो इंसुलिन और पाचक एंजाइम बनाती है।',
+            location_description_mr='जठराच्या मागे वसलेली महत्त्वाची ग्रंथी जी इन्सुलिन संप्रेरक व पाचक रस तयार करते.',
+            primary_function_en='Secretes endocrine hormones (insulin, glucagon) for blood glucose regulation and exocrine digestive enzymes into the duodenum.',
+            primary_function_hi='रक्त शर्करा (शुगर) नियंत्रित करने के लिए इंसुलिन बनाना और भोजन पचाने वाले एंजाइम का स्राव करना।',
+            primary_function_mr='रक्तातील साखरेचे प्रमाण नियंत्रित करण्यासाठी इन्सुलिन तयार करणे आणि पचनासाठी पाचक रस पुरवणे.',
+            position_x=0.1,
+            position_y=0.25,
+            position_z=0.05
+        ),
+        AnatomyOrgan(
+            organ_code='intestines',
+            name_en='Intestines (Small & Large Bowel)',
+            name_hi='आंतें (छोटी एवं बड़ी आंत)',
+            name_mr='आतडी (लहान व मोठे आतडे)',
+            body_system='Digestive System',
+            location_description_en='Continuous digestive tube situated within the central and lower abdominal and pelvic cavities.',
+            location_description_hi='पेट के निचले हिस्से में स्थित लंबी घुमावदार नली जो भोजन से पोषक तत्व अवशोषित करती है।',
+            location_description_mr='पोटाच्या मध्य व खालच्या भागात पसरलेली पचननळी जी अन्नातील पोषक घटक शोषून घेते.',
+            primary_function_en='Absorbs nutrients, vitamins, and fluids from digested food and propels waste material for excretion.',
+            primary_function_hi='पचे हुए भोजन से पोषक तत्व और पानी सोखना तथा मल का निष्कासन करना।',
+            primary_function_mr='अन्नातील पोषक घटक, जीवनसत्त्वे व पाणी शोषून घेणे आणि उर्वरित मळ शरीराबाहेर टाकणे.',
+            position_x=0.0,
+            position_y=-0.1,
+            position_z=0.1
+        )
+    ]
+    db.session.add_all(organs_data)
+    db.session.commit()
+
+    # Add diseases linked to organs
+    organ_map = {o.organ_code: o.id for o in AnatomyOrgan.query.all()}
+
+    diseases_data = [
+        # Heart diseases
+        OrganDisease(
+            organ_id=organ_map['heart'],
+            disease_name_en='Coronary Artery Disease (CAD)',
+            disease_name_hi='कोरोनरी धमनी रोग (हृदय रोग)',
+            disease_name_mr='हृदयधमनी विकार (CAD)',
+            symptoms_en='Chest tightness or pain (angina), shortness of breath during exertion, fatigue, pain radiating to left shoulder or jaw.',
+            symptoms_hi='छाती में भारीपन या दर्द, सांस फूलना, बाएं हाथ या जबड़े में दर्द, अत्यधिक थकान।',
+            symptoms_mr='छातीत जडपणा किंवा दुखणे, दम लागणे, डाव्या हातात किंवा जबड्यात कळा येणे, थकवा.',
+            causes_en='Plaque accumulation (cholesterol deposits) narrowing coronary arteries, high LDL, hypertension, smoking, diabetes, sedentary lifestyle.',
+            causes_hi='धमनियों में कोलेस्ट्रॉल का जमाव, उच्च रक्तचाप, धूम्रपान, मधुमेह और असंतुलित आहार।',
+            causes_mr='रक्तवाहिन्यांमध्ये चरबी/कोलेस्ट्रॉल साठणे, उच्च रक्तदाब, धूम्रपान, मधुमेह आणि व्यायामाचा अभाव.',
+            prevention_en='Daily brisk walking (30 mins), low-sodium and low-saturated-fat diet, BP and sugar monitoring, avoiding tobacco.',
+            prevention_hi='नियमित 30 मिनट टहलना, नमक व चिकनाई कम खाना, बीपी और शुगर की जांच, तंबाकू से दूर रहना।',
+            prevention_mr='दररोज ३० मिनिटे चालणे, मीठ व तेलकट पदार्थ कमी करणे, बीपी-शुगर तपासणे, व्यसनांपासून दूर राहणे.',
+            severity_level='critical'
+        ),
+        OrganDisease(
+            organ_id=organ_map['heart'],
+            disease_name_en='Hypertension (High Blood Pressure)',
+            disease_name_hi='उच्च रक्तचाप (हाई ब्लड प्रेशर)',
+            disease_name_mr='उच्च रक्तदाब (हायपरटेन्शन)',
+            symptoms_en='Often called "silent killer" with no obvious signs; severe spikes cause morning occipital headache, dizziness, blurry vision, nosebleeds.',
+            symptoms_hi='अक्सर कोई लक्षण नहीं; तेज होने पर सिरदर्द, चक्कर आना, धुंधला दिखना या नाक से खून आना।',
+            symptoms_mr='सहसा कोणतीही लक्षणे दिसत नाहीत; त्रास वाढल्यास डोकेदुखी, गरगरणे, अंधारी येणे किंवा धाप लागणे.',
+            causes_en='High dietary sodium, stress, renal disease, vascular stiffness, family history, obesity.',
+            causes_hi='अधिक नमक का सेवन, मानसिक तनाव, मोटापा, आनुवंशिकी और गतिहीन जीवनशैली।',
+            causes_mr='आहारात जास्त मीठ, अतिविचार किंवा ताण, लठ्ठपणा, अनुवांशिकता आणि अपुरी झोप.',
+            prevention_en='DASH diet rich in potassium, limit salt to <5g/day, stress management through yoga/pranayama, regular health screenings.',
+            prevention_hi='नमक प्रति दिन 5 ग्राम से कम रखें, फल-सब्जियां खाएं, योग-ध्यान करें, नियमित बीपी मापें।',
+            prevention_mr='दिवसाला १ चमच्यापेक्षा कमी मीठ, हिरव्या भाज्या व फळे खाणे, प्राणायाम व नियमित बीपी तपासणी.',
+            severity_level='moderate'
+        ),
+        # Lungs diseases
+        OrganDisease(
+            organ_id=organ_map['lungs'],
+            disease_name_en='Bronchial Asthma',
+            disease_name_hi='दमा (अस्थमा)',
+            disease_name_mr='दम्याचा विकार (अस्थमा)',
+            symptoms_en='Recurrent episodes of wheezing (whistling sound in chest), dry cough worse at night, breathlessness, chest tightness.',
+            symptoms_hi='सांस लेते समय सीटी जैसी आवाज (घरघराहट), रात में सूखी खांसी, सांस फूलना, सीने में जकड़न।',
+            symptoms_mr='श्वास घेताना शिटीसारखा आवाज येणे, रात्रीच्या वेळी कोरडा खोकला, छाती आवळल्यासारखी वाटणे.',
+            causes_en='Hyperreactive airway inflammation triggered by dust, pollen, cold air, smoke, viral infections, or stress.',
+            causes_hi='धूल, परागकण, ठंडा मौसम, धुआं, प्रदूषण और श्वसन तंत्र का संक्रमण।',
+            causes_mr='धूळ, धूर, थंडीची हवा, परागकण, प्रदूषण किंवा श्वसनमार्गाचा संसर्ग.',
+            prevention_en='Avoid allergens, use doctor-prescribed controller inhalers, wear mask in dusty conditions, get annual flu vaccines.',
+            prevention_hi='धूल-धुएं से बचें, डॉक्टर की सलाह से इनहेलर का सही इस्तेमाल करें, मास्क पहनें।',
+            prevention_mr='धूळ-धुरापासून संरक्षण, डॉक्टरांनी दिलेला इनहेलर वेळेवर घेणे, धूळ असलेल्या भागात मास्क वापरणे.',
+            severity_level='moderate'
+        ),
+        OrganDisease(
+            organ_id=organ_map['lungs'],
+            disease_name_en='Pneumonia',
+            disease_name_hi='निमोनिया (फेफड़ों का संक्रमण)',
+            disease_name_mr='न्यूमोनिया (फुफ्फुसाचा संसर्ग)',
+            symptoms_en='High fever with chills, productive cough with yellow/green phlegm, sharp chest pain when breathing deeply, rapid breathing.',
+            symptoms_hi='तेज बुखार और कंपकंपी, बलगम वाली खांसी, गहरी सांस लेने पर छाती में चुभन वाला दर्द।',
+            symptoms_mr='थंडी वाजून जोराचा ताप, कफाचा खोकला, खोल श्वास घेताना छातीत टोचल्यासारखे दुखणे.',
+            causes_en='Bacterial (Streptococcus pneumoniae) or viral infection causing fluid accumulation in alveoli air sacs.',
+            causes_hi='जीवाणु या विषाणु संक्रमण जिससे फेफड़ों की वायु थैलियों में मवाद और तरल भर जाता है।',
+            causes_mr='जिवाणू किंवा विषाणूंच्या संसर्गामुळे फुफ्फुसातील हवेच्या पिशव्यांमध्ये पाणी किंवा पू साठणे.',
+            prevention_en='Pneumococcal and influenza vaccination, prompt treatment of colds, good hand hygiene, adequate nutrition.',
+            prevention_hi='टीकाकरण, सर्दी-जुकाम का तुरंत इलाज, हाथ धोना, पौष्टिक आहार लेना।',
+            prevention_mr='लसीकरण करून घेणे, खोकला-सर्दी अंगावर न काढणे, हात स्वच्छ ठेवणे, प्रतिकारशक्ती वाढवणे.',
+            severity_level='severe'
+        ),
+        # Brain diseases
+        OrganDisease(
+            organ_id=organ_map['brain'],
+            disease_name_en='Ischemic Stroke (Brain Attack)',
+            disease_name_hi='ब्रेन स्ट्रोक (मस्तिष्क का दौरा)',
+            disease_name_mr='पक्षाघाताचा झटका (ब्रेन स्ट्रोक)',
+            symptoms_en='Sudden FAST signs: Face drooping, Arm weakness, Speech slurred, Time to call emergency (108). Sudden numbness, loss of vision or balance.',
+            symptoms_hi='अचानक चेहरे का टेढ़ा होना, हाथ में कमजोरी, बोलने में लड़खड़ाहट, संतुलन खोना (तुरंत 108 पर कॉल करें)।',
+            symptoms_mr='तोंड एका बाजूला वाकडे होणे, एका हाताची ताकद जाणे, बोलताना अडखळणे, तोल जाणे (त्वरित १०८ वर संपर्क करा).',
+            causes_en='Thrombus or embolus blocking cerebral blood vessel, depriving brain neurons of oxygen and nutrients.',
+            causes_hi='मस्तिष्क की नस में खून का थक्का जमना जिससे ऑक्सीजन बंद हो जाती है।',
+            causes_mr='मेंदूच्या रक्तवाहिनीत रक्ताची गुठळी अडकून मेंदूच्या पेशींना ऑक्सिजनचा पुरवठा खंडित होणे.',
+            prevention_en='Strict control of blood pressure, blood sugar and cholesterol, anti-platelet therapy if prescribed, zero tobacco usage.',
+            prevention_hi='बीपी, शुगर और कोलेस्ट्रॉल नियंत्रित रखना, धूम्रपान न करना, डॉक्टर की नियमित सलाह।',
+            prevention_mr='उच्च रक्तदाब आणि मधुमेहावर नियंत्रण, कोलेस्ट्रॉल नियंत्रणात ठेवणे, व्यसनमुक्ती, नियमित तपासणी.',
+            severity_level='critical'
+        ),
+        OrganDisease(
+            organ_id=organ_map['brain'],
+            disease_name_en='Migraine and Tension Headaches',
+            disease_name_hi='माइग्रेन (आधासीसी सिरदर्द)',
+            disease_name_mr='मायग्रेन (अर्धे डोकेदुखी)',
+            symptoms_en='Throbbing unilateral headache, nausea, sensitivity to bright light (photophobia) and loud sounds (phonophobia), visual aura.',
+            symptoms_hi='सिर के एक हिस्से में तेज टीस मारने वाला दर्द, उल्टी का मन होना, रोशनी व तेज आवाज से परेशानी।',
+            symptoms_mr='डोक्याच्या एका बाजूला ठसठसणारे तीव्र दुखणे, मळमळणे, प्रखर प्रकाश व आवाजाचा त्रास होणे.',
+            causes_en='Neurovascular hyperactivity, sleep deprivation, stress, bright screens, dehydration, skipping meals.',
+            causes_hi='नींद की कमी, मानसिक तनाव, भूखे रहना, ज्यादा स्क्रीन देखना और हार्मोनल बदलाव।',
+            causes_mr='अपुरी झोप, सततचा मानसिक ताण, उपाशी राहणे, मोबाईल-स्क्रीनचा अतिवापर, डिहायड्रेशन.',
+            prevention_en='Maintain consistent sleep schedule, stay well hydrated (2.5L water/day), reduce continuous screen exposure, identify trigger foods.',
+            prevention_hi='पर्याप्त नींद लें, खूब पानी पिएं, समय पर खाना खाएं, स्क्रीन का समय सीमित करें।',
+            prevention_mr='नियमित ७-८ तास झोप, भरपूर पाणी पिणे, वेळेवर जेवणे, स्क्रीनचा वापर मर्यादित ठेवणे.',
+            severity_level='mild'
+        ),
+        # Liver diseases
+        OrganDisease(
+            organ_id=organ_map['liver'],
+            disease_name_en='Non-Alcoholic Fatty Liver Disease (NAFLD)',
+            disease_name_hi='फैटी लिवर (यकृत में वसा का जमाव)',
+            disease_name_mr='फॅटी लिव्हर (यकृतावर चरबी साठणे)',
+            symptoms_en='Often asymptomatic early on; upper right abdominal fullness, persistent fatigue, mild jaundice in later stages.',
+            symptoms_hi='शुरुआत में कोई लक्षण नहीं; पेट के दाहिने हिस्से में भारीपन, लगातार सुस्ती और थकान।',
+            symptoms_mr='सुरुवातीला लक्षणे दिसत नाहीत; पोटाच्या उजव्या बाजूला जड वाटणे, सतत थकवा जाणवणे.',
+            causes_en='Insulin resistance, obesity, high dietary refined sugars (fructose/sugary drinks), high triglycerides, metabolic syndrome.',
+            causes_hi='मोटापा, अत्यधिक मीठा और तला-भुना खाना, इंसुलिन रेजिस्टेंस, गतिहीन दिनचर्या।',
+            causes_mr='लठ्ठपणा, आहारात साखरेचे व तेलाचे अतिप्रमाण, व्यायाम नसणे, इन्सुलिन रेझिस्टन्स.',
+            prevention_en='Gradual weight loss (5-10%), eliminate sugary beverages, Mediterranean-style diet with green vegetables, regular aerobic exercise.',
+            prevention_hi='वजन नियंत्रित करें, मीठे पेय बंद करें, फल-सब्जियां खाएं, प्रतिदिन 40 मिनट व्यायाम करें।',
+            prevention_mr='वजन ५-१०% कमी करणे, साखर व गोड शीतपेये टाळणे, आहारात फळे-भाज्यांचा वापर, नियमित व्यायाम.',
+            severity_level='moderate'
+        ),
+        # Kidneys diseases
+        OrganDisease(
+            organ_id=organ_map['kidneys'],
+            disease_name_en='Chronic Kidney Disease (CKD)',
+            disease_name_hi='क्रोनिक किडनी रोग (गुर्दे की खराबी)',
+            disease_name_mr='जुनाट मूत्रपिंड विकार (CKD)',
+            symptoms_en='Swelling in feet and ankles (edema), puffy eyelids in the morning, foamy urine, decreased urine output, anemia, metallic taste.',
+            symptoms_hi='पैरों और टखनों में सूजन, सुबह चेहरे/आंखों पर सूजन, झागदार पेशाब, खून की कमी, भूख न लगना।',
+            symptoms_mr='पायांवर आणि घोट्यांवर सूज, सकाळी चेहऱ्यावर व डोळ्यांखाली सूज, लघवीला फेस येणे, अशक्तपणा.',
+            causes_en='Uncontrolled long-standing diabetes mellitus, chronic hypertension, overuse of NSAID painkiller medications, glomerulonephritis.',
+            causes_hi='लंबे समय से अनियंत्रित डायबिटीज और हाई बीपी, बार-बार दर्द निवारक (पेनकिलर) दवाओं का सेवन।',
+            causes_mr='अनियंत्रित मधुमेह आणि उच्च रक्तदाब, डॉक्टरांच्या सल्ल्याशिवाय वारंवार वेदनाशामक गोळ्या (पेनकिलर्स) खाणे.',
+            prevention_en='Annual serum creatinine and urine microalbumin check, keep HbA1c <7%, avoid over-the-counter painkiller pills, drink adequate water.',
+            prevention_hi='हर साल सीरम क्रिएटिनिन जांचें, शुगर व बीपी काबू में रखें, बिना डॉक्टर पेनकिलर न खाएं।',
+            prevention_mr='दरवर्षी रक्त व लघवीची क्रिएटिनिन चाचणी, मधुमेह नियंत्रित ठेवणे, मनाने पेनकिलर औषधे न घेणे.',
+            severity_level='severe'
+        ),
+        # Stomach diseases
+        OrganDisease(
+            organ_id=organ_map['stomach'],
+            disease_name_en='Gastritis & Peptic Ulcer Disease',
+            disease_name_hi='गैस्ट्राइटिस एवं पेट का अल्सर (छाला)',
+            disease_name_mr='गॅस्ट्रायटिस आणि जठराचे अल्सर (पोटातील व्रण)',
+            symptoms_en='Burning epigastric pain above the navel relieved or worsened by food, bloating, nausea, belching, dark stools in bleeding cases.',
+            symptoms_hi='नाभि के ऊपर पेट में जलन व दर्द, खट्टी डकारें, पेट फूलना, उल्टी जैसा लगना।',
+            symptoms_mr='छातीच्या खाली पोटाच्या मध्यभागी जळजळ व आग होणे, आंबट ढेकर येणे, पोट फुगणे, मळमळणे.',
+            causes_en='Helicobacter pylori bacterial infection, frequent NSAID pain medications, excess spicy food, alcohol, high stress levels.',
+            causes_hi='एच. पायलोरी बैक्टीरिया, ज्यादा तीखा-मसालेदार खाना, पेनकिलर दवाएं, तनाव और शराब।',
+            causes_mr='एच. पायलोरी जिवाणू संसर्ग, अतिमसालेदार व तिखट जेवण, अवेळी जेवणे, पेनकिलर्सचा अतिवापर, मानसिक ताण.',
+            prevention_en='Eat meals at consistent fixed times, avoid lying down immediately after dining, limit deep-fried and spicy foods, drink clean water.',
+            prevention_hi='निश्चित समय पर भोजन करें, खाने के तुरंत बाद न लेटें, बहुत मिर्च-मसाले से परहेज करें।',
+            prevention_mr='वेळेवर जेवण करणे, जेवल्यानंतर लगेच झोपू नये, अति तिखट-तेलकट खाणे टाळणे, स्वच्छ पाणी पिणे.',
+            severity_level='mild'
+        )
+    ]
+    db.session.add_all(diseases_data)
+    db.session.commit()
+
+    # 5. Government Schemes
+    schemes_data = [
+        GovernmentScheme(
+            scheme_name='Ayushman Bharat - Pradhan Mantri Jan Arogya Yojana (PM-JAY)',
+            scheme_name_hi='आयुष्मान भारत - प्रधानमंत्री जन आरोग्य योजना (पीएम-जय)',
+            scheme_name_mr='आयुष्मान भारत - प्रधानमंत्री जन आरोग्य योजना (PM-JAY)',
+            scheme_code='PMJAY',
+            authority_level='Central',
+            state_name='All India',
+            description='World\'s largest government-funded healthcare assurance scheme offering cashless secondary and tertiary hospitalization cover across empaneled public and private hospitals nationwide.',
+            description_hi='देश भर के सूचीबद्ध सरकारी और निजी अस्पतालों में द्वितीयक और तृतीयक अस्पताल में भर्ती के लिए प्रति परिवार प्रति वर्ष ₹5 लाख का कैशलेस स्वास्थ्य कवर।',
+            description_mr='देशातील सर्व नोंदणीकृत शासकीय व खाजगी रुग्णालयांमध्ये दुय्यम व तृतीयक उपचारांसाठी प्रति कुटुंब दरवर्षी ₹५ लाखांपर्यंतचे कॅशलेस आरोग्य संरक्षण.',
+            eligibility_criteria='Families identified under Socio-Economic Caste Census (SECC 2011) rural/urban deprivation criteria, active RSBY card holders, or eligible beneficiary list checked via mobile number/Aadhaar on official portal.',
+            key_benefits='Up to ₹5,00,000 cashless hospitalization coverage per eligible family per year. Covers pre-existing conditions from Day 1, 3 days pre-hospitalization and 15 days post-hospitalization medications, diagnostics, ICU charges, and surgeries.',
+            required_documents='Aadhaar Card or Voter ID, Ration Card, Beneficiary Identification System (BIS) e-card or Ayushman Card generated at CSC or empaneled hospital helpdesk.',
+            official_portal_url='https://pmjay.gov.in',
+            helpline_number='14555 / 1800-111-565',
+            last_verified_date='2026-03-01',
+            is_active=True
+        ),
+        GovernmentScheme(
+            scheme_name='Mahatma Jyotirao Phule Jan Arogya Yojana (MJPJAY)',
+            scheme_name_hi='महात्मा ज्योतिराव फुले जन आरोग्य योजना (महाराष्ट्र)',
+            scheme_name_mr='महात्मा ज्योतिराव फुले जन आरोग्य योजना (MJPJAY)',
+            scheme_code='MJPJAY',
+            authority_level='State',
+            state_name='Maharashtra',
+            description='Flagship universal health assurance initiative by the Government of Maharashtra providing cashless inpatient treatment across 1356 medical and surgical procedures.',
+            description_hi='महाराष्ट्र सरकार की प्रमुख स्वास्थ्य योजना जिसके तहत पात्र परिवारों को सूचीबद्ध अस्पतालों में 1356 से अधिक बीमारियों व शल्यक्रियाओं के लिए ₹5 लाख तक का कैशलेस इलाज मिलता है।',
+            description_mr='महाराष्ट्र शासनाची महत्त्वाकांक्षी योजना. सर्व पिवळे, केशरी व अंत्योदय शिधापत्रिकाधारक कुटुंबांना दरवर्षी ₹५ लाखांपर्यंत १३५६ आजारांवर मोफत उपचार व शस्त्रक्रिया.',
+            eligibility_criteria='All residents of Maharashtra holding Yellow, Orange, or Antyodaya ration cards, Annapurna card holders, farmers from 14 distressed agricultural districts, and registered construction workers.',
+            key_benefits='Cashless medical care up to ₹5,00,000 per family per annum (extended universally in Maharashtra). Covers consultation, bed charges, nursing, medicines, pathology tests, operative charges, and post-discharge follow-up.',
+            required_documents='Valid Yellow/Orange/Antyodaya Ration Card, Aadhaar Card / Voter ID, Doctor\'s clinical referral note, passport photograph.',
+            official_portal_url='https://www.jeevandayee.gov.in',
+            helpline_number='1800-233-2200 / 155388',
+            last_verified_date='2026-03-01',
+            is_active=True
+        ),
+        GovernmentScheme(
+            scheme_name='Pradhan Mantri Surakshit Matritva Abhiyan (PMSMA)',
+            scheme_name_hi='प्रधानमंत्री सुरक्षित मातृत्व अभियान',
+            scheme_name_mr='प्रधानमंत्री सुरक्षित मातृत्व अभियान (PMSMA)',
+            scheme_code='PMSMA',
+            authority_level='Central',
+            state_name='All India',
+            description='Guarantees free, comprehensive, and quality antenatal checkups (ANC) to all pregnant women in their 2nd and 3rd trimesters on the 9th day of every single month.',
+            description_hi='प्रत्येक महीने की 9 तारीख को गर्भवती महिलाओं को दूसरी और तीसरी तिमाही में मुफ्त, गुणवत्तापूर्ण प्रसव पूर्व जांच (एएनसी) और अल्ट्रासाउंड सुनिश्चित करता है।',
+            description_mr='प्रत्येक महिन्याच्या ९ तारखेला सर्व गरोदर महिलांना शासकीय आरोग्य केंद्रात मोफत व दर्जेदार प्रसूतीपूर्व तपासणी, रक्त-लघवी चाचण्या व सोनोग्राफीची हमी.',
+            eligibility_criteria='All pregnant women residing in India during the 2nd and 3rd trimester of pregnancy, visiting public health facilities (PHC, CHC, District Hospital).',
+            key_benefits='Free clinical examinations, blood pressure and hemoglobin check, blood sugar screening, urine albumin test, ultrasound scan, iron-folic acid and calcium supplementation, high-risk pregnancy identification.',
+            required_documents='Mother and Child Protection (MCP) card, Aadhaar card or government photo ID.',
+            official_portal_url='https://pmsma.nhp.gov.in',
+            helpline_number='104 / 1800-180-1104',
+            last_verified_date='2026-03-01',
+            is_active=True
+        ),
+        GovernmentScheme(
+            scheme_name='Pradhan Mantri Bhartiya Janaushadhi Pariyojana (PMBJP)',
+            scheme_name_hi='प्रधानमंत्री भारतीय जनऔषधि परियोजना',
+            scheme_name_mr='प्रधानमंत्री भारतीय जनऔषधी योजना (PMBJP)',
+            scheme_code='PMBJP',
+            authority_level='Central',
+            state_name='All India',
+            description='Provides quality generic medicines, surgical items, and nutraceutical products at 50% to 90% cheaper prices compared to branded pharmaceutical equivalents.',
+            description_hi='ब्रांडेड दवाओं की तुलना में 50% से 90% कम कीमत पर उच्च गुणवत्ता वाली जेनेरिक दवाएं और सर्जिकल उपकरण जनऔषधि केंद्रों पर उपलब्ध कराना।',
+            description_mr='सर्वसामान्यांना परवडणाऱ्या दरात उच्च दर्जाची जेनेरिक औषधे उपलब्ध करून देणे. नामांकित ब्रँडेड औषधांच्या तुलनेत ५०% ते ९०% पर्यंत बचत.',
+            eligibility_criteria='Open universally to every citizen of India with a valid prescription from any registered medical practitioner.',
+            key_benefits='Over 1,900 essential medicines and 300 surgical consumables covering cardiac, diabetic, antibiotic, oncology, gastrointestinal, and analgesic formulations at fraction of market prices.',
+            required_documents='Valid doctor\'s medical prescription.',
+            official_portal_url='https://janaushadhi.gov.in',
+            helpline_number='1800-180-8080',
+            last_verified_date='2026-03-01',
+            is_active=True
+        ),
+        GovernmentScheme(
+            scheme_name='Rashtriya Bal Swasthya Karyakram (RBSK)',
+            scheme_name_hi='राष्ट्रीय बाल स्वास्थ्य कार्यक्रम',
+            scheme_name_mr='राष्ट्रीय बाल स्वास्थ्य कार्यक्रम (RBSK)',
+            scheme_code='RBSK',
+            authority_level='Central',
+            state_name='All India',
+            description='Early identification and comprehensive intervention for children from birth to 18 years covering Defects at birth, Diseases, Deficiencies, and Developmental delays including disability.',
+            description_hi='जन्म से 18 वर्ष तक के बच्चों में जन्मजात विकृतियों, बीमारियों, कमियों और विकासात्मक देरी की मुफ्त जांच और तृतीयक स्तर तक पूर्ण मुफ्त उपचार।',
+            description_mr='जन्मापासून १८ वर्षांपर्यंतच्या बालकांमधील जन्मतः असणारे व्यंग, आजार, कमतरता आणि वाढीमधील अडथळे यांची मोफत तपासणी व मोफत शस्त्रक्रिया.',
+            eligibility_criteria='All newborn babies, toddlers in Anganwadis, and students enrolled in government and government-aided schools.',
+            key_benefits='Free surgical correction for congenital heart disease (CHD), cleft lip and palate, club foot, congenital cataract, neuro-motor therapy, and hearing aids.',
+            required_documents='School / Anganwadi ID or birth certificate, Aadhaar card.',
+            official_portal_url='https://rbsk.gov.in',
+            helpline_number='104',
+            last_verified_date='2026-03-01',
+            is_active=True
+        )
+    ]
+    db.session.add_all(schemes_data)
+    db.session.commit()
+
+    # 6. Insurance Information Guide
+    insurances = [
+        InsuranceInfo(
+            provider_name='General Insurance Council / Public Sector Insurers',
+            policy_name='Arogya Sanjeevani Standard Health Policy',
+            policy_type='Standard Individual & Family Floater',
+            coverage_amount='₹1,00,000 to ₹5,00,000',
+            key_benefits='Standardized IRDAI product covering basic hospitalization, day care treatments, pre-hospitalization (30 days), post-hospitalization (60 days), cataract surgery, and AYUSH treatments.',
+            common_exclusions='Cosmetic surgeries, self-inflicted injuries, experimental or unproven therapies, maternity expenses unless specifically endorsed, OPD consultations outside hospitalization.',
+            claim_process_steps='1. Cashless: Intimate hospital TPA desk 48 hours before planned admission or within 24 hours of emergency admission with e-card and photo ID. 2. Reimbursement: Submit discharge summary, final hospital bill, receipt, pharmacy bills, and doctor prescription within 30 days of discharge.',
+            official_link='https://irdai.gov.in',
+            last_verified_date='2026-03-01'
+        ),
+        InsuranceInfo(
+            provider_name='Senior Citizen Health Shield',
+            policy_name='Senior Citizen Specialized Care',
+            policy_type='Geriatric Health Insurance (Age 60-80)',
+            coverage_amount='₹3,00,000 to ₹10,00,000',
+            key_benefits='Covers cardiac emergencies, joint replacements, dialysis sessions, stroke rehabilitation, home healthcare nursing support, and annual geriatric health checkups.',
+            common_exclusions='Pre-existing disease waiting period of 1 to 2 years depending on policy terms; routine dental treatment; spectacles and contact lenses.',
+            claim_process_steps='1. Show senior citizen health card at network hospital TPA counter. 2. Pre-authorization form submitted by hospital to insurer. 3. Insurer verifies within 2 hours. 4. Patient pays only non-medical consumable items at discharge.',
+            official_link='https://irdai.gov.in',
+            last_verified_date='2026-03-01'
+        )
+    ]
+    db.session.add_all(insurances)
+    db.session.commit()
+
+    # 7. Healthcare Facilities (Hospitals, Diagnostic Labs, Clinics, Pharmacies)
+    facilities_data = [
+        HealthcareFacility(
+            name='Civil Hospital Sangli (Government District Hospital)',
+            facility_type='hospital',
+            address='Rajwada Chowk, Gaonbhag',
+            village_town='Sangli',
+            district='Sangli',
+            state='Maharashtra',
+            pin_code='416416',
+            latitude=16.8524,
+            longitude=74.5815,
+            phone='+91 233 232 4455',
+            emergency_helpline='108',
+            opening_hours='24x7 Emergency & Trauma Care',
+            verified=True,
+            services_summary='650+ Bedded Apex District Hospital, 24x7 Trauma ICU, Emergency Blood Bank, Digital X-Ray, CT Scan, Hemodialysis Unit, PM-JAY & Mahatma Jyotirao Phule (MJPJAY) Free Healthcare Wing.',
+            source_verified_date='2026-03-01'
+        ),
+        HealthcareFacility(
+            name='Bharati Hospital & Medical Research Centre',
+            facility_type='hospital',
+            address='Sangli-Miraj Road, Wanlesswadi',
+            village_town='Wanlesswadi, Sangli',
+            district='Sangli',
+            state='Maharashtra',
+            pin_code='416416',
+            latitude=16.8415,
+            longitude=74.6092,
+            phone='+91 233 260 1234',
+            emergency_helpline='108 / 0233-2601235',
+            opening_hours='24x7 Multi-Specialty & Emergency Care',
+            verified=True,
+            services_summary='Multi-Super Specialty Teaching Hospital, Cardiac Catheterization Lab, 1.5T MRI, Multi-slice CT, Neonatal ICU (NICU), Dialysis, Cashless TPA Health Insurance Desk.',
+            source_verified_date='2026-03-01'
+        ),
+        HealthcareFacility(
+            name='Sub-District Government Hospital, Tasgaon',
+            facility_type='hospital',
+            address='Station Road, Opp. ST Stand',
+            village_town='Tasgaon',
+            district='Sangli',
+            state='Maharashtra',
+            pin_code='416312',
+            latitude=17.0342,
+            longitude=74.6028,
+            phone='+91 2346 250 099',
+            emergency_helpline='108',
+            opening_hours='24x7 Emergency Care, OPD 09:00 AM - 04:00 PM',
+            verified=True,
+            services_summary='100-Bedded Taluka Sub-District Hospital, 24x7 Emergency Delivery Room, Antivenom Snakebite Centre, Digital X-Ray, Free Immunization, Janani Suraksha Yojana.',
+            source_verified_date='2026-03-01'
+        ),
+        HealthcareFacility(
+            name='Primary Health Center (PHC) Budhgaon',
+            facility_type='clinic',
+            address='Near Gram Panchayat Office, Budhgaon Main Road',
+            village_town='Budhgaon',
+            district='Sangli',
+            state='Maharashtra',
+            pin_code='416304',
+            latitude=16.8835,
+            longitude=74.6291,
+            phone='+91 233 258 0108',
+            emergency_helpline='108',
+            opening_hours='24x7 Emergency First Aid, OPD 08:30 AM - 03:30 PM',
+            verified=True,
+            services_summary='Government Rural Primary Health Clinic, Maternal & Child Health (PMSMA), Free Diagnostic Blood Tests, Rabies/Snakebite Antivenom, Emergency Patient Stabilization & Sangli Ambulance Referral.',
+            source_verified_date='2026-03-01'
+        ),
+        HealthcareFacility(
+            name='Shree Multispeciality Hospital & Critical Care ICU',
+            facility_type='hospital',
+            address='Station Road, Near Central Bus Stand',
+            village_town='Tasgaon',
+            district='Sangli',
+            state='Maharashtra',
+            pin_code='416312',
+            latitude=17.0315,
+            longitude=74.6055,
+            phone='+91 2346 251 456',
+            emergency_helpline='+91 94220 55123',
+            opening_hours='24x7 Critical Care & Emergency ICU',
+            verified=True,
+            services_summary='ICU with Ventilator Support, Orthopedic Trauma Surgery, General Laparoscopy, Pathology Laboratory, Digital X-Ray, Cardiac Monitoring.',
+            source_verified_date='2026-03-01'
+        ),
+        HealthcareFacility(
+            name='Sangli Modern Diagnostic & MRI Centre',
+            facility_type='diagnostic_lab',
+            address='Shop 8-12, Gaonbhag Medical Enclave',
+            village_town='Sangli',
+            district='Sangli',
+            state='Maharashtra',
+            pin_code='416416',
+            latitude=16.8550,
+            longitude=74.5780,
+            phone='+91 233 237 5511',
+            emergency_helpline='+91 98221 44556',
+            opening_hours='07:00 AM - 09:30 PM (Blood collection opens 7 AM)',
+            verified=True,
+            services_summary='NABL Accredited Diagnostics, 1.5T MRI, 32-Slice CT Scan, Color Doppler Ultrasound, Digital Mammography, Complete Blood Count, LFT, KFT, HbA1c testing with same-day digital results.',
+            source_verified_date='2026-03-01'
+        ),
+        HealthcareFacility(
+            name='Pradhan Mantri Jan Aushadhi Kendra (Sangli Bus Stand)',
+            facility_type='pharmacy',
+            address='Shop No. 4, Municipal Complex, Opp. Sangli Central Bus Station',
+            village_town='Sangli',
+            district='Sangli',
+            state='Maharashtra',
+            pin_code='416416',
+            latitude=16.8582,
+            longitude=74.5721,
+            phone='+91 233 232 8890',
+            emergency_helpline='104',
+            opening_hours='08:00 AM - 10:00 PM (All 7 Days)',
+            verified=True,
+            services_summary='Government Generic Medicines at 50% to 90% savings: Diabetes (Metformin, Glimepiride), Blood Pressure (Telmisartan, Amlodipine), Antibiotics, Pain Relief, Surgical Disposables.',
+            source_verified_date='2026-03-01'
+        ),
+        HealthcareFacility(
+            name='Pradhan Mantri Jan Aushadhi Kendra (Tasgaon)',
+            facility_type='pharmacy',
+            address='Opp. Nagar Parishad, Main Market Road',
+            village_town='Tasgaon',
+            district='Sangli',
+            state='Maharashtra',
+            pin_code='416312',
+            latitude=17.0328,
+            longitude=74.6012,
+            phone='+91 2346 250 440',
+            emergency_helpline='104',
+            opening_hours='08:30 AM - 09:30 PM',
+            verified=True,
+            services_summary='Quality certified generic medicines, surgical supplies, glucometer strips, nutritional supplements at subsidized government rates.',
+            source_verified_date='2026-03-01'
+        ),
+        HealthcareFacility(
+            name='Dhanwantari Rural Clinic & Emergency Day Care',
+            facility_type='clinic',
+            address='Main Bazar Peth, Budhgaon-Sangli Road',
+            village_town='Budhgaon',
+            district='Sangli',
+            state='Maharashtra',
+            pin_code='416304',
+            latitude=16.8850,
+            longitude=74.6275,
+            phone='+91 233 258 0350',
+            emergency_helpline='+91 94224 88990',
+            opening_hours='08:00 AM - 08:30 PM',
+            verified=True,
+            services_summary='Day Care Clinic, Routine ECG, Diabetes & Blood Pressure Monitoring, Nebulization, Wound Dressing, Rapid Blood Sugar Testing.',
+            source_verified_date='2026-03-01'
+        )
+    ]
+    db.session.add_all(facilities_data)
+    db.session.commit()
+
+    print("Database seeding completed successfully!")
+    seed_blood_data()
+
+
+def seed_blood_data():
+    """Seeds blood banks, stock inventory, and voluntary donors across Tasgaon, Budhgaon, and Sangli."""
+    if BloodBank.query.first():
+        print("Blood banks already seeded.")
+        return
+
+    print("Seeding blood banks, stock levels, and donors for Tasgaon, Budhgaon, and Sangli...")
+
+    banks = [
+        BloodBank(
+            name='Civil Hospital Sangli District Blood Bank',
+            location='Sangli',
+            district='Sangli',
+            address='Civil Hospital Campus, Rajwada Chowk, Gaonbhag, Sangli',
+            phone='+91 233 232 4455',
+            emergency_helpline='108 / +91 233 237 3311',
+            latitude=16.8524,
+            longitude=74.5815,
+            operating_hours='24x7 Emergency Apex Blood Bank & Component Lab',
+            verified=True
+        ),
+        BloodBank(
+            name='Tasgaon Sub-District Hospital Blood Storage Center',
+            location='Tasgaon',
+            district='Sangli',
+            address='Sub-District Government Hospital, Station Road, Tasgaon',
+            phone='+91 2346 250 099',
+            emergency_helpline='108 / +91 2346 250 102',
+            latitude=17.0342,
+            longitude=74.6028,
+            operating_hours='24x7 Emergency Blood Storage & Cross-Match Unit',
+            verified=True
+        ),
+        BloodBank(
+            name='Budhgaon Red Cross Rural Blood Storage Depot',
+            location='Budhgaon',
+            district='Sangli',
+            address='Near Primary Health Center, Budhgaon Main Road, Budhgaon',
+            phone='+91 233 258 0108',
+            emergency_helpline='108 / +91 94223 99881',
+            latitude=16.8835,
+            longitude=74.6291,
+            operating_hours='24x7 Emergency Rural Blood Storage Depot',
+            verified=True
+        ),
+        BloodBank(
+            name='Apex Rotary Blood Centre & Component Bank',
+            location='Sangli',
+            district='Sangli',
+            address='South Shivaji Nagar, Near Apex Trauma Hospital, Sangli',
+            phone='+91 233 230 4050',
+            emergency_helpline='+91 98220 44112',
+            latitude=16.8580,
+            longitude=74.5750,
+            operating_hours='24x7 Rotary Blood Centre & Apheresis Unit',
+            verified=True
+        ),
+        BloodBank(
+            name='Patil Multispeciality Blood Storage Center',
+            location='Tasgaon',
+            district='Sangli',
+            address='College Road, Near Bus Stand, Tasgaon',
+            phone='+91 2346 252 110',
+            emergency_helpline='+91 94220 66778',
+            latitude=17.0360,
+            longitude=74.6080,
+            operating_hours='24x7 Blood Storage & Emergency Trauma Unit',
+            verified=True
+        )
+    ]
+    db.session.add_all(banks)
+    db.session.commit()
+
+    # Seed stock inventory for each bank
+    stock_quantities = {
+        'O+': {'Whole Blood': 18, 'Packed Red Blood Cells': 24, 'Platelets': 12, 'Fresh Frozen Plasma': 15},
+        'O-': {'Whole Blood': 6, 'Packed Red Blood Cells': 8, 'Platelets': 4, 'Fresh Frozen Plasma': 5},
+        'A+': {'Whole Blood': 14, 'Packed Red Blood Cells': 19, 'Platelets': 9, 'Fresh Frozen Plasma': 10},
+        'A-': {'Whole Blood': 4, 'Packed Red Blood Cells': 6, 'Platelets': 3, 'Fresh Frozen Plasma': 4},
+        'B+': {'Whole Blood': 22, 'Packed Red Blood Cells': 28, 'Platelets': 15, 'Fresh Frozen Plasma': 16},
+        'B-': {'Whole Blood': 5, 'Packed Red Blood Cells': 7, 'Platelets': 3, 'Fresh Frozen Plasma': 4},
+        'AB+': {'Whole Blood': 10, 'Packed Red Blood Cells': 12, 'Platelets': 8, 'Fresh Frozen Plasma': 9},
+        'AB-': {'Whole Blood': 3, 'Packed Red Blood Cells': 4, 'Platelets': 2, 'Fresh Frozen Plasma': 3}
+    }
+
+    stocks = []
+    for bank in banks:
+        multiplier = 1.0 if bank.location == 'Sangli' else 0.55 if bank.location == 'Tasgaon' else 0.35
+        for grp, comps in stock_quantities.items():
+            for comp_name, base_qty in comps.items():
+                units = max(1, int(base_qty * multiplier))
+                stocks.append(BloodStock(
+                    blood_bank_id=bank.id,
+                    blood_group=grp,
+                    component=comp_name,
+                    units_available=units
+                ))
+
+    db.session.add_all(stocks)
+    db.session.commit()
+
+    # Seed Voluntary Emergency Donors in Tasgaon, Budhgaon, Sangli
+    donors = [
+        BloodDonor(name='Amit R. Patil', blood_group='B+', phone='+91 98221 11223', location='Sangli', age=29, gender='Male', last_donation_date='2026-01-15', is_available=True, verified=True),
+        BloodDonor(name='Pooja V. Kadam', blood_group='O-', phone='+91 98224 55667', location='Sangli', age=26, gender='Female', last_donation_date='2025-11-20', is_available=True, verified=True),
+        BloodDonor(name='Vikram M. Thorat', blood_group='A-', phone='+91 98226 33445', location='Sangli', age=34, gender='Male', last_donation_date='2026-02-10', is_available=True, verified=True),
+        BloodDonor(name='Rajesh S. Pawar', blood_group='AB-', phone='+91 98229 00112', location='Sangli', age=31, gender='Male', last_donation_date='2025-12-05', is_available=True, verified=True),
+        BloodDonor(name='Sachin B. Jadhav', blood_group='O+', phone='+91 94223 44556', location='Tasgaon', age=32, gender='Male', last_donation_date='2026-01-28', is_available=True, verified=True),
+        BloodDonor(name='Nitin T. Mane', blood_group='AB+', phone='+91 94228 77889', location='Tasgaon', age=28, gender='Male', last_donation_date='2026-02-02', is_available=True, verified=True),
+        BloodDonor(name='Ganesh D. Salunkhe', blood_group='O+', phone='+91 94220 88990', location='Tasgaon', age=35, gender='Male', last_donation_date='2025-10-18', is_available=True, verified=True),
+        BloodDonor(name='Sujata A. More', blood_group='A+', phone='+91 94221 22334', location='Tasgaon', age=27, gender='Female', last_donation_date='2026-01-10', is_available=True, verified=True),
+        BloodDonor(name='Rahul S. Shinde', blood_group='A+', phone='+91 98901 22334', location='Budhgaon', age=27, gender='Male', last_donation_date='2026-02-01', is_available=True, verified=True),
+        BloodDonor(name='Sneha P. Deshmukh', blood_group='B-', phone='+91 98904 11223', location='Budhgaon', age=25, gender='Female', last_donation_date='2025-12-14', is_available=True, verified=True),
+        BloodDonor(name='Mahesh K. Kulkarni', blood_group='B+', phone='+91 98907 66554', location='Budhgaon', age=33, gender='Male', last_donation_date='2026-01-20', is_available=True, verified=True),
+        BloodDonor(name='Deepak Y. Chavan', blood_group='O+', phone='+91 98902 33445', location='Budhgaon', age=30, gender='Male', last_donation_date='2026-02-08', is_available=True, verified=True)
+    ]
+    db.session.add_all(donors)
+    db.session.commit()
+    print("Blood data seeding completed successfully!")
+
+
+def ensure_doctor_and_enrolled_data():
+    """
+    Guarantees that doctor@medikiosk.com is linked to an active Doctor record
+    and enrolled patients have authentic appointments, clinical history, and
+    lab reports with realistic clinical urgency indicators.
+    """
+    from models import Appointment, MedicalReport
+    from datetime import datetime, timedelta
+
+    doctor_user = User.query.filter_by(email='doctor@medikiosk.com').first()
+    if not doctor_user:
+        return
+
+    # 1. Ensure Doctor entity linked to doctor_user
+    doc = Doctor.query.filter_by(user_id=doctor_user.id).first()
+    if not doc:
+        doc = Doctor.query.filter(Doctor.name.ilike('%Rajesh Deshmukh%')).first()
+        if doc:
+            doc.user_id = doctor_user.id
+        else:
+            spec = DoctorSpecialization.query.filter_by(name='Cardiologist').first() or DoctorSpecialization.query.first()
+            doc = Doctor(
+                user_id=doctor_user.id,
+                name='Dr. Rajesh Deshmukh, MD',
+                specialization_id=spec.id if spec else 1,
+                qualification='MBBS, MD (Medicine), DM (Cardiology)',
+                experience_years=18,
+                hospital_affiliation='Sangli Civil & Apex Heart Care Centre, Wanlesswadi',
+                consultation_fee=450,
+                available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+                available_time_slots=json.dumps(['09:00 AM', '11:00 AM', '02:30 PM', '05:00 PM', '06:30 PM']),
+                rating=4.9,
+                review_count=215,
+                location='Sangli',
+                district='Sangli',
+                pin_code='416416',
+                languages_spoken='Marathi, Hindi, English',
+                bio='Lead Cardiologist and Internal Medicine Consultant in Sangli. Expert in clinical triage, ECG interpretation, hypertension, and rural healthcare access.',
+                verified=True
+            )
+            db.session.add(doc)
+        db.session.commit()
+
+    # 2. Ensure Appointments for Enrolled Patients
+    patient1 = User.query.filter_by(email='patient@medikiosk.com').first()
+    patient2 = User.query.filter_by(email='anita.sharma@example.com').first()
+    patient3 = User.query.filter_by(email='aryapatil300@gmail.com').first()
+
+    today_str = datetime.utcnow().strftime('%Y-%m-%d')
+    tomorrow_str = (datetime.utcnow() + timedelta(days=1)).strftime('%Y-%m-%d')
+    yesterday_str = (datetime.utcnow() - timedelta(days=1)).strftime('%Y-%m-%d')
+
+    if patient1 and not Appointment.query.filter_by(patient_id=patient1.id, doctor_id=doc.id).first():
+        appt1 = Appointment(
+            patient_id=patient1.id,
+            doctor_id=doc.id,
+            appointment_date=tomorrow_str,
+            time_slot='11:00 AM',
+            status='booked',
+            symptoms_description='Mild chest tightness, occasional dizziness, and home BP recorded at 155/95 mmHg.',
+            notes='Initial clinical consultation for hypertension management and lipid risk stratification.'
+        )
+        db.session.add(appt1)
+
+    if patient2 and not Appointment.query.filter_by(patient_id=patient2.id, doctor_id=doc.id).first():
+        appt2 = Appointment(
+            patient_id=patient2.id,
+            doctor_id=doc.id,
+            appointment_date=today_str,
+            time_slot='02:30 PM',
+            status='booked',
+            symptoms_description='Acute shortness of breath upon exertion and irregular palpitations during daily tasks.',
+            notes='Advised urgent ECG and cardiac enzyme evaluation. Priority clinical review.'
+        )
+        db.session.add(appt2)
+
+    if patient3 and not Appointment.query.filter_by(patient_id=patient3.id, doctor_id=doc.id).first():
+        appt3 = Appointment(
+            patient_id=patient3.id,
+            doctor_id=doc.id,
+            appointment_date=yesterday_str,
+            time_slot='09:30 AM',
+            status='completed',
+            symptoms_description='Chronic fatigue, polydipsia, fasting blood glucose 248 mg/dL.',
+            notes='Diagnosed with uncontrolled Type 2 Diabetes. Prescribed Metformin 500mg BD. Re-check fasting sugar in 2 weeks.'
+        )
+        db.session.add(appt3)
+
+    db.session.commit()
+
+    # 3. Ensure Enrolled Patient Lab Reports Exist
+    if patient1 and not MedicalReport.query.filter_by(patient_id=patient1.id).first():
+        params1 = [
+            {'name': 'Total Cholesterol', 'value': 245, 'unit': 'mg/dL', 'normal_range': '< 200 mg/dL', 'status': 'High'},
+            {'name': 'Triglycerides', 'value': 210, 'unit': 'mg/dL', 'normal_range': '< 150 mg/dL', 'status': 'High'},
+            {'name': 'HDL Cholesterol', 'value': 38, 'unit': 'mg/dL', 'normal_range': '> 40 mg/dL', 'status': 'Low'},
+            {'name': 'LDL Cholesterol', 'value': 165, 'unit': 'mg/dL', 'normal_range': '< 100 mg/dL', 'status': 'High'},
+            {'name': 'Fasting Blood Sugar', 'value': 118, 'unit': 'mg/dL', 'normal_range': '70 - 99 mg/dL', 'status': 'Borderline'}
+        ]
+        summary1 = {
+            'en': 'Elevated total cholesterol (245 mg/dL) and borderline fasting sugar. Moderate cardiovascular risk.',
+            'hi': 'कुल कोलेस्ट्रॉल (245 mg/dL) बढ़ा हुआ है। हृदय रोग का मध्यम जोखिम।',
+            'mr': 'एकूण कोलेस्टेरॉल (२४५ mg/dL) वाढले आहे. आहारावर नियंत्रण व तपासणी आवश्यक.'
+        }
+        rep1 = MedicalReport(
+            patient_id=patient1.id,
+            title='Comprehensive Lipid & Metabolic Profile',
+            report_type='Blood Test',
+            modality='blood_test',
+            severity='Moderate',
+            affected_organ='heart',
+            condition_name='Dyslipidemia & Borderline Hyperglycemia',
+            specialist_recommended='Cardiologist / General Physician',
+            structured_data=json.dumps(params1),
+            multilingual_summary=json.dumps(summary1),
+            analysis_json=json.dumps({
+                'modality': 'blood_test',
+                'severity': 'Moderate',
+                'affected_organ': 'heart',
+                'condition_name': 'Dyslipidemia & Borderline Hyperglycemia',
+                'urgency': 'Routine / Follow-up within 1 week',
+                'primary_finding': 'Elevated serum LDL and total cholesterol indicate early atherosclerotic risk.',
+                'simple_explanation': summary1,
+                'parameters': params1
+            })
+        )
+        db.session.add(rep1)
+
+    if patient2 and not MedicalReport.query.filter_by(patient_id=patient2.id).first():
+        params2 = [
+            {'name': 'Heart Rate', 'value': 112, 'unit': 'bpm', 'normal_range': '60 - 100 bpm', 'status': 'High (Tachycardia)'},
+            {'name': 'ST Segment V2-V4', 'value': 3.5, 'unit': 'mm', 'normal_range': '< 1.0 mm', 'status': 'Critical Elevation'},
+            {'name': 'Troponin I', 'value': 2.8, 'unit': 'ng/mL', 'normal_range': '< 0.04 ng/mL', 'status': 'Critically Elevated'},
+            {'name': 'Q-Wave Presence', 'value': 'Pathologic', 'unit': 'leads III, aVF', 'normal_range': 'Absent', 'status': 'Abnormal'}
+        ]
+        summary2 = {
+            'en': 'Acute anterior ST-elevation myocardial infarction (STEMI) patterns detected. Requires emergency hospital care.',
+            'hi': 'तीव्र मायोकार्डियल इन्फ्रक्शन (हार्ट अटैक) के संकेत। तत्काल आपातकालीन चिकित्सा आवश्यक।',
+            'mr': 'तातडीचा हृदयविकाराचा झटका (STEMI). ताबडतोब अतिदक्षता विभागात (ICU) भरती व्हा.'
+        }
+        rep2 = MedicalReport(
+            patient_id=patient2.id,
+            title='12-Lead Emergency Electrocardiogram (ECG)',
+            report_type='ECG',
+            modality='ecg',
+            severity='Critical',
+            affected_organ='heart',
+            condition_name='Acute Anterior Wall STEMI',
+            specialist_recommended='Interventional Cardiologist',
+            structured_data=json.dumps(params2),
+            multilingual_summary=json.dumps(summary2),
+            analysis_json=json.dumps({
+                'modality': 'ecg',
+                'severity': 'Critical',
+                'affected_organ': 'heart',
+                'condition_name': 'Acute Anterior Wall STEMI',
+                'urgency': 'Emergency - Immediate ICU evaluation',
+                'primary_finding': 'ST elevation > 3mm in anterior chest leads indicates acute coronary occlusion.',
+                'simple_explanation': summary2,
+                'parameters': params2
+            })
+        )
+        db.session.add(rep2)
+
+    db.session.commit()
+    print("Doctor link, enrolled appointments, and patient reports verified successfully.")
+
