@@ -9,6 +9,7 @@ import {
   Stethoscope
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { translateTerm } from '../utils/localizeContent';
 
 export default function AnatomyExplorer() {
   const [searchParams] = useSearchParams();
@@ -23,7 +24,7 @@ export default function AnatomyExplorer() {
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [isAnswerSubmitted, setIsAnswerSubmitted] = useState(false);
   const [loading, setLoading] = useState(true);
-  const { language, t } = useLanguage();
+  const { language, t, tr } = useLanguage();
 
   useEffect(() => {
     // Check url search params on load
@@ -315,14 +316,14 @@ export default function AnatomyExplorer() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 uppercase">
-                    Active Pathology Mapping
+                    {tr('Active Pathology Mapping', 'सक्रिय रोग मानचित्रण', 'सक्रिय आजार मापन')}
                   </span>
                   <span className="text-xs font-bold text-slate-600">
-                    Severity: {pathology.severity}
+                    {tr('Severity:', 'गंभीरता:', 'तीव्रता:')} {translateTerm(pathology.severity, language)}
                   </span>
                 </div>
                 <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                  {pathology.condition} &bull; Localized on {selectedOrganCode.toUpperCase()}
+                  {pathology.condition} &bull; {selectedOrganCode.toUpperCase()}
                 </h3>
               </div>
             </div>
@@ -332,13 +333,13 @@ export default function AnatomyExplorer() {
                 className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
               >
                 <Stethoscope className="w-3.5 h-3.5" />
-                <span>Find Doctor in Sangli</span>
+                <span>{tr('Find Doctor in Sangli', 'सांगली में डॉक्टर खोजें', 'सांगलीत डॉक्टर शोधा')}</span>
               </Link>
               <Link
                 to={`/disease-info?condition=${encodeURIComponent(pathology.condition)}&organ=${encodeURIComponent(selectedOrganCode)}`}
                 className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all shadow-2xs"
               >
-                <span>Disease Info</span>
+                <span>{tr('Disease Info', 'रोग की जानकारी', 'आजाराची माहिती')}</span>
               </Link>
             </div>
           </div>

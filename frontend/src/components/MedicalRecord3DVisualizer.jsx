@@ -1,6 +1,6 @@
 import React, { useRef, useState, useMemo, useEffect } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, Html } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import {
   Info, RotateCcw, Eye, Layers, ZoomIn, ZoomOut,
@@ -10,61 +10,278 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 
+class SurgCanvasErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(err) {
+    console.error('Surgical 3D canvas error caught:', err);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950 text-slate-300 p-6 text-center">
+          <p className="text-sm font-semibold text-white mb-2">3D Surgical Viewport Interrupted</p>
+          <p className="text-xs text-slate-400 mb-4 max-w-sm">The WebGL context refreshed. Click below to restore the interactive surgical view.</p>
+          <button
+            type="button"
+            onClick={() => this.setState({ hasError: false })}
+            className="px-4 py-2 rounded-xl bg-sky-500 text-slate-950 font-semibold text-xs hover:bg-sky-400 transition"
+          >
+            Reload 3D Scene
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+let cachedSurgicalTextures = null;
+function getSurgicalTextures() {
+  if (cachedSurgicalTextures) return cachedSurgicalTextures;
+  if (typeof document === 'undefined') return null;
+
+  const makeNoise = (s) => {
+    const x = Math.sin(s * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  };
+
+  // 1. Cortical Bone Albedo + Haversian Bump
+  const boneColCanvas = document.createElement('canvas');
+  const boneBmpCanvas = document.createElement('canvas');
+  boneColCanvas.width = boneBmpCanvas.width = 256;
+  boneColCanvas.height = boneBmpCanvas.height = 256;
+  const bc = boneColCanvas.getContext('2d');
+  const bb = boneBmpCanvas.getContext('2d');
+  bc.fillStyle = '#ede3cf';
+  bc.fillRect(0, 0, 256, 256);
+  bb.fillStyle = '#808080';
+  bb.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 650; i++) {
+    const x = makeNoise(i * 3.1) * 256;
+    const y = makeNoise(i * 7.3) * 256;
+    const len = 12 + makeNoise(i * 5.7) * 34;
+    const shade = 212 + Math.floor(makeNoise(i * 2.1) * 32);
+    bc.strokeStyle = `rgba(${shade}, ${shade - 10}, ${shade - 26}, 0.28)`;
+    bc.lineWidth = 0.8 + makeNoise(i * 9.1) * 1.1;
+    bc.beginPath();
+    bc.moveTo(x, y);
+    bc.lineTo(x + (makeNoise(i) - 0.5) * 4, y + len);
+    bc.stroke();
+
+    const bmp = 105 + Math.floor(makeNoise(i * 11.3) * 50);
+    bb.strokeStyle = `rgba(${bmp}, ${bmp}, ${bmp}, 0.45)`;
+    bb.lineWidth = 1;
+    bb.beginPath();
+    bb.moveTo(x, y);
+    bb.lineTo(x, y + len);
+    bb.stroke();
+  }
+  for (let i = 0; i < 160; i++) {
+    const x = makeNoise(i * 13.7) * 256;
+    const y = makeNoise(i * 17.9) * 256;
+    const r = 4 + makeNoise(i * 4.3) * 12;
+    bc.fillStyle = `rgba(206, 192, 168, ${0.12 + makeNoise(i) * 0.14})`;
+    bc.beginPath();
+    bc.arc(x, y, r, 0, Math.PI * 2);
+    bc.fill();
+  }
+
+  // 2. Striated Skeletal Muscle Albedo + Bump
+  const musColCanvas = document.createElement('canvas');
+  const musBmpCanvas = document.createElement('canvas');
+  musColCanvas.width = musBmpCanvas.width = 256;
+  musColCanvas.height = musBmpCanvas.height = 256;
+  const mc = musColCanvas.getContext('2d');
+  const mb = musBmpCanvas.getContext('2d');
+  mc.fillStyle = '#9c2c2c';
+  mc.fillRect(0, 0, 256, 256);
+  mb.fillStyle = '#808080';
+  mb.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 3) {
+    const wave = Math.sin(x * 0.45) * 14;
+    const r = Math.min(255, Math.max(90, 154 + wave + (makeNoise(x) - 0.5) * 20));
+    const g = Math.min(255, Math.max(20, 42 + wave * 0.25));
+    mc.fillStyle = `rgba(${r | 0}, ${g | 0}, ${(g * 0.95) | 0}, 0.55)`;
+    mc.fillRect(x, 0, 2, 256);
+    const bVal = 115 + wave * 1.4;
+    mb.fillStyle = `rgb(${bVal | 0}, ${bVal | 0}, ${bVal | 0})`;
+    mb.fillRect(x, 0, 2, 256);
+  }
+  for (let i = 0; i < 180; i++) {
+    const y = makeNoise(i * 6.9) * 256;
+    mc.strokeStyle = 'rgba(235, 200, 198, 0.16)';
+    mc.lineWidth = 0.9;
+    mc.beginPath();
+    mc.moveTo(0, y);
+    mc.bezierCurveTo(85, y + 3, 170, y - 3, 256, y);
+    mc.stroke();
+  }
+
+  // 3. Visceral Tissue Micro-Bump
+  const tisBmpCanvas = document.createElement('canvas');
+  tisBmpCanvas.width = tisBmpCanvas.height = 256;
+  const tb = tisBmpCanvas.getContext('2d');
+  tb.fillStyle = '#808080';
+  tb.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 420; i++) {
+    const x = makeNoise(i * 8.1) * 256;
+    const y = makeNoise(i * 12.3) * 256;
+    const r = 3 + makeNoise(i * 4.7) * 9;
+    const v = 100 + Math.floor(makeNoise(i * 2.9) * 60);
+    tb.fillStyle = `rgba(${v}, ${v}, ${v}, 0.25)`;
+    tb.beginPath();
+    tb.arc(x, y, r, 0, Math.PI * 2);
+    tb.fill();
+  }
+
+  const wrapTex = (canvas, rx, ry) => {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(rx, ry);
+    return tex;
+  };
+
+  cachedSurgicalTextures = {
+    boneAlbedo: wrapTex(boneColCanvas, 2, 2),
+    boneBump: wrapTex(boneBmpCanvas, 2, 2),
+    muscleAlbedo: wrapTex(musColCanvas, 2, 3),
+    muscleBump: wrapTex(musBmpCanvas, 2, 3),
+    tissueBump: wrapTex(tisBmpCanvas, 3, 3),
+  };
+  return cachedSurgicalTextures;
+}
+
+function createSurgLatheProfile(profilePts, segments = 32) {
+  const vec2 = profilePts.map(([r, y]) => new THREE.Vector2(Math.max(0.001, r), y));
+  return new THREE.LatheGeometry(vec2, segments);
+}
+
+function createTubeFromPoints(pts, radius = 0.04, tubularSegments = 44, radialSegments = 12) {
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+  return new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
+}
+
 // ==============================================================================
 // 1. PROCEDURAL 3D MESHES: ORTHOPEDIC HIP & CAPSULE REPAIR
 // ==============================================================================
 
 function PelvisBoneMesh({ visible = true }) {
+  const textures = useMemo(() => getSurgicalTextures(), []);
+  const geom = useMemo(() => {
+    // Sculpted Ilium Wing using ExtrudeGeometry
+    const iliumShape = new THREE.Shape();
+    iliumShape.moveTo(-0.55, -0.15);
+    iliumShape.bezierCurveTo(-0.92, 0.25, -0.88, 0.88, -0.3, 1.05);
+    iliumShape.bezierCurveTo(0.25, 1.18, 0.78, 0.92, 0.85, 0.42);
+    iliumShape.bezierCurveTo(0.88, 0.05, 0.55, -0.25, 0.2, -0.32);
+    iliumShape.bezierCurveTo(-0.08, -0.38, -0.35, -0.28, -0.55, -0.15);
+    const iliumGeo = new THREE.ExtrudeGeometry(iliumShape, {
+      depth: 0.22,
+      bevelEnabled: true,
+      bevelSegments: 5,
+      steps: 1,
+      bevelSize: 0.09,
+      bevelThickness: 0.09,
+      curveSegments: 28,
+    });
+    iliumGeo.center();
+
+    // Iliac crest ridge curve
+    const crestGeo = createTubeFromPoints(
+      [[-0.65, 0.45, -0.05], [-0.35, 0.88, 0.02], [0.15, 0.98, 0.06], [0.64, 0.72, 0.08], [0.76, 0.3, 0.1]],
+      0.11,
+      36,
+      14
+    );
+
+    // Sculpted Femoral Neck + Bowed Diaphysis
+    const femurShaftGeo = createSurgLatheProfile([
+      [0.24, 0.95], [0.19, 0.8], [0.17, 0.5], [0.16, 0.0],
+      [0.165, -0.55], [0.18, -0.95], [0.27, -1.18], [0.3, -1.32], [0.02, -1.36]
+    ], 32);
+
+    // Proximal trochanteric flare profile
+    const trochanterGeo = createSurgLatheProfile([
+      [0.02, 0.34], [0.22, 0.28], [0.3, 0.12], [0.27, -0.08], [0.2, -0.24], [0.02, -0.3]
+    ], 28);
+
+    return { iliumGeo, crestGeo, femurShaftGeo, trochanterGeo };
+  }, []);
+
   if (!visible) return null;
+  const boneMat = {
+    color: '#f3ebd8',
+    map: textures?.boneAlbedo,
+    bumpMap: textures?.boneBump,
+    bumpScale: 0.014,
+    roughness: 0.42,
+    metalness: 0.04,
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.55,
+  };
+
   return (
-    <group position={[0.4, 0.4, -0.2]}>
+    <group position={[0.38, 0.42, -0.18]}>
       {/* Ilium Wing */}
-      <mesh position={[0.2, 0.7, -0.1]} rotation={[0.1, -0.2, -0.15]}>
-        <cylinderGeometry args={[0.9, 0.6, 1.4, 24]} />
-        <meshStandardMaterial color="#f7f4ea" roughness={0.42} metalness={0.06} />
+      <mesh geometry={geom.iliumGeo} position={[0.18, 0.68, -0.14]} rotation={[0.14, -0.25, -0.12]}>
+        <meshPhysicalMaterial {...boneMat} />
       </mesh>
-      {/* Sacrum / Iliac crest ridge */}
-      <mesh position={[-0.45, 0.9, -0.3]} rotation={[0, 0.3, 0.2]}>
-        <torusGeometry args={[0.7, 0.25, 16, 32, Math.PI * 0.9]} />
-        <meshStandardMaterial color="#ece4d6" roughness={0.46} />
+      {/* Iliac Crest Cortical Rim */}
+      <mesh geometry={geom.crestGeo} position={[0.16, 0.25, -0.08]} rotation={[0.1, -0.2, -0.08]}>
+        <meshPhysicalMaterial {...boneMat} color="#ede2cc" />
       </mesh>
-      {/* Acetabular Cup Socket & Articular Cartilage */}
-      <mesh position={[0.1, -0.1, 0.1]} rotation={[0.2, 0.4, 0]}>
-        <sphereGeometry args={[0.55, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-        <meshStandardMaterial color="#e5ddd0" roughness={0.4} side={THREE.DoubleSide} />
+      {/* Pubic & Ischial Ring */}
+      <mesh position={[0.45, -0.45, 0.14]} rotation={[0.4, 0.2, -0.6]}>
+        <torusGeometry args={[0.32, 0.075, 14, 28]} />
+        <meshPhysicalMaterial {...boneMat} color="#e8dcc4" />
       </mesh>
-      <mesh position={[0.1, -0.1, 0.1]} rotation={[0.2, 0.4, 0]}>
-        <sphereGeometry args={[0.53, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
-        <meshStandardMaterial color="#cbd5e1" roughness={0.3} transparent opacity={0.8} side={THREE.DoubleSide} />
+      {/* Acetabular Cup Socket & Hyaline Labrum */}
+      <mesh position={[0.08, -0.1, 0.1]} rotation={[0.25, 0.42, 0]}>
+        <sphereGeometry args={[0.52, 36, 20, 0, Math.PI * 2, 0, Math.PI * 0.56]} />
+        <meshPhysicalMaterial {...boneMat} color="#e5dac3" side={THREE.DoubleSide} />
       </mesh>
-      {/* Femur Head & Neck */}
-      <mesh position={[-0.05, -0.2, 0.2]}>
-        <sphereGeometry args={[0.48, 32, 32]} />
-        <meshStandardMaterial color="#f8f4ee" roughness={0.35} metalness={0.05} />
+      <mesh position={[0.08, -0.1, 0.11]} rotation={[0.25, 0.42, 0]}>
+        <torusGeometry args={[0.48, 0.055, 14, 32]} />
+        <meshPhysicalMaterial color="#dbeafe" roughness={0.22} clearcoat={0.5} clearcoatRoughness={0.2} transparent opacity={0.85} />
       </mesh>
-      {/* Greater Trochanter flare */}
-      <mesh position={[-0.28, -0.42, 0.15]} scale={[0.22, 0.28, 0.2]}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#ded5c5" roughness={0.44} />
+      {/* Femoral Head (smooth hyaline sphere) */}
+      <mesh position={[-0.04, -0.18, 0.18]}>
+        <sphereGeometry args={[0.45, 36, 36]} />
+        <meshPhysicalMaterial color="#f5f0e6" roughness={0.24} clearcoat={0.35} clearcoatRoughness={0.25} map={textures?.boneAlbedo} />
       </mesh>
-      <mesh position={[-0.2, -0.6, 0.15]} rotation={[0.2, 0, 0.3]}>
-        <cylinderGeometry args={[0.28, 0.35, 1.0, 24]} />
-        <meshStandardMaterial color="#f7f4ea" roughness={0.42} />
+      {/* Femoral Neck connecting head to intertrochanteric crest */}
+      <mesh position={[-0.22, -0.36, 0.15]} rotation={[0.15, 0, 0.72]}>
+        <cylinderGeometry args={[0.17, 0.22, 0.52, 24]} />
+        <meshPhysicalMaterial {...boneMat} />
       </mesh>
-      {/* Femur Shaft extending down */}
-      <mesh position={[-0.35, -1.5, 0.1]} rotation={[0.05, 0, 0.1]}>
-        <cylinderGeometry args={[0.32, 0.3, 1.6, 24]} />
-        <meshStandardMaterial color="#ece3d5" roughness={0.42} />
+      {/* Sculpted Greater Trochanter */}
+      <mesh geometry={geom.trochanterGeo} position={[-0.4, -0.34, 0.08]} rotation={[0.08, 0.15, 0.22]} scale={[0.92, 1.0, 0.78]}>
+        <meshPhysicalMaterial {...boneMat} color="#e8dec9" />
       </mesh>
-      {/* Distal Femoral Medial & Lateral Condyles flare */}
-      <group position={[-0.4, -2.3, 0.1]}>
-        <mesh position={[-0.12, 0, 0]} scale={[0.16, 0.2, 0.2]}>
-          <sphereGeometry args={[1, 16, 16]} />
-          <meshStandardMaterial color="#ded5c5" roughness={0.4} />
+      {/* Lesser Trochanter prominence */}
+      <mesh position={[-0.18, -0.62, 0.04]} scale={[0.13, 0.15, 0.12]}>
+        <sphereGeometry args={[1, 20, 20]} />
+        <meshPhysicalMaterial {...boneMat} />
+      </mesh>
+      {/* Tapered Femoral Diaphysis */}
+      <mesh geometry={geom.femurShaftGeo} position={[-0.42, -1.48, 0.1]} rotation={[0.04, 0, 0.06]}>
+        <meshPhysicalMaterial {...boneMat} />
+      </mesh>
+      {/* Medial & Lateral Distal Femoral Condyles */}
+      <group position={[-0.49, -2.72, 0.1]}>
+        <mesh position={[-0.13, 0, 0.02]} scale={[0.15, 0.18, 0.21]}>
+          <sphereGeometry args={[1, 24, 24]} />
+          <meshPhysicalMaterial {...boneMat} />
         </mesh>
-        <mesh position={[0.12, 0, 0]} scale={[0.16, 0.2, 0.2]}>
-          <sphereGeometry args={[1, 16, 16]} />
-          <meshStandardMaterial color="#ded5c5" roughness={0.4} />
+        <mesh position={[0.13, 0, 0.02]} scale={[0.15, 0.18, 0.21]}>
+          <sphereGeometry args={[1, 24, 24]} />
+          <meshPhysicalMaterial {...boneMat} />
         </mesh>
       </group>
     </group>
@@ -72,59 +289,106 @@ function PelvisBoneMesh({ visible = true }) {
 }
 
 function HipCapsuleMesh({ visible = true, isHighlighted = false }) {
+  const textures = useMemo(() => getSurgicalTextures(), []);
+  const capsuleBands = useMemo(() => ([
+    createTubeFromPoints([[0.15, 0.45, 0.35], [0.02, 0.12, 0.48], [-0.15, -0.25, 0.42]], 0.045, 24, 10),
+    createTubeFromPoints([[0.22, 0.42, 0.3], [0.2, 0.05, 0.46], [0.1, -0.28, 0.38]], 0.04, 24, 10),
+  ]), []);
+
   if (!visible) return null;
   return (
-    <group position={[0.35, 0.2, 0.05]}>
-      <mesh scale={[0.55, 0.65, 0.55]}>
-        <sphereGeometry args={[1, 32, 32]} />
-        <meshStandardMaterial
-          color={isHighlighted ? "#38bdf8" : "#f1e5d1"}
-          roughness={0.25}
-          metalness={0.1}
-          transparent={true}
-          opacity={isHighlighted ? 0.75 : 0.45}
+    <group position={[0.34, 0.24, 0.02]}>
+      {/* Synovial Fibrous Capsule */}
+      <mesh scale={[0.52, 0.62, 0.52]}>
+        <sphereGeometry args={[1, 36, 36]} />
+        <meshPhysicalMaterial
+          color={isHighlighted ? '#38bdf8' : '#efe3cd'}
+          bumpMap={textures?.tissueBump}
+          bumpScale={0.01}
+          roughness={0.28}
+          clearcoat={0.45}
+          clearcoatRoughness={0.25}
+          transparent
+          opacity={isHighlighted ? 0.72 : 0.44}
           side={THREE.DoubleSide}
         />
       </mesh>
-      {/* Surgical Repair Suture Line */}
-      <mesh position={[0.05, 0.05, 0.5]} rotation={[0, 0, 0.4]}>
-        <torusGeometry args={[0.28, 0.025, 8, 24, Math.PI * 0.8]} />
-        <meshStandardMaterial color="#0284c7" roughness={0.2} metalness={0.4} />
-      </mesh>
+      {/* Iliofemoral Y-Ligament Reinforced Fascicles */}
+      {capsuleBands.map((geo, idx) => (
+        <mesh key={idx} geometry={geo}>
+          <meshPhysicalMaterial color={isHighlighted ? '#7dd3fc' : '#e6d8be'} roughness={0.35} clearcoat={0.25} transparent opacity={0.72} />
+        </mesh>
+      ))}
+      {/* Braided Non-Absorbable Surgical Repair Sutures */}
+      {[-0.08, 0.04, 0.16].map((yOff, i) => (
+        <mesh key={i} position={[0.04, yOff, 0.47]} rotation={[0.1, 0.1, 0.35]}>
+          <torusGeometry args={[0.12, 0.016, 10, 24, Math.PI * 0.9]} />
+          <meshPhysicalMaterial color="#0284c7" roughness={0.22} metalness={0.25} clearcoat={0.4} />
+        </mesh>
+      ))}
     </group>
   );
 }
 
 function RectusFemorisMesh({ visible = true, isHighlighted = false }) {
+  const textures = useMemo(() => getSurgicalTextures(), []);
+  const bellyGeo = useMemo(() => createSurgLatheProfile([
+    [0.02, 1.38], [0.09, 1.24], [0.22, 0.92], [0.34, 0.42],
+    [0.37, 0.0], [0.33, -0.48], [0.22, -0.96], [0.1, -1.26], [0.02, -1.4]
+  ], 36), []);
+
   if (!visible) return null;
   return (
-    <group position={[-0.15, -0.6, 0.35]} rotation={[0.1, 0.1, -0.05]}>
-      <mesh scale={[0.42, 1.35, 0.32]}>
-        <capsuleGeometry args={[0.8, 1.2, 16, 32]} />
-        <meshStandardMaterial
-          color={isHighlighted ? "#f43f5e" : "#b93833"}
-          roughness={0.48}
-          metalness={0.15}
-          emissive={isHighlighted ? "#e11d48" : "#5f1412"}
-          emissiveIntensity={isHighlighted ? 0.6 : 0.18}
+    <group position={[-0.14, -0.64, 0.35]} rotation={[0.08, 0.1, -0.05]}>
+      {/* Striated Muscle Belly */}
+      <mesh geometry={bellyGeo} scale={[0.92, 1.0, 0.68]}>
+        <meshPhysicalMaterial
+          color={isHighlighted ? '#fb7185' : '#b23632'}
+          map={textures?.muscleAlbedo}
+          bumpMap={textures?.muscleBump}
+          bumpScale={0.018}
+          roughness={0.44}
+          metalness={0.06}
+          clearcoat={0.32}
+          clearcoatRoughness={0.38}
+          emissive={isHighlighted ? '#e11d48' : '#4a1010'}
+          emissiveIntensity={isHighlighted ? 0.5 : 0.14}
         />
+      </mesh>
+      {/* Proximal & Distal Tendon Insertions */}
+      <mesh position={[0, 1.28, 0]} scale={[0.11, 0.24, 0.08]}>
+        <sphereGeometry args={[1, 20, 20]} />
+        <meshPhysicalMaterial color="#efe6d6" roughness={0.3} clearcoat={0.35} />
+      </mesh>
+      <mesh position={[0, -1.32, 0]} scale={[0.12, 0.28, 0.08]}>
+        <sphereGeometry args={[1, 20, 20]} />
+        <meshPhysicalMaterial color="#efe6d6" roughness={0.3} clearcoat={0.35} />
       </mesh>
     </group>
   );
 }
 
 function SartoriusMesh({ visible = true, isHighlighted = false }) {
+  const textures = useMemo(() => getSurgicalTextures(), []);
+  const strapGeo = useMemo(() => createTubeFromPoints([
+    [0.42, 1.15, 0.02], [0.22, 0.55, 0.34], [0.02, -0.15, 0.44],
+    [-0.18, -0.85, 0.36], [-0.36, -1.45, 0.16]
+  ], 0.14, 40, 16), []);
+
   if (!visible) return null;
   return (
-    <group position={[0.12, -0.3, 0.45]} rotation={[-0.1, -0.15, 0.28]}>
-      <mesh scale={[0.22, 1.6, 0.18]}>
-        <capsuleGeometry args={[0.65, 1.4, 16, 32]} />
-        <meshStandardMaterial
-          color={isHighlighted ? "#fb7185" : "#a82d29"}
-          roughness={0.45}
-          metalness={0.12}
-          emissive={isHighlighted ? "#be123c" : "#4c0f0e"}
-          emissiveIntensity={isHighlighted ? 0.55 : 0.15}
+    <group position={[0.02, -0.25, 0.18]}>
+      <mesh geometry={strapGeo} scale={[1.0, 1.0, 0.65]}>
+        <meshPhysicalMaterial
+          color={isHighlighted ? '#fda4af' : '#a32b28'}
+          map={textures?.muscleAlbedo}
+          bumpMap={textures?.muscleBump}
+          bumpScale={0.016}
+          roughness={0.42}
+          clearcoat={0.3}
+          clearcoatRoughness={0.4}
+          emissive={isHighlighted ? '#be123c' : '#3d0c0c'}
+          emissiveIntensity={isHighlighted ? 0.5 : 0.12}
         />
       </mesh>
     </group>
@@ -132,45 +396,56 @@ function SartoriusMesh({ visible = true, isHighlighted = false }) {
 }
 
 function VascularMesh({ visible = true }) {
+  const vessels = useMemo(() => ({
+    femoralArtery: createTubeFromPoints([[0.28, 0.95, 0.15], [0.2, 0.35, 0.28], [0.08, -0.45, 0.25], [-0.04, -1.15, 0.18]], 0.045, 36, 12),
+    profundaBranch: createTubeFromPoints([[0.2, 0.32, 0.27], [0.04, 0.02, 0.16], [-0.14, -0.45, 0.08]], 0.028, 24, 10),
+    femoralVein: createTubeFromPoints([[0.35, 0.95, 0.11], [0.27, 0.35, 0.23], [0.15, -0.45, 0.2], [0.03, -1.15, 0.14]], 0.042, 36, 12),
+  }), []);
+
   if (!visible) return null;
   return (
-    <group position={[0.22, 0.55, 0.22]}>
-      <mesh rotation={[0.4, 0.2, -0.3]} position={[0, -0.2, 0]}>
-        <cylinderGeometry args={[0.045, 0.035, 1.3, 16]} />
-        <meshStandardMaterial color="#dc2626" roughness={0.2} metalness={0.3} emissive="#7f1d1d" emissiveIntensity={0.4} />
+    <group position={[0.02, 0.05, 0.08]}>
+      <mesh geometry={vessels.femoralArtery}>
+        <meshPhysicalMaterial color="#dc2626" roughness={0.22} clearcoat={0.65} clearcoatRoughness={0.18} emissive="#7f1d1d" emissiveIntensity={0.22} />
       </mesh>
-      <mesh rotation={[-0.2, 0.5, 0.4]} position={[-0.1, -0.5, 0.1]}>
-        <cylinderGeometry args={[0.03, 0.025, 0.9, 16]} />
-        <meshStandardMaterial color="#ef4444" roughness={0.2} />
+      <mesh geometry={vessels.profundaBranch}>
+        <meshPhysicalMaterial color="#ef4444" roughness={0.24} clearcoat={0.6} />
+      </mesh>
+      <mesh geometry={vessels.femoralVein}>
+        <meshPhysicalMaterial color="#2563eb" roughness={0.25} clearcoat={0.55} emissive="#1e3a8a" emissiveIntensity={0.18} />
       </mesh>
     </group>
   );
 }
 
 function SurgicalRetractorsMesh({ visible = true }) {
+  const retractors = useMemo(() => ({
+    leftBlade: createTubeFromPoints([[0.32, 0.0, 0.0], [0.08, 0.02, 0.06], [-0.35, 0.0, 0.12], [-0.95, -0.05, 0.22]], 0.045, 28, 12),
+    rightBlade: createTubeFromPoints([[-0.32, 0.0, 0.0], [-0.08, 0.02, 0.06], [0.35, 0.0, 0.12], [0.95, -0.05, 0.22]], 0.045, 28, 12),
+  }), []);
+
   if (!visible) return null;
+  const steelMat = { color: '#cbd5e1', metalness: 0.94, roughness: 0.14, clearcoat: 0.4, clearcoatRoughness: 0.1 };
   return (
     <group>
-      {/* Left Retractor */}
-      <group position={[-0.8, -0.1, 0.55]} rotation={[0, 0.2, -0.1]}>
-        <mesh position={[0.3, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.08, 0.12, 0.35, 16]} />
-          <meshStandardMaterial color="#cbd5e1" metalness={0.96} roughness={0.12} />
+      {/* Left Hohmann Retractor */}
+      <group position={[-0.78, -0.08, 0.56]} rotation={[0, 0.22, -0.08]}>
+        <mesh geometry={retractors.leftBlade} scale={[1, 1.9, 0.45]}>
+          <meshPhysicalMaterial {...steelMat} />
         </mesh>
-        <mesh position={[-0.5, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-          <boxGeometry args={[0.08, 1.4, 0.15]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.92} roughness={0.18} />
+        <mesh position={[-1.08, -0.06, 0.24]} rotation={[0, 0, Math.PI / 2]}>
+          <torusGeometry args={[0.11, 0.025, 12, 24]} />
+          <meshPhysicalMaterial {...steelMat} color="#94a3b8" />
         </mesh>
       </group>
-      {/* Right Retractor */}
-      <group position={[0.85, 0, 0.4]} rotation={[0, -0.3, 0.15]}>
-        <mesh position={[-0.3, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
-          <cylinderGeometry args={[0.09, 0.14, 0.38, 16]} />
-          <meshStandardMaterial color="#cbd5e1" metalness={0.96} roughness={0.12} />
+      {/* Right Hohmann Retractor */}
+      <group position={[0.84, 0.02, 0.44]} rotation={[0, -0.28, 0.12]}>
+        <mesh geometry={retractors.rightBlade} scale={[1, 1.9, 0.45]}>
+          <meshPhysicalMaterial {...steelMat} />
         </mesh>
-        <mesh position={[0.55, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
-          <boxGeometry args={[0.08, 1.4, 0.15]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.92} roughness={0.18} />
+        <mesh position={[1.08, -0.06, 0.24]} rotation={[0, 0, Math.PI / 2]}>
+          <torusGeometry args={[0.11, 0.025, 12, 24]} />
+          <meshPhysicalMaterial {...steelMat} color="#94a3b8" />
         </mesh>
       </group>
     </group>
@@ -183,98 +458,179 @@ function SurgicalRetractorsMesh({ visible = true }) {
 
 function CardiacProcedureMesh({ layers, selectedPinId }) {
   const heartGroup = useRef();
+  const textures = useMemo(() => getSurgicalTextures(), []);
+  const geom = useMemo(() => {
+    const lvGeo = createSurgLatheProfile([
+      [0.01, -1.05], [0.22, -0.94], [0.48, -0.68], [0.68, -0.32],
+      [0.77, 0.08], [0.74, 0.45], [0.58, 0.74], [0.26, 0.9], [0.01, 0.94]
+    ], 40);
+    const rvGeo = createSurgLatheProfile([
+      [0.01, -0.78], [0.24, -0.64], [0.46, -0.3], [0.54, 0.1],
+      [0.5, 0.46], [0.34, 0.68], [0.01, 0.74]
+    ], 32);
+    const aortaGeo = createTubeFromPoints([
+      [-0.04, 0.62, 0.02], [-0.08, 1.05, 0.08], [0.06, 1.38, -0.02],
+      [0.32, 1.36, -0.18], [0.44, 0.98, -0.32], [0.4, 0.35, -0.38]
+    ], 0.16, 44, 16);
+    const brachioGeo = createTubeFromPoints([[0.02, 1.38, 0.02], [-0.14, 1.72, 0.05]], 0.055, 16, 10);
+    const carotidGeo = createTubeFromPoints([[0.15, 1.4, -0.06], [0.16, 1.78, -0.04]], 0.045, 16, 10);
+    const subclavGeo = createTubeFromPoints([[0.27, 1.33, -0.14], [0.42, 1.66, -0.18]], 0.042, 16, 10);
+    const pulmGeo = createTubeFromPoints([
+      [0.24, 0.52, 0.25], [0.12, 0.92, 0.22], [-0.14, 1.04, 0.06], [-0.45, 0.98, -0.08]
+    ], 0.13, 32, 14);
+    const svcGeo = createTubeFromPoints([
+      [-0.46, 0.48, -0.08], [-0.52, 0.98, -0.12], [-0.54, 1.42, -0.12]
+    ], 0.11, 24, 12);
+    const ladGeo = createTubeFromPoints([
+      [0.06, 0.56, 0.5], [-0.06, 0.25, 0.66], [-0.14, -0.12, 0.67], [-0.18, -0.52, 0.54], [-0.12, -0.84, 0.3]
+    ], 0.042, 36, 12);
+    const circumflexGeo = createTubeFromPoints([
+      [0.06, 0.56, 0.5], [0.32, 0.44, 0.48], [0.56, 0.22, 0.26], [0.58, 0.02, -0.1]
+    ], 0.032, 28, 10);
+    const diagBranchGeo = createTubeFromPoints([
+      [-0.08, 0.18, 0.67], [-0.34, -0.08, 0.6], [-0.48, -0.38, 0.42]
+    ], 0.022, 20, 8);
+    // Helical metallic coronary stent struts along LAD stenosis
+    const stentPts = [];
+    for (let i = 0; i <= 48; i++) {
+      const f = i / 48;
+      const ang = f * Math.PI * 12;
+      const r = 0.068;
+      const cx = -0.09 - f * 0.06;
+      const cy = 0.16 - f * 0.36;
+      const cz = 0.66 + Math.sin(f * Math.PI) * 0.015;
+      stentPts.push([cx + Math.cos(ang) * r, cy, cz + Math.sin(ang) * r]);
+    }
+    const stentHelixGeo = createTubeFromPoints(stentPts, 0.009, 96, 6);
+    return {
+      lvGeo, rvGeo, aortaGeo, brachioGeo, carotidGeo, subclavGeo,
+      pulmGeo, svcGeo, ladGeo, circumflexGeo, diagBranchGeo, stentHelixGeo
+    };
+  }, []);
 
   useFrame((state) => {
     if (heartGroup.current) {
-      const t = state.clock.getElapsedTime() * 3.5;
-      const pulse = 1 + Math.sin(t) * 0.038 + Math.sin(t * 2) * 0.015;
+      const t = state.clock.getElapsedTime() * 3.4;
+      const pulse = 1 + Math.sin(t) * 0.036 + Math.sin(t * 2) * 0.014;
       heartGroup.current.scale.set(pulse, pulse, pulse);
     }
   });
 
   return (
-    <group ref={heartGroup} position={[0, -0.1, 0]}>
-      {/* Myocardium (Left Ventricle Body) */}
+    <group ref={heartGroup} position={[0, -0.18, 0]}>
+      {/* Left Ventricle & Muscular Apex */}
       {layers.muscular && (
-        <mesh scale={[0.85, 1.05, 0.8]}>
-          <dodecahedronGeometry args={[1, 3]} />
-          <meshStandardMaterial
-            color={selectedPinId === 'myocardium' ? "#f43f5e" : "#b91c1c"}
-            roughness={0.35}
-            metalness={0.2}
-            emissive={selectedPinId === 'myocardium' ? "#e11d48" : "#7f1d1d"}
-            emissiveIntensity={selectedPinId === 'myocardium' ? 0.6 : 0.3}
-          />
-        </mesh>
-      )}
-
-      {/* Right Ventricle / Atrium contour */}
-      {layers.muscular && (
-        <mesh position={[0.5, 0.2, -0.1]} scale={[0.65, 0.75, 0.65]}>
-          <sphereGeometry args={[0.8, 24, 24]} />
-          <meshStandardMaterial color="#991b1b" roughness={0.4} />
-        </mesh>
-      )}
-
-      {/* Aorta Arch & Brachiocephalic Branches */}
-      {layers.vascular && (
-        <group position={[0.1, 1.05, -0.1]}>
-          <mesh rotation={[0, 0, -0.4]}>
-            <torusGeometry args={[0.45, 0.18, 16, 32, Math.PI * 0.9]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'aortic_arch' ? "#f87171" : "#dc2626"}
-              roughness={0.28}
-              metalness={0.25}
-              emissive={selectedPinId === 'aortic_arch' ? "#ef4444" : "#7f1d1d"}
-              emissiveIntensity={selectedPinId === 'aortic_arch' ? 0.5 : 0.1}
+        <group rotation={[0.08, 0.12, 0.28]}>
+          <mesh geometry={geom.lvGeo} scale={[1.0, 1.0, 0.88]}>
+            <meshPhysicalMaterial
+              color={selectedPinId === 'myocardium' ? '#f43f5e' : '#a81c22'}
+              map={textures?.muscleAlbedo}
+              bumpMap={textures?.muscleBump}
+              bumpScale={0.014}
+              roughness={0.34}
+              clearcoat={0.48}
+              clearcoatRoughness={0.22}
+              emissive={selectedPinId === 'myocardium' ? '#e11d48' : '#580d12'}
+              emissiveIntensity={selectedPinId === 'myocardium' ? 0.52 : 0.22}
             />
           </mesh>
-          {/* Brachiocephalic takeoff branches */}
-          <mesh position={[-0.1, 0.55, 0]} rotation={[0, 0, 0.1]}>
-            <cylinderGeometry args={[0.05, 0.05, 0.35, 16]} />
-            <meshStandardMaterial color="#dc2626" />
+          {/* Right Ventricle Contour */}
+          <mesh geometry={geom.rvGeo} position={[0.38, 0.12, 0.14]} rotation={[0.05, -0.2, -0.18]}>
+            <meshPhysicalMaterial
+              color="#96191f"
+              map={textures?.muscleAlbedo}
+              bumpMap={textures?.muscleBump}
+              bumpScale={0.012}
+              roughness={0.36}
+              clearcoat={0.44}
+              clearcoatRoughness={0.25}
+            />
           </mesh>
-          <mesh position={[0.1, 0.58, 0]} rotation={[0, 0, -0.1]}>
-            <cylinderGeometry args={[0.045, 0.045, 0.38, 16]} />
-            <meshStandardMaterial color="#dc2626" />
+          {/* Right & Left Atrial Auricles */}
+          <mesh position={[-0.44, 0.6, 0.05]} scale={[0.32, 0.34, 0.28]}>
+            <sphereGeometry args={[1, 24, 24]} />
+            <meshPhysicalMaterial color="#7f151b" roughness={0.38} clearcoat={0.38} />
+          </mesh>
+          <mesh position={[0.42, 0.62, -0.05]} scale={[0.28, 0.3, 0.26]}>
+            <sphereGeometry args={[1, 24, 24]} />
+            <meshPhysicalMaterial color="#8c181e" roughness={0.38} clearcoat={0.38} />
           </mesh>
         </group>
       )}
 
-      {/* Pulmonary Trunk (Blueish) */}
+      {/* Great Vessels: Aortic Arch, Brachiocephalic Trunks, Pulmonary Artery & SVC */}
       {layers.vascular && (
-        <mesh position={[-0.2, 0.8, 0.2]} rotation={[0.3, 0.2, 0.4]}>
-          <cylinderGeometry args={[0.14, 0.16, 0.7, 16]} />
-          <meshStandardMaterial color="#0284c7" roughness={0.35} metalness={0.2} />
-        </mesh>
+        <group>
+          <mesh geometry={geom.aortaGeo}>
+            <meshPhysicalMaterial
+              color={selectedPinId === 'aortic_arch' ? '#f87171' : '#d92626'}
+              roughness={0.26}
+              clearcoat={0.55}
+              clearcoatRoughness={0.2}
+              emissive={selectedPinId === 'aortic_arch' ? '#ef4444' : '#6e1111'}
+              emissiveIntensity={selectedPinId === 'aortic_arch' ? 0.5 : 0.14}
+            />
+          </mesh>
+          <mesh geometry={geom.brachioGeo}>
+            <meshPhysicalMaterial color="#dc2626" roughness={0.28} clearcoat={0.5} />
+          </mesh>
+          <mesh geometry={geom.carotidGeo}>
+            <meshPhysicalMaterial color="#dc2626" roughness={0.28} clearcoat={0.5} />
+          </mesh>
+          <mesh geometry={geom.subclavGeo}>
+            <meshPhysicalMaterial color="#dc2626" roughness={0.28} clearcoat={0.5} />
+          </mesh>
+          <mesh geometry={geom.pulmGeo}>
+            <meshPhysicalMaterial color="#2563eb" roughness={0.32} clearcoat={0.45} />
+          </mesh>
+          <mesh geometry={geom.svcGeo}>
+            <meshPhysicalMaterial color="#1d4ed8" roughness={0.34} clearcoat={0.45} />
+          </mesh>
+
+          {/* Epicardial Coronary Arterial Tree */}
+          <mesh geometry={geom.ladGeo}>
+            <meshPhysicalMaterial
+              color={selectedPinId === 'lad_artery' ? '#fca5a5' : '#ef4444'}
+              roughness={0.22}
+              clearcoat={0.65}
+              emissive={selectedPinId === 'lad_artery' ? '#ef4444' : '#7f1d1d'}
+              emissiveIntensity={selectedPinId === 'lad_artery' ? 0.65 : 0.22}
+            />
+          </mesh>
+          <mesh geometry={geom.circumflexGeo}>
+            <meshPhysicalMaterial color="#ef4444" roughness={0.24} clearcoat={0.6} />
+          </mesh>
+          <mesh geometry={geom.diagBranchGeo}>
+            <meshPhysicalMaterial color="#ef4444" roughness={0.24} clearcoat={0.6} />
+          </mesh>
+        </group>
       )}
 
-      {/* Left Anterior Descending (LAD) Coronary Artery */}
-      {layers.vascular && (
-        <mesh position={[-0.2, 0.15, 0.72]} rotation={[0.2, -0.1, 0.4]}>
-          <cylinderGeometry args={[0.065, 0.045, 1.25, 16]} />
-          <meshStandardMaterial
-            color={selectedPinId === 'lad_artery' ? "#fca5a5" : "#ef4444"}
-            roughness={0.2}
-            emissive={selectedPinId === 'lad_artery' ? "#ef4444" : "#7f1d1d"}
-            emissiveIntensity={selectedPinId === 'lad_artery' ? 0.6 : 0.2}
-          />
-        </mesh>
-      )}
-
-      {/* Endovascular Stent Mesh (Metallic mesh cylinder) */}
+      {/* Drug-Eluting Coronary Stent Lattice + Balloon Catheter Wire */}
       {layers.instruments && (
-        <mesh position={[-0.2, 0.15, 0.75]} rotation={[0.2, -0.1, 0.4]}>
-          <cylinderGeometry args={[0.075, 0.075, 0.45, 16, 8, true]} />
-          <meshStandardMaterial
-            color="#38bdf8"
-            wireframe={true}
-            metalness={0.95}
-            roughness={0.1}
-            emissive="#0284c7"
-            emissiveIntensity={selectedPinId === 'stent_site' ? 0.9 : 0.6}
-          />
-        </mesh>
+        <group>
+          <mesh geometry={geom.stentHelixGeo}>
+            <meshPhysicalMaterial
+              color="#38bdf8"
+              metalness={0.94}
+              roughness={0.12}
+              clearcoat={0.4}
+              emissive="#0284c7"
+              emissiveIntensity={selectedPinId === 'stent_site' ? 0.95 : 0.55}
+            />
+          </mesh>
+          <mesh position={[-0.12, -0.02, 0.66]} rotation={[0.08, 0.05, 0.16]}>
+            <cylinderGeometry args={[0.068, 0.068, 0.38, 24, 6, true]} />
+            <meshPhysicalMaterial
+              color="#7dd3fc"
+              wireframe
+              transparent
+              opacity={0.75}
+              emissive="#0ea5e9"
+              emissiveIntensity={selectedPinId === 'stent_site' ? 0.9 : 0.45}
+            />
+          </mesh>
+        </group>
       )}
     </group>
   );
@@ -285,124 +641,189 @@ function CardiacProcedureMesh({ layers, selectedPinId }) {
 // ==============================================================================
 
 function BrainNeuroMesh({ layers, selectedPinId }) {
+  const textures = useMemo(() => getSurgicalTextures(), []);
+  const geom = useMemo(() => {
+    // Rich cortical gyri convolution tubes per hemisphere
+    const gyriPathsLeft = [
+      [[-0.14, 0.84, 0.45], [-0.42, 0.68, 0.56], [-0.66, 0.36, 0.48], [-0.74, 0.04, 0.22]],
+      [[-0.16, 0.72, 0.62], [-0.48, 0.48, 0.66], [-0.62, 0.14, 0.55], [-0.52, -0.14, 0.36]],
+      [[-0.14, 0.92, 0.12], [-0.48, 0.82, 0.04], [-0.74, 0.46, -0.14], [-0.72, 0.08, -0.32]],
+      [[-0.16, 0.78, -0.24], [-0.46, 0.62, -0.44], [-0.66, 0.3, -0.58], [-0.54, -0.08, -0.58]],
+      [[-0.32, 0.18, 0.66], [-0.56, 0.02, 0.52], [-0.72, -0.12, 0.18], [-0.64, -0.22, -0.22]],
+    ];
+    const leftGyri = gyriPathsLeft.map((pts) => createTubeFromPoints(pts, 0.085, 28, 12));
+    const rightGyri = gyriPathsLeft.map((pts) =>
+      createTubeFromPoints(pts.map(([x, y, z]) => [-x, y, z]), 0.085, 28, 12)
+    );
+
+    const mcaRight = createTubeFromPoints([
+      [0.08, -0.2, 0.12], [0.34, -0.06, 0.3], [0.58, 0.14, 0.38], [0.68, 0.42, 0.24], [0.62, 0.66, 0.04]
+    ], 0.032, 32, 10);
+    const mcaRightBranch = createTubeFromPoints([
+      [0.48, 0.04, 0.35], [0.64, 0.22, 0.48], [0.58, 0.44, 0.56]
+    ], 0.02, 20, 8);
+    const mcaLeft = createTubeFromPoints([
+      [-0.08, -0.2, 0.12], [-0.34, -0.06, 0.3], [-0.58, 0.14, 0.38], [-0.68, 0.42, 0.24], [-0.62, 0.66, 0.04]
+    ], 0.032, 32, 10);
+    const acaRight = createTubeFromPoints([
+      [0.06, -0.18, 0.16], [0.05, 0.18, 0.44], [0.04, 0.62, 0.34], [0.04, 0.84, 0.0]
+    ], 0.022, 24, 8);
+    const ventRight = createTubeFromPoints([
+      [0.14, 0.12, 0.34], [0.16, 0.36, 0.1], [0.18, 0.28, -0.24], [0.26, 0.02, -0.06], [0.22, -0.06, 0.22]
+    ], 0.065, 32, 12);
+    const ventLeft = createTubeFromPoints([
+      [-0.14, 0.12, 0.34], [-0.16, 0.36, 0.1], [-0.18, 0.28, -0.24], [-0.26, 0.02, -0.06], [-0.22, -0.06, 0.22]
+    ], 0.065, 32, 12);
+    const brainstemGeo = createSurgLatheProfile([
+      [0.01, 0.42], [0.16, 0.34], [0.24, 0.16], [0.2, -0.04], [0.14, -0.28], [0.11, -0.52], [0.01, -0.58]
+    ], 28);
+
+    return { leftGyri, rightGyri, mcaRight, mcaRightBranch, mcaLeft, acaRight, ventRight, ventLeft, brainstemGeo };
+  }, []);
+
+  const cortexMat = {
+    color: selectedPinId === 'frontal_cortex' ? '#fb7185' : '#e8a5b5',
+    bumpMap: textures?.tissueBump,
+    bumpScale: 0.025,
+    roughness: 0.42,
+    clearcoat: 0.38,
+    clearcoatRoughness: 0.28,
+    emissive: selectedPinId === 'frontal_cortex' ? '#e11d48' : '#6b2140',
+    emissiveIntensity: selectedPinId === 'frontal_cortex' ? 0.52 : 0.14,
+  };
+
   return (
-    <group position={[0, 0, 0]}>
-      {/* Cranium Base / Skeletal outline */}
+    <group position={[0, -0.02, 0]}>
+      {/* Translucent Cranial Calvarium Shell */}
       {layers.skeletal && (
-        <mesh position={[0, 0.1, -0.1]} scale={[1.15, 1.15, 1.25]}>
-          <sphereGeometry args={[1, 24, 24]} />
-          <meshStandardMaterial
-            color="#e2e8f0"
-            wireframe={true}
-            transparent={true}
-            opacity={0.15}
-          />
-        </mesh>
-      )}
-
-      {/* Left Cerebral Hemisphere */}
-      {layers.muscular && (
-        <group position={[-0.32, 0.2, 0]}>
-          <mesh scale={[0.62, 0.75, 0.88]}>
+        <group position={[0, 0.14, -0.06]}>
+          <mesh scale={[1.08, 1.08, 1.24]}>
             <sphereGeometry args={[1, 32, 32]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'frontal_cortex' ? "#f43f5e" : "#f472b6"}
+            <meshPhysicalMaterial
+              color="#ede4d3"
+              map={textures?.boneAlbedo}
               roughness={0.35}
-              metalness={0.1}
-              emissive={selectedPinId === 'frontal_cortex' ? "#e11d48" : "#831843"}
-              emissiveIntensity={selectedPinId === 'frontal_cortex' ? 0.6 : 0.2}
-            />
-          </mesh>
-          {/* Gyri / Sulci surface ripples */}
-          <mesh position={[0, 0.2, 0.3]} rotation={[0.2, 0.4, 0]}>
-            <torusGeometry args={[0.4, 0.08, 12, 24, Math.PI * 0.8]} />
-            <meshStandardMaterial color="#db2777" roughness={0.4} />
-          </mesh>
-        </group>
-      )}
-
-      {/* Right Cerebral Hemisphere */}
-      {layers.muscular && (
-        <group position={[0.32, 0.2, 0]}>
-          <mesh scale={[0.62, 0.75, 0.88]}>
-            <sphereGeometry args={[1, 32, 32]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'frontal_cortex' ? "#f43f5e" : "#f472b6"}
-              roughness={0.35}
-              metalness={0.1}
-              emissive={selectedPinId === 'frontal_cortex' ? "#e11d48" : "#831843"}
-              emissiveIntensity={selectedPinId === 'frontal_cortex' ? 0.6 : 0.2}
-            />
-          </mesh>
-          {/* Gyri / Sulci ripples */}
-          <mesh position={[0, 0.2, 0.3]} rotation={[-0.2, -0.4, 0]}>
-            <torusGeometry args={[0.4, 0.08, 12, 24, Math.PI * 0.8]} />
-            <meshStandardMaterial color="#db2777" roughness={0.4} />
-          </mesh>
-        </group>
-      )}
-
-      {/* Cerebellum (Infratentorial structure) */}
-      {layers.muscular && (
-        <group position={[0, -0.45, -0.4]}>
-          <mesh scale={[0.68, 0.42, 0.45]}>
-            <sphereGeometry args={[1, 24, 24]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'cerebellum' ? "#fb7185" : "#be185d"}
-              roughness={0.5}
-              metalness={0.15}
-              emissive={selectedPinId === 'cerebellum' ? "#e11d48" : "#500724"}
-              emissiveIntensity={selectedPinId === 'cerebellum' ? 0.6 : 0.2}
+              clearcoat={0.25}
+              transparent
+              opacity={0.18}
+              side={THREE.DoubleSide}
             />
           </mesh>
         </group>
       )}
 
-      {/* Brainstem & Pons */}
+      {/* Left & Right Cerebral Hemispheres + Sculpted Gyri Convolutions + Temporal Lobes */}
       {layers.muscular && (
-        <mesh position={[0, -0.75, -0.1]} rotation={[0.1, 0, 0]}>
-          <cylinderGeometry args={[0.18, 0.14, 0.75, 20]} />
-          <meshStandardMaterial color="#fbcfe8" roughness={0.45} />
-        </mesh>
+        <group>
+          <group position={[-0.33, 0.24, 0.02]}>
+            <mesh scale={[0.52, 0.68, 0.84]}>
+              <sphereGeometry args={[1, 36, 36]} />
+              <meshPhysicalMaterial {...cortexMat} />
+            </mesh>
+            <mesh position={[-0.14, -0.24, 0.16]} scale={[0.38, 0.26, 0.48]}>
+              <sphereGeometry args={[1, 24, 24]} />
+              <meshPhysicalMaterial {...cortexMat} />
+            </mesh>
+          </group>
+          <group position={[0.33, 0.24, 0.02]}>
+            <mesh scale={[0.52, 0.68, 0.84]}>
+              <sphereGeometry args={[1, 36, 36]} />
+              <meshPhysicalMaterial {...cortexMat} />
+            </mesh>
+            <mesh position={[0.14, -0.24, 0.16]} scale={[0.38, 0.26, 0.48]}>
+              <sphereGeometry args={[1, 24, 24]} />
+              <meshPhysicalMaterial {...cortexMat} />
+            </mesh>
+          </group>
+
+          {geom.leftGyri.map((g, i) => (
+            <mesh key={`lg-${i}`} geometry={g}>
+              <meshPhysicalMaterial {...cortexMat} color={selectedPinId === 'frontal_cortex' ? '#fda4af' : '#df8ea3'} />
+            </mesh>
+          ))}
+          {geom.rightGyri.map((g, i) => (
+            <mesh key={`rg-${i}`} geometry={g}>
+              <meshPhysicalMaterial {...cortexMat} color={selectedPinId === 'frontal_cortex' ? '#fda4af' : '#df8ea3'} />
+            </mesh>
+          ))}
+
+          {/* Bilateral Cerebellar Hemispheres */}
+          <group position={[0, -0.44, -0.42]}>
+            {[-0.28, 0.28].map((xPos, idx) => (
+              <mesh key={idx} position={[xPos, 0, 0]} scale={[0.36, 0.34, 0.38]}>
+                <sphereGeometry args={[1, 28, 28]} />
+                <meshPhysicalMaterial
+                  color={selectedPinId === 'cerebellum' ? '#fb7185' : '#c05274'}
+                  bumpMap={textures?.muscleBump}
+                  bumpScale={0.024}
+                  roughness={0.48}
+                  clearcoat={0.28}
+                  emissive={selectedPinId === 'cerebellum' ? '#e11d48' : '#4a1226'}
+                  emissiveIntensity={selectedPinId === 'cerebellum' ? 0.55 : 0.15}
+                />
+              </mesh>
+            ))}
+          </group>
+
+          {/* Pons & Medulla Oblongata */}
+          <mesh geometry={geom.brainstemGeo} position={[0, -0.58, -0.14]} rotation={[0.14, 0, 0]}>
+            <meshPhysicalMaterial color="#f5d0de" bumpMap={textures?.tissueBump} bumpScale={0.01} roughness={0.38} clearcoat={0.3} />
+          </mesh>
+        </group>
       )}
 
-      {/* Middle Cerebral Artery (MCA) & Circle of Willis */}
+      {/* Circle of Willis + Middle & Anterior Cerebral Arteries */}
       {layers.vascular && (
-        <group position={[0, 0, 0]}>
-          {/* Main MCA branch branching over right hemisphere */}
-          <mesh position={[0.35, 0.2, 0.4]} rotation={[0.4, 0.6, -0.5]}>
-            <cylinderGeometry args={[0.045, 0.03, 0.9, 16]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'mca_artery' ? "#fca5a5" : "#ef4444"}
+        <group>
+          <mesh geometry={geom.mcaRight}>
+            <meshPhysicalMaterial
+              color={selectedPinId === 'mca_artery' ? '#fca5a5' : '#ef4444'}
               roughness={0.2}
-              emissive={selectedPinId === 'mca_artery' ? "#dc2626" : "#7f1d1d"}
-              emissiveIntensity={selectedPinId === 'mca_artery' ? 0.8 : 0.3}
+              clearcoat={0.65}
+              emissive={selectedPinId === 'mca_artery' ? '#dc2626' : '#7f1d1d'}
+              emissiveIntensity={selectedPinId === 'mca_artery' ? 0.8 : 0.28}
             />
           </mesh>
-          {/* Symmetrical left branch */}
-          <mesh position={[-0.35, 0.2, 0.4]} rotation={[0.4, -0.6, 0.5]}>
-            <cylinderGeometry args={[0.045, 0.03, 0.9, 16]} />
-            <meshStandardMaterial color="#ef4444" roughness={0.2} />
+          <mesh geometry={geom.mcaRightBranch}>
+            <meshPhysicalMaterial color="#ef4444" roughness={0.22} clearcoat={0.6} />
           </mesh>
-          {/* Circle of Willis ring */}
-          <mesh position={[0, -0.2, 0.1]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.22, 0.03, 12, 24]} />
-            <meshStandardMaterial color="#dc2626" />
+          <mesh geometry={geom.mcaLeft}>
+            <meshPhysicalMaterial color="#ef4444" roughness={0.22} clearcoat={0.6} />
+          </mesh>
+          <mesh geometry={geom.acaRight}>
+            <meshPhysicalMaterial color="#dc2626" roughness={0.22} clearcoat={0.6} />
+          </mesh>
+          {/* Circle of Willis Polygonal Anastomosis */}
+          <mesh position={[0, -0.2, 0.12]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.18, 0.024, 12, 24]} />
+            <meshPhysicalMaterial color="#dc2626" roughness={0.2} clearcoat={0.6} />
           </mesh>
         </group>
       )}
 
-      {/* Ventricular Fluid System (CSF) */}
+      {/* Paired C-Shaped Lateral Ventricles (CSF Chambers) */}
       {layers.instruments && (
-        <group position={[0, 0.1, 0.1]}>
-          <mesh rotation={[0, 0, 0.4]}>
-            <torusGeometry args={[0.28, 0.06, 12, 24, Math.PI * 0.9]} />
-            <meshStandardMaterial
+        <group>
+          <mesh geometry={geom.ventRight}>
+            <meshPhysicalMaterial
               color="#38bdf8"
-              transparent={true}
-              opacity={selectedPinId === 'ventricles' ? 0.9 : 0.65}
+              transparent
+              opacity={selectedPinId === 'ventricles' ? 0.92 : 0.62}
+              roughness={0.18}
+              clearcoat={0.6}
               emissive="#0284c7"
-              emissiveIntensity={selectedPinId === 'ventricles' ? 0.7 : 0.3}
+              emissiveIntensity={selectedPinId === 'ventricles' ? 0.78 : 0.32}
+            />
+          </mesh>
+          <mesh geometry={geom.ventLeft}>
+            <meshPhysicalMaterial
+              color="#38bdf8"
+              transparent
+              opacity={selectedPinId === 'ventricles' ? 0.92 : 0.62}
+              roughness={0.18}
+              clearcoat={0.6}
+              emissive="#0284c7"
+              emissiveIntensity={selectedPinId === 'ventricles' ? 0.78 : 0.32}
             />
           </mesh>
         </group>
@@ -417,137 +838,150 @@ function BrainNeuroMesh({ layers, selectedPinId }) {
 
 function PulmonaryLungsMesh({ layers, selectedPinId }) {
   const lungGroup = useRef();
+  const textures = useMemo(() => getSurgicalTextures(), []);
+  const geom = useMemo(() => {
+    const rightRibs = [];
+    const leftRibs = [];
+    const cartRight = [];
+    const cartLeft = [];
+    [-0.58, -0.3, -0.02, 0.26, 0.54].forEach((y, idx) => {
+      const rx = 1.24 - Math.abs(y) * 0.22;
+      const rz = 0.86 - idx * 0.03;
+      rightRibs.push(createTubeFromPoints([
+        [-0.14, y + 0.14, -rz * 0.65], [-rx * 0.72, y + 0.08, -rz * 0.45],
+        [-rx, y, 0.05], [-rx * 0.76, y - 0.05, rz * 0.68], [-0.36, y - 0.08, rz * 0.96]
+      ], 0.032, 28, 10));
+      leftRibs.push(createTubeFromPoints([
+        [0.14, y + 0.14, -rz * 0.65], [rx * 0.72, y + 0.08, -rz * 0.45],
+        [rx, y, 0.05], [rx * 0.76, y - 0.05, rz * 0.68], [0.36, y - 0.08, rz * 0.96]
+      ], 0.032, 28, 10));
+      cartRight.push(createTubeFromPoints([[-0.36, y - 0.08, rz * 0.96], [-0.08, y + 0.02, rz * 1.04]], 0.026, 12, 8));
+      cartLeft.push(createTubeFromPoints([[0.36, y - 0.08, rz * 0.96], [0.08, y + 0.02, rz * 1.04]], 0.026, 12, 8));
+    });
+    const rBronchus = createTubeFromPoints([[0, 0.42, 0.08], [-0.24, 0.24, 0.06], [-0.46, 0.14, 0.04]], 0.062, 20, 10);
+    const lBronchus = createTubeFromPoints([[0, 0.42, 0.08], [0.26, 0.22, 0.06], [0.48, 0.08, 0.04]], 0.056, 20, 10);
+    const lobeGeo = createSurgLatheProfile([
+      [0.01, 0.56], [0.18, 0.48], [0.36, 0.24], [0.44, -0.08], [0.47, -0.4], [0.34, -0.54], [0.01, -0.58]
+    ], 32);
+    const rPulmArt = createTubeFromPoints([[0, 0.18, 0.22], [-0.26, 0.16, 0.14], [-0.52, 0.1, 0.06]], 0.042, 16, 10);
+    const lPulmVein = createTubeFromPoints([[0, 0.04, 0.22], [0.26, 0.02, 0.14], [0.5, -0.06, 0.06]], 0.042, 16, 10);
+    return { rightRibs, leftRibs, cartRight, cartLeft, rBronchus, lBronchus, lobeGeo, rPulmArt, lPulmVein };
+  }, []);
 
   useFrame((state) => {
     if (lungGroup.current) {
       const t = state.clock.getElapsedTime() * 1.8;
-      const breath = 1 + Math.sin(t) * 0.025;
+      const breath = 1 + Math.sin(t) * 0.024;
       lungGroup.current.scale.set(breath, breath, breath);
     }
   });
 
+  const lungMat = (highlighted, base = '#f48498') => ({
+    color: highlighted ? '#f43f5e' : base,
+    bumpMap: textures?.tissueBump,
+    bumpScale: 0.022,
+    roughness: 0.46,
+    clearcoat: 0.28,
+    clearcoatRoughness: 0.35,
+    transparent: true,
+    opacity: 0.9,
+    emissive: highlighted ? '#e11d48' : '#701a32',
+    emissiveIntensity: highlighted ? 0.5 : 0.12,
+  });
+
   return (
-    <group ref={lungGroup} position={[0, -0.1, 0]}>
-      {/* Ribcage Skeletal Cage */}
+    <group ref={lungGroup} position={[0, -0.08, 0]}>
+      {/* Ribcage & Sternum (Sculpted capsule sternum + curved ribs + costal cartilage) */}
       {layers.skeletal && (
-        <group position={[0, 0, 0]}>
-          {/* Sternal Plate in Midline */}
-          <mesh position={[0, 0.1, 1.22]} scale={[0.18, 1.1, 0.04]}>
-            <boxGeometry args={[1, 1, 1]} />
-            <meshStandardMaterial color="#f7f4ea" roughness={0.45} transparent opacity={0.65} />
+        <group>
+          <mesh position={[0, 0.12, 0.88]} scale={[0.11, 0.65, 0.045]}>
+            <capsuleGeometry args={[1, 1.4, 12, 20]} />
+            <meshPhysicalMaterial color="#efe5d1" map={textures?.boneAlbedo} roughness={0.42} transparent opacity={0.62} />
           </mesh>
-          {[-0.6, -0.2, 0.2, 0.6].map((y, idx) => (
-            <group key={idx} position={[0, y, 0]}>
-              <mesh rotation={[0.1, 0, 0]}>
-                <torusGeometry args={[1.3 - Math.abs(y) * 0.2, 0.04, 12, 32, Math.PI * 1.6]} />
-                <meshStandardMaterial color="#f7f4ea" roughness={0.44} transparent opacity={0.45} />
-              </mesh>
-              {/* Costal Cartilage bridges connecting anterior rib arch to sternum */}
-              {[-0.35, 0.35].map((x, cIdx) => (
-                <mesh key={cIdx} position={[x, 0, 1.18]} scale={[0.32, 0.035, 0.03]}>
-                  <boxGeometry args={[1, 1, 1]} />
-                  <meshStandardMaterial color="#cbd5e1" roughness={0.35} transparent opacity={0.55} />
-                </mesh>
-              ))}
-            </group>
+          {geom.rightRibs.map((g, idx) => (
+            <mesh key={`rr-${idx}`} geometry={g}>
+              <meshPhysicalMaterial color="#efe5d1" map={textures?.boneAlbedo} roughness={0.42} transparent opacity={0.48} />
+            </mesh>
+          ))}
+          {geom.leftRibs.map((g, idx) => (
+            <mesh key={`lr-${idx}`} geometry={g}>
+              <meshPhysicalMaterial color="#efe5d1" map={textures?.boneAlbedo} roughness={0.42} transparent opacity={0.48} />
+            </mesh>
+          ))}
+          {geom.cartRight.map((g, idx) => (
+            <mesh key={`cr-${idx}`} geometry={g}>
+              <meshPhysicalMaterial color="#cbd5e1" roughness={0.28} clearcoat={0.3} transparent opacity={0.58} />
+            </mesh>
+          ))}
+          {geom.cartLeft.map((g, idx) => (
+            <mesh key={`cl-${idx}`} geometry={g}>
+              <meshPhysicalMaterial color="#cbd5e1" roughness={0.28} clearcoat={0.3} transparent opacity={0.58} />
+            </mesh>
           ))}
         </group>
       )}
 
-      {/* Trachea & Airway Cartilage Rings */}
-      <group position={[0, 0.85, 0.1]}>
+      {/* Trachea & Cartilage C-Rings */}
+      <group position={[0, 0.88, 0.08]}>
         <mesh>
-          <cylinderGeometry args={[0.13, 0.13, 0.9, 20]} />
-          <meshStandardMaterial color="#cbd5e1" roughness={0.35} />
+          <cylinderGeometry args={[0.115, 0.115, 0.88, 24]} />
+          <meshPhysicalMaterial color="#e2e8f0" bumpMap={textures?.tissueBump} bumpScale={0.008} roughness={0.34} clearcoat={0.3} />
         </mesh>
-        {/* Cartilage ring textures */}
-        {[-0.3, -0.1, 0.1, 0.3].map((y, i) => (
-          <mesh key={i} position={[0, y, 0]}>
-            <torusGeometry args={[0.14, 0.02, 8, 20]} />
-            <meshStandardMaterial color="#94a3b8" />
+        {[-0.32, -0.16, 0, 0.16, 0.32].map((y, i) => (
+          <mesh key={i} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.122, 0.018, 10, 24]} />
+            <meshPhysicalMaterial color="#cbd5e1" roughness={0.28} />
           </mesh>
         ))}
       </group>
 
       {/* Bronchial Carina & Mainstem Bifurcation */}
       {layers.instruments && (
-        <group position={[0, 0.35, 0.1]}>
-          {/* Right main bronchus */}
-          <mesh position={[-0.2, -0.1, 0]} rotation={[0, 0, 0.6]}>
-            <cylinderGeometry args={[0.07, 0.06, 0.45, 16]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'bronchial_carina' ? "#38bdf8" : "#94a3b8"}
-              roughness={0.3}
-            />
+        <group>
+          <mesh geometry={geom.rBronchus}>
+            <meshPhysicalMaterial color={selectedPinId === 'bronchial_carina' ? '#38bdf8' : '#94a3b8'} roughness={0.3} clearcoat={0.35} />
           </mesh>
-          {/* Left main bronchus */}
-          <mesh position={[0.2, -0.1, 0]} rotation={[0, 0, -0.6]}>
-            <cylinderGeometry args={[0.065, 0.055, 0.48, 16]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'bronchial_carina' ? "#38bdf8" : "#94a3b8"}
-              roughness={0.3}
-            />
+          <mesh geometry={geom.lBronchus}>
+            <meshPhysicalMaterial color={selectedPinId === 'bronchial_carina' ? '#38bdf8' : '#94a3b8'} roughness={0.3} clearcoat={0.35} />
           </mesh>
         </group>
       )}
 
-      {/* Right Lung (3 Lobes) */}
+      {/* Right Lung (Superior, Middle & Inferior Lobes) */}
       {layers.muscular && (
-        <group position={[-0.65, 0, 0.05]}>
-          {/* Superior & Middle Lobe */}
-          <mesh position={[0, 0.35, 0]} scale={[0.55, 0.6, 0.45]}>
-            <capsuleGeometry args={[0.7, 0.6, 16, 24]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'right_upper_lobe' ? "#f43f5e" : "#fb7185"}
-              roughness={0.4}
-              transparent
-              opacity={0.88}
-              emissive={selectedPinId === 'right_upper_lobe' ? "#e11d48" : "#831843"}
-              emissiveIntensity={selectedPinId === 'right_upper_lobe' ? 0.6 : 0.15}
-            />
+        <group position={[-0.62, -0.02, 0.04]}>
+          <mesh geometry={geom.lobeGeo} position={[0.04, 0.38, 0]} scale={[0.92, 0.68, 0.72]} rotation={[0, 0, -0.08]}>
+            <meshPhysicalMaterial {...lungMat(selectedPinId === 'right_upper_lobe', '#f47e96')} />
           </mesh>
-          {/* Inferior Lobe */}
-          <mesh position={[0.05, -0.38, 0]} scale={[0.58, 0.65, 0.48]}>
-            <capsuleGeometry args={[0.7, 0.7, 16, 24]} />
-            <meshStandardMaterial color="#f472b6" roughness={0.4} transparent opacity={0.88} />
+          <mesh geometry={geom.lobeGeo} position={[-0.02, -0.12, 0.06]} scale={[0.96, 0.56, 0.76]}>
+            <meshPhysicalMaterial {...lungMat(false, '#ec6d88')} />
+          </mesh>
+          <mesh geometry={geom.lobeGeo} position={[0.04, -0.44, -0.04]} scale={[1.02, 0.58, 0.8]}>
+            <meshPhysicalMaterial {...lungMat(false, '#e25c79')} />
           </mesh>
         </group>
       )}
 
-      {/* Left Lung (2 Lobes with Cardiac Notch) */}
+      {/* Left Lung (Superior & Inferior Lobes with Cardiac Notch) */}
       {layers.muscular && (
-        <group position={[0.65, 0, 0.05]}>
-          <mesh position={[0, 0.3, 0]} scale={[0.5, 0.62, 0.42]}>
-            <capsuleGeometry args={[0.7, 0.65, 16, 24]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'left_cardiac_notch' ? "#f43f5e" : "#fb7185"}
-              roughness={0.4}
-              transparent
-              opacity={0.88}
-              emissive={selectedPinId === 'left_cardiac_notch' ? "#e11d48" : "#831843"}
-              emissiveIntensity={selectedPinId === 'left_cardiac_notch' ? 0.6 : 0.15}
-            />
+        <group position={[0.62, -0.02, 0.04]}>
+          <mesh geometry={geom.lobeGeo} position={[-0.04, 0.34, 0]} scale={[0.86, 0.72, 0.72]} rotation={[0, 0, 0.08]}>
+            <meshPhysicalMaterial {...lungMat(selectedPinId === 'left_cardiac_notch', '#f47e96')} />
           </mesh>
-          {/* Inferior lobe with concavity */}
-          <mesh position={[-0.05, -0.4, 0]} scale={[0.48, 0.65, 0.44]}>
-            <capsuleGeometry args={[0.7, 0.7, 16, 24]} />
-            <meshStandardMaterial color="#f472b6" roughness={0.4} transparent opacity={0.88} />
+          <mesh geometry={geom.lobeGeo} position={[0.06, -0.38, -0.03]} scale={[0.92, 0.64, 0.78]}>
+            <meshPhysicalMaterial {...lungMat(false, '#e25c79')} />
           </mesh>
         </group>
       )}
 
       {/* Pulmonary Vascular Network */}
       {layers.vascular && (
-        <group position={[0, 0.1, 0.15]}>
-          {/* Pulmonary artery to right lung */}
-          <mesh position={[-0.35, 0.05, 0]} rotation={[0.2, 0, 0.5]}>
-            <cylinderGeometry args={[0.05, 0.04, 0.6, 16]} />
-            <meshStandardMaterial color="#0284c7" />
+        <group>
+          <mesh geometry={geom.rPulmArt}>
+            <meshPhysicalMaterial color="#0284c7" roughness={0.25} clearcoat={0.55} />
           </mesh>
-          {/* Pulmonary vein to left lung */}
-          <mesh position={[0.35, -0.05, 0]} rotation={[-0.2, 0, -0.5]}>
-            <cylinderGeometry args={[0.05, 0.04, 0.6, 16]} />
-            <meshStandardMaterial color="#ef4444" />
+          <mesh geometry={geom.lPulmVein}>
+            <meshPhysicalMaterial color="#ef4444" roughness={0.25} clearcoat={0.55} />
           </mesh>
         </group>
       )}
@@ -560,82 +994,112 @@ function PulmonaryLungsMesh({ layers, selectedPinId }) {
 // ==============================================================================
 
 function HepaticLiverMesh({ layers, selectedPinId }) {
+  const textures = useMemo(() => getSurgicalTextures(), []);
+  const geom = useMemo(() => {
+    const ribArch = createTubeFromPoints([
+      [-1.25, 0.15, -0.15], [-0.95, 0.56, 0.35], [0, 0.82, 0.6], [0.95, 0.56, 0.35], [1.25, 0.15, -0.15]
+    ], 0.04, 32, 12);
+    const rightLobeGeo = createSurgLatheProfile([
+      [0.01, 0.72], [0.46, 0.66], [0.84, 0.42], [0.98, 0.08],
+      [0.92, -0.28], [0.64, -0.58], [0.22, -0.72], [0.01, -0.75]
+    ], 40);
+    const leftLobeGeo = createSurgLatheProfile([
+      [0.01, 0.48], [0.36, 0.38], [0.58, 0.12], [0.54, -0.18], [0.26, -0.38], [0.01, -0.44]
+    ], 32);
+    const gbGeo = createSurgLatheProfile([
+      [0.01, 0.34], [0.07, 0.24], [0.16, 0.04], [0.21, -0.16], [0.16, -0.3], [0.01, -0.34]
+    ], 24);
+    const cbdGeo = createTubeFromPoints([
+      [-0.18, -0.22, 0.36], [-0.04, -0.05, 0.26], [0.04, -0.32, 0.18], [0.08, -0.62, 0.1]
+    ], 0.03, 24, 10);
+    const portalVeinGeo = createTubeFromPoints([
+      [0.08, -0.64, 0.14], [0.04, -0.2, 0.2], [0.02, 0.18, 0.22], [-0.28, 0.38, 0.12]
+    ], 0.058, 28, 12);
+    const hepaticArtGeo = createTubeFromPoints([
+      [0.0, -0.62, 0.18], [-0.04, -0.16, 0.24], [-0.04, 0.16, 0.25], [-0.26, 0.34, 0.16]
+    ], 0.032, 24, 10);
+    return { ribArch, rightLobeGeo, leftLobeGeo, gbGeo, cbdGeo, portalVeinGeo, hepaticArtGeo };
+  }, []);
+
   return (
     <group position={[0, 0, 0]}>
-      {/* Lower Ribs Skeletal Hint */}
+      {/* Costal Arch Skeletal Guide */}
       {layers.skeletal && (
-        <mesh position={[0, 0.3, -0.2]} scale={[1.4, 1.1, 1.2]}>
-          <torusGeometry args={[0.9, 0.04, 12, 32, Math.PI * 1.4]} />
-          <meshStandardMaterial color="#f1ede4" transparent opacity={0.25} />
+        <mesh geometry={geom.ribArch}>
+          <meshPhysicalMaterial color="#efe5d1" map={textures?.boneAlbedo} roughness={0.45} transparent opacity={0.32} />
         </mesh>
       )}
 
-      {/* Right Hepatic Lobe (Large wedge dome) */}
+      {/* Right & Left Hepatic Lobes + Falciform Ligament */}
       {layers.muscular && (
-        <group position={[-0.45, 0.1, 0]}>
-          <mesh scale={[1.05, 0.88, 0.95]} rotation={[0.1, 0.2, -0.15]}>
-            <dodecahedronGeometry args={[1, 3]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'hepatic_parenchyma' ? "#dc2626" : "#991b1b"}
-              roughness={0.35}
-              metalness={0.15}
-              emissive={selectedPinId === 'hepatic_parenchyma' ? "#ef4444" : "#450a0a"}
-              emissiveIntensity={selectedPinId === 'hepatic_parenchyma' ? 0.6 : 0.2}
+        <group>
+          <mesh geometry={geom.rightLobeGeo} position={[-0.4, 0.08, 0.0]} scale={[1.05, 0.94, 0.85]} rotation={[0.12, 0.18, -0.2]}>
+            <meshPhysicalMaterial
+              color={selectedPinId === 'hepatic_parenchyma' ? '#dc2626' : '#8b2323'}
+              bumpMap={textures?.tissueBump}
+              bumpScale={0.015}
+              roughness={0.32}
+              clearcoat={0.55}
+              clearcoatRoughness={0.2}
+              emissive={selectedPinId === 'hepatic_parenchyma' ? '#ef4444' : '#3d0808'}
+              emissiveIntensity={selectedPinId === 'hepatic_parenchyma' ? 0.55 : 0.18}
             />
           </mesh>
-        </group>
-      )}
-
-      {/* Left Hepatic Lobe (Tapered lateral segment) */}
-      {layers.muscular && (
-        <group position={[0.55, -0.05, 0.1]}>
-          <mesh scale={[0.7, 0.55, 0.6]} rotation={[-0.1, -0.2, 0.25]}>
-            <dodecahedronGeometry args={[1, 2]} />
-            <meshStandardMaterial color="#881337" roughness={0.38} metalness={0.15} />
+          <mesh geometry={geom.leftLobeGeo} position={[0.48, 0.14, 0.08]} scale={[1.15, 0.85, 0.72]} rotation={[-0.08, -0.22, -0.45]}>
+            <meshPhysicalMaterial
+              color="#7f1d24"
+              bumpMap={textures?.tissueBump}
+              bumpScale={0.014}
+              roughness={0.34}
+              clearcoat={0.5}
+              clearcoatRoughness={0.22}
+            />
+          </mesh>
+          {/* Falciform Ligament division */}
+          <mesh position={[0.1, 0.22, 0.56]} rotation={[0.1, 0, -0.18]} scale={[0.04, 0.58, 0.18]}>
+            <capsuleGeometry args={[0.5, 1.0, 8, 16]} />
+            <meshPhysicalMaterial color="#f1ede4" roughness={0.3} clearcoat={0.3} transparent opacity={0.78} />
           </mesh>
         </group>
       )}
 
-      {/* Gallbladder (Cholecyst - Emerald Green Sac) */}
+      {/* Pear-Shaped Gallbladder & Biliary Tree */}
       {layers.instruments && (
-        <group position={[-0.2, -0.45, 0.45]}>
-          <mesh scale={[0.22, 0.42, 0.25]} rotation={[0.25, 0, -0.3]}>
-            <sphereGeometry args={[1, 24, 24]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'gallbladder' ? "#4ade80" : "#16a34a"}
-              roughness={0.25}
-              metalness={0.2}
-              emissive={selectedPinId === 'gallbladder' ? "#22c55e" : "#052e16"}
-              emissiveIntensity={selectedPinId === 'gallbladder' ? 0.7 : 0.3}
+        <group>
+          <mesh geometry={geom.gbGeo} position={[-0.2, -0.42, 0.42]} rotation={[0.35, 0.15, -0.45]}>
+            <meshPhysicalMaterial
+              color={selectedPinId === 'gallbladder' ? '#4ade80' : '#15803d'}
+              bumpMap={textures?.tissueBump}
+              bumpScale={0.01}
+              roughness={0.22}
+              clearcoat={0.68}
+              clearcoatRoughness={0.14}
+              emissive={selectedPinId === 'gallbladder' ? '#22c55e' : '#052e16'}
+              emissiveIntensity={selectedPinId === 'gallbladder' ? 0.65 : 0.25}
             />
           </mesh>
-          {/* Cystic & Common Bile Duct (CBD) */}
-          <mesh position={[0.12, 0.2, -0.1]} rotation={[0.4, 0.3, -0.5]}>
-            <cylinderGeometry args={[0.035, 0.03, 0.5, 16]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'common_bile_duct' ? "#facc15" : "#84cc16"}
-              roughness={0.3}
+          <mesh geometry={geom.cbdGeo}>
+            <meshPhysicalMaterial
+              color={selectedPinId === 'common_bile_duct' ? '#facc15' : '#65a30d'}
+              roughness={0.28}
+              clearcoat={0.45}
             />
           </mesh>
         </group>
       )}
 
-      {/* Hepatic Portal Triad & IVC */}
+      {/* Portal Vein & Proper Hepatic Artery */}
       {layers.vascular && (
-        <group position={[0.05, 0.05, 0.25]}>
-          {/* Portal Vein (Violet/Deep Blue) */}
-          <mesh rotation={[0.2, 0, 0.3]} position={[0, -0.2, 0]}>
-            <cylinderGeometry args={[0.07, 0.065, 0.9, 16]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'portal_triad' ? "#818cf8" : "#4338ca"}
-              roughness={0.3}
-              metalness={0.2}
+        <group>
+          <mesh geometry={geom.portalVeinGeo}>
+            <meshPhysicalMaterial
+              color={selectedPinId === 'portal_triad' ? '#818cf8' : '#4338ca'}
+              roughness={0.26}
+              clearcoat={0.52}
             />
           </mesh>
-          {/* Hepatic Artery (Red) */}
-          <mesh rotation={[-0.1, 0.2, 0.3]} position={[-0.08, -0.18, 0.05]}>
-            <cylinderGeometry args={[0.04, 0.035, 0.85, 16]} />
-            <meshStandardMaterial color="#ef4444" roughness={0.2} />
+          <mesh geometry={geom.hepaticArtGeo}>
+            <meshPhysicalMaterial color="#ef4444" roughness={0.22} clearcoat={0.6} />
           </mesh>
         </group>
       )}
@@ -648,136 +1112,136 @@ function HepaticLiverMesh({ layers, selectedPinId }) {
 // ==============================================================================
 
 function RenalKidneyMesh({ layers, selectedPinId }) {
+  const textures = useMemo(() => getSurgicalTextures(), []);
+  const geom = useMemo(() => {
+    // True bean-shaped kidney cross-section extruded with rich organic bevels
+    const beanShape = new THREE.Shape();
+    beanShape.moveTo(0.0, 0.72);
+    beanShape.bezierCurveTo(0.56, 0.76, 0.62, 0.25, 0.6, -0.05);
+    beanShape.bezierCurveTo(0.62, -0.45, 0.48, -0.78, 0.0, -0.72);
+    beanShape.bezierCurveTo(-0.32, -0.68, -0.36, -0.34, -0.18, -0.15);
+    beanShape.bezierCurveTo(-0.08, -0.05, -0.08, 0.05, -0.18, 0.15);
+    beanShape.bezierCurveTo(-0.36, 0.34, -0.32, 0.68, 0.0, 0.72);
+    const kidneyGeo = new THREE.ExtrudeGeometry(beanShape, {
+      depth: 0.26,
+      bevelEnabled: true,
+      bevelSegments: 6,
+      steps: 1,
+      bevelSize: 0.14,
+      bevelThickness: 0.14,
+      curveSegments: 32,
+    });
+    kidneyGeo.center();
+
+    const leftUreter = createTubeFromPoints([[0.48, 0.08, 0.04], [0.36, -0.32, 0.08], [0.28, -0.92, 0.05], [0.24, -1.35, 0.02]], 0.036, 28, 10);
+    const rightUreter = createTubeFromPoints([[-0.48, -0.04, 0.04], [-0.36, -0.44, 0.08], [-0.28, -1.0, 0.05], [-0.24, -1.42, 0.02]], 0.036, 28, 10);
+    const lRenalArt = createTubeFromPoints([[-0.06, 0.16, 0.08], [0.24, 0.18, 0.06], [0.48, 0.14, 0.02]], 0.038, 18, 10);
+    const rRenalArt = createTubeFromPoints([[-0.06, 0.02, 0.08], [-0.24, 0.02, 0.06], [-0.48, 0.0, 0.02]], 0.038, 18, 10);
+    return { kidneyGeo, leftUreter, rightUreter, lRenalArt, rRenalArt };
+  }, []);
+
+  const kidneyMat = {
+    color: selectedPinId === 'glomerular_cortex' ? '#f43f5e' : '#942126',
+    bumpMap: textures?.tissueBump,
+    bumpScale: 0.016,
+    roughness: 0.32,
+    clearcoat: 0.56,
+    clearcoatRoughness: 0.18,
+    emissive: selectedPinId === 'glomerular_cortex' ? '#e11d48' : '#450a0a',
+    emissiveIntensity: selectedPinId === 'glomerular_cortex' ? 0.55 : 0.18,
+  };
+
   return (
     <group position={[0, 0, 0]}>
-      {/* Lumbar Vertebral Spine & Discs */}
+      {/* Lumbar Vertebral Column & Transverse/Spinous Processes */}
       {layers.skeletal && (
-        <group position={[0, 0, -0.2]}>
-          {[-0.6, -0.2, 0.2, 0.6].map((y, idx) => (
+        <group position={[0, 0, -0.24]}>
+          {[-0.64, -0.22, 0.2, 0.62].map((y, idx) => (
             <group key={idx} position={[0, y, 0]}>
               <mesh>
-                <cylinderGeometry args={[0.2, 0.22, 0.24, 16]} />
-                <meshStandardMaterial color="#f7f4ea" roughness={0.44} metalness={0.04} />
+                <cylinderGeometry args={[0.19, 0.21, 0.26, 24]} />
+                <meshPhysicalMaterial color="#efe5d1" map={textures?.boneAlbedo} bumpMap={textures?.boneBump} bumpScale={0.012} roughness={0.44} />
               </mesh>
-              {/* Transverse Processes */}
-              {[-0.26, 0.26].map((tx, tidx) => (
-                <mesh key={tidx} position={[tx, 0, 0]} scale={[0.16, 0.05, 0.08]}>
-                  <boxGeometry args={[1, 1, 1]} />
-                  <meshStandardMaterial color="#ded5c5" roughness={0.46} />
+              {[-0.25, 0.25].map((tx, tidx) => (
+                <mesh key={tidx} position={[tx, 0, -0.02]} rotation={[0, 0, Math.PI / 2]}>
+                  <capsuleGeometry args={[0.042, 0.16, 8, 14]} />
+                  <meshPhysicalMaterial color="#e5dac3" map={textures?.boneAlbedo} roughness={0.46} />
                 </mesh>
               ))}
             </group>
           ))}
-          {/* Intervertebral Fibrocartilage Discs */}
-          {[-0.4, 0.0, 0.4].map((dy, didx) => (
+          {[-0.43, -0.01, 0.41].map((dy, didx) => (
             <mesh key={`disc_${didx}`} position={[0, dy, 0]}>
-              <cylinderGeometry args={[0.21, 0.21, 0.06, 16]} />
-              <meshStandardMaterial color="#cbd5e1" roughness={0.5} transparent opacity={0.9} />
+              <cylinderGeometry args={[0.205, 0.205, 0.07, 24]} />
+              <meshPhysicalMaterial color="#cbd5e1" roughness={0.35} clearcoat={0.25} />
             </mesh>
           ))}
         </group>
       )}
 
-      {/* Left Kidney (Anatomical Left = Viewer Right, slightly superior) */}
+      {/* Left Kidney (Superior, Lateral Convexity facing outward) */}
       {layers.muscular && (
-        <group position={[0.65, 0.15, 0]}>
-          <mesh scale={[0.48, 0.82, 0.4]} rotation={[0, -0.25, -0.1]}>
-            <sphereGeometry args={[1, 32, 32]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'glomerular_cortex' ? "#f43f5e" : "#991b1b"}
-              roughness={0.35}
-              metalness={0.15}
-              emissive={selectedPinId === 'glomerular_cortex' ? "#e11d48" : "#450a0a"}
-              emissiveIntensity={selectedPinId === 'glomerular_cortex' ? 0.6 : 0.2}
-            />
+        <group position={[0.68, 0.14, 0]}>
+          <mesh geometry={geom.kidneyGeo} rotation={[0, -0.24, -0.1]} scale={[0.82, 0.92, 0.85]}>
+            <meshPhysicalMaterial {...kidneyMat} />
           </mesh>
           {/* Suprarenal Adrenal Gland */}
-          <mesh position={[-0.05, 0.72, 0]} scale={[0.25, 0.15, 0.2]}>
-            <dodecahedronGeometry args={[1, 1]} />
-            <meshStandardMaterial color="#eab308" roughness={0.5} />
+          <mesh position={[-0.08, 0.72, 0.04]} scale={[0.24, 0.14, 0.18]} rotation={[0, 0, 0.25]}>
+            <sphereGeometry args={[1, 20, 20]} />
+            <meshPhysicalMaterial color="#eab308" bumpMap={textures?.tissueBump} bumpScale={0.014} roughness={0.45} clearcoat={0.25} />
           </mesh>
         </group>
       )}
 
-      {/* Right Kidney (Anatomical Right = Viewer Left, slightly inferior) */}
+      {/* Right Kidney (Slightly Inferior due to Liver) */}
       {layers.muscular && (
-        <group position={[-0.65, 0, 0]}>
-          <mesh scale={[0.48, 0.8, 0.4]} rotation={[0, 0.25, 0.1]}>
-            <sphereGeometry args={[1, 32, 32]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'glomerular_cortex' ? "#f43f5e" : "#991b1b"}
-              roughness={0.35}
-              metalness={0.15}
-              emissive={selectedPinId === 'glomerular_cortex' ? "#e11d48" : "#450a0a"}
-              emissiveIntensity={selectedPinId === 'glomerular_cortex' ? 0.6 : 0.2}
-            />
+        <group position={[-0.68, -0.02, 0]}>
+          <mesh geometry={geom.kidneyGeo} rotation={[0, Math.PI + 0.24, 0.1]} scale={[0.82, 0.9, 0.85]}>
+            <meshPhysicalMaterial {...kidneyMat} />
           </mesh>
-          {/* Adrenal Gland */}
-          <mesh position={[0.05, 0.7, 0]} scale={[0.25, 0.15, 0.2]}>
-            <dodecahedronGeometry args={[1, 1]} />
-            <meshStandardMaterial color="#eab308" roughness={0.5} />
+          <mesh position={[0.08, 0.7, 0.04]} scale={[0.24, 0.14, 0.18]} rotation={[0, 0, -0.25]}>
+            <sphereGeometry args={[1, 20, 20]} />
+            <meshPhysicalMaterial color="#eab308" bumpMap={textures?.tissueBump} bumpScale={0.014} roughness={0.45} clearcoat={0.25} />
           </mesh>
         </group>
       )}
 
-      {/* Renal Pelvis & Descending Ureters */}
+      {/* Renal Pelvis & Curved Descending Ureters */}
       {layers.instruments && (
-        <group position={[0, 0, 0.05]}>
-          {/* Left Ureter */}
-          <mesh position={[0.38, -0.65, 0]} rotation={[0, 0, 0.15]}>
-            <cylinderGeometry args={[0.04, 0.035, 1.4, 16]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'descending_ureter' ? "#fde047" : "#fef08a"}
-              roughness={0.3}
-            />
+        <group>
+          <mesh geometry={geom.leftUreter}>
+            <meshPhysicalMaterial color={selectedPinId === 'descending_ureter' ? '#fde047' : '#fef08a'} roughness={0.28} clearcoat={0.4} />
           </mesh>
-          {/* Right Ureter */}
-          <mesh position={[-0.38, -0.75, 0]} rotation={[0, 0, -0.15]}>
-            <cylinderGeometry args={[0.04, 0.035, 1.4, 16]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'descending_ureter' ? "#fde047" : "#fef08a"}
-              roughness={0.3}
-            />
+          <mesh geometry={geom.rightUreter}>
+            <meshPhysicalMaterial color={selectedPinId === 'descending_ureter' ? '#fde047' : '#fef08a'} roughness={0.28} clearcoat={0.4} />
           </mesh>
-          {/* Renal Pelvis Basin */}
-          <mesh position={[-0.4, 0.0, 0.1]}>
-            <sphereGeometry args={[0.15, 16, 16]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'renal_pelvis' ? "#38bdf8" : "#e2e8f0"}
-              roughness={0.3}
-            />
+          <mesh position={[-0.48, -0.02, 0.06]} scale={[0.16, 0.2, 0.12]}>
+            <sphereGeometry args={[1, 20, 20]} />
+            <meshPhysicalMaterial color={selectedPinId === 'renal_pelvis' ? '#38bdf8' : '#e2e8f0'} roughness={0.26} clearcoat={0.4} />
+          </mesh>
+          <mesh position={[0.48, 0.12, 0.06]} scale={[0.16, 0.2, 0.12]}>
+            <sphereGeometry args={[1, 20, 20]} />
+            <meshPhysicalMaterial color={selectedPinId === 'renal_pelvis' ? '#38bdf8' : '#e2e8f0'} roughness={0.26} clearcoat={0.4} />
           </mesh>
         </group>
       )}
 
-      {/* Central Aorta & Renal Arteries/Veins */}
+      {/* Abdominal Aorta, IVC & Renal Arteries */}
       {layers.vascular && (
-        <group position={[0, 0, 0.1]}>
-          {/* Abdominal Aorta */}
-          <mesh position={[-0.06, 0, 0]}>
-            <cylinderGeometry args={[0.09, 0.09, 2.0, 16]} />
-            <meshStandardMaterial color="#dc2626" roughness={0.25} />
+        <group>
+          <mesh position={[-0.07, -0.1, 0.06]}>
+            <cylinderGeometry args={[0.088, 0.082, 2.1, 24]} />
+            <meshPhysicalMaterial color="#dc2626" roughness={0.24} clearcoat={0.55} />
           </mesh>
-          {/* Inferior Vena Cava */}
-          <mesh position={[0.08, 0, 0]}>
-            <cylinderGeometry args={[0.1, 0.1, 2.0, 16]} />
-            <meshStandardMaterial color="#2563eb" roughness={0.25} />
+          <mesh position={[0.09, -0.1, 0.05]}>
+            <cylinderGeometry args={[0.095, 0.09, 2.1, 24]} />
+            <meshPhysicalMaterial color="#2563eb" roughness={0.26} clearcoat={0.5} />
           </mesh>
-          {/* Left Renal Artery */}
-          <mesh position={[0.3, 0.15, 0]} rotation={[0, 0, -Math.PI / 2]}>
-            <cylinderGeometry args={[0.045, 0.04, 0.55, 16]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'renal_artery' ? "#fca5a5" : "#ef4444"}
-              roughness={0.2}
-            />
+          <mesh geometry={geom.lRenalArt}>
+            <meshPhysicalMaterial color={selectedPinId === 'renal_artery' ? '#fca5a5' : '#ef4444'} roughness={0.22} clearcoat={0.6} />
           </mesh>
-          {/* Right Renal Artery */}
-          <mesh position={[-0.3, 0.02, 0]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.045, 0.04, 0.55, 16]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'renal_artery' ? "#fca5a5" : "#ef4444"}
-              roughness={0.2}
-            />
+          <mesh geometry={geom.rRenalArt}>
+            <meshPhysicalMaterial color={selectedPinId === 'renal_artery' ? '#fca5a5' : '#ef4444'} roughness={0.22} clearcoat={0.6} />
           </mesh>
         </group>
       )}
@@ -790,77 +1254,112 @@ function RenalKidneyMesh({ layers, selectedPinId }) {
 // ==============================================================================
 
 function GastricStomachMesh({ layers, selectedPinId }) {
+  const textures = useMemo(() => getSurgicalTextures(), []);
+  const geom = useMemo(() => {
+    const esoGeo = createTubeFromPoints([[-0.22, 1.15, -0.05], [-0.2, 0.85, 0.02], [-0.24, 0.56, 0.08]], 0.11, 20, 14);
+    const jBodyUpper = createSurgLatheProfile([
+      [0.01, 0.72], [0.42, 0.66], [0.62, 0.36], [0.66, -0.04], [0.54, -0.44], [0.32, -0.7], [0.01, -0.76]
+    ], 36);
+    const antrumGeo = createTubeFromPoints([
+      [-0.18, -0.52, 0.18], [0.12, -0.58, 0.24], [0.38, -0.42, 0.22]
+    ], 0.25, 24, 16);
+    const duodGeo = createTubeFromPoints([
+      [0.42, -0.38, 0.2], [0.68, -0.18, 0.14], [0.76, -0.45, 0.04], [0.64, -0.82, -0.06], [0.24, -0.96, -0.08]
+    ], 0.135, 36, 14);
+    const greatArcade = createTubeFromPoints([
+      [-0.64, 0.45, 0.28], [-0.74, -0.06, 0.36], [-0.42, -0.62, 0.34], [0.1, -0.66, 0.32], [0.42, -0.46, 0.26]
+    ], 0.028, 32, 10);
+    const lesserArcade = createTubeFromPoints([
+      [-0.2, 0.52, 0.18], [-0.04, 0.15, 0.28], [0.16, -0.22, 0.28], [0.36, -0.36, 0.24]
+    ], 0.024, 24, 10);
+    return { esoGeo, jBodyUpper, antrumGeo, duodGeo, greatArcade, lesserArcade };
+  }, []);
+
   return (
-    <group position={[0, 0, 0]}>
-      {/* Esophagus tube entering from above */}
-      <mesh position={[-0.2, 0.85, 0]} rotation={[0, 0, 0.15]}>
-        <cylinderGeometry args={[0.1, 0.1, 0.6, 16]} />
-        <meshStandardMaterial color="#fda4af" roughness={0.4} />
+    <group position={[0, 0.02, 0]}>
+      {/* Tubular Esophagus */}
+      <mesh geometry={geom.esoGeo}>
+        <meshPhysicalMaterial color="#f4a1ad" bumpMap={textures?.tissueBump} bumpScale={0.012} roughness={0.38} clearcoat={0.35} />
       </mesh>
 
-      {/* Gastric Fundus (Superior rounded dome) */}
+      {/* Gastric Fundus */}
       {layers.muscular && (
-        <group position={[-0.45, 0.55, 0.1]}>
-          <mesh scale={[0.55, 0.5, 0.45]}>
-            <sphereGeometry args={[1, 24, 24]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'gastric_fundus' ? "#f43f5e" : "#be123c"}
-              roughness={0.35}
-              emissive={selectedPinId === 'gastric_fundus' ? "#e11d48" : "#4c0519"}
-              emissiveIntensity={selectedPinId === 'gastric_fundus' ? 0.6 : 0.2}
+        <mesh position={[-0.44, 0.56, 0.1]} scale={[0.48, 0.42, 0.4]}>
+          <sphereGeometry args={[1, 28, 28]} />
+          <meshPhysicalMaterial
+            color={selectedPinId === 'gastric_fundus' ? '#f43f5e' : '#c02646'}
+            bumpMap={textures?.tissueBump}
+            bumpScale={0.018}
+            roughness={0.34}
+            clearcoat={0.5}
+            emissive={selectedPinId === 'gastric_fundus' ? '#e11d48' : '#4c0519'}
+            emissiveIntensity={selectedPinId === 'gastric_fundus' ? 0.55 : 0.18}
+          />
+        </mesh>
+      )}
+
+      {/* Gastric Corpus & Antrum (Smooth Sculpted J-Shape) */}
+      {layers.muscular && (
+        <group>
+          <mesh geometry={geom.jBodyUpper} position={[-0.24, 0.0, 0.14]} rotation={[0.16, 0.15, -0.26]} scale={[0.92, 1.0, 0.78]}>
+            <meshPhysicalMaterial
+              color={selectedPinId === 'mucosal_rugae' ? '#fb7185' : '#d63355'}
+              bumpMap={textures?.muscleBump}
+              bumpScale={0.022}
+              roughness={0.36}
+              clearcoat={0.52}
+              clearcoatRoughness={0.2}
+              emissive={selectedPinId === 'mucosal_rugae' ? '#f43f5e' : '#6e0e29'}
+              emissiveIntensity={selectedPinId === 'mucosal_rugae' ? 0.52 : 0.16}
+            />
+          </mesh>
+          <mesh geometry={geom.antrumGeo}>
+            <meshPhysicalMaterial
+              color="#ce2d4f"
+              bumpMap={textures?.muscleBump}
+              bumpScale={0.018}
+              roughness={0.36}
+              clearcoat={0.48}
             />
           </mesh>
         </group>
       )}
 
-      {/* Gastric Corpus & Greater Curvature (J-Shape) */}
-      {layers.muscular && (
-        <group position={[-0.15, 0, 0.15]}>
-          <mesh scale={[0.75, 1.05, 0.65]} rotation={[0.2, 0.2, -0.3]}>
-            <dodecahedronGeometry args={[1, 2]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'mucosal_rugae' ? "#fb7185" : "#e11d48"}
-              roughness={0.35}
-              emissive={selectedPinId === 'mucosal_rugae' ? "#f43f5e" : "#881337"}
-              emissiveIntensity={selectedPinId === 'mucosal_rugae' ? 0.6 : 0.2}
-            />
-          </mesh>
-        </group>
-      )}
-
-      {/* Antrum & Pyloric Sphincter */}
+      {/* Pyloric Sphincter Ring */}
       {layers.instruments && (
-        <group position={[0.35, -0.4, 0.25]}>
-          <mesh scale={[0.35, 0.35, 0.35]} rotation={[0, 0, 0.6]}>
-            <torusGeometry args={[0.35, 0.12, 16, 24]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'pyloric_sphincter' ? "#38bdf8" : "#cbd5e1"}
-              roughness={0.3}
-              metalness={0.2}
+        <group position={[0.38, -0.4, 0.21]} rotation={[0.2, 0.25, 0.9]}>
+          <mesh>
+            <torusGeometry args={[0.16, 0.055, 16, 28]} />
+            <meshPhysicalMaterial
+              color={selectedPinId === 'pyloric_sphincter' ? '#38bdf8' : '#e2e8f0'}
+              roughness={0.28}
+              clearcoat={0.45}
             />
           </mesh>
         </group>
       )}
 
-      {/* Duodenum C-Loop transition */}
+      {/* Duodenal C-Loop */}
       {layers.muscular && (
-        <group position={[0.65, -0.2, 0.15]}>
-          <mesh rotation={[0.4, 0.2, 0.9]} scale={[0.3, 0.6, 0.3]}>
-            <cylinderGeometry args={[0.25, 0.22, 1.1, 16]} />
-            <meshStandardMaterial
-              color={selectedPinId === 'duodenal_junction' ? "#f59e0b" : "#fb923c"}
-              roughness={0.4}
-            />
-          </mesh>
-        </group>
+        <mesh geometry={geom.duodGeo}>
+          <meshPhysicalMaterial
+            color={selectedPinId === 'duodenal_junction' ? '#f59e0b' : '#ea7b46'}
+            bumpMap={textures?.tissueBump}
+            bumpScale={0.014}
+            roughness={0.38}
+            clearcoat={0.42}
+          />
+        </mesh>
       )}
 
-      {/* Gastric Arterial Arcade */}
+      {/* Gastroepiploic & Lesser Curvature Arterial Arcades */}
       {layers.vascular && (
-        <group position={[-0.15, 0, 0.35]}>
-          <mesh rotation={[0.1, 0, -0.4]}>
-            <torusGeometry args={[0.75, 0.035, 12, 32, Math.PI * 0.9]} />
-            <meshStandardMaterial color="#ef4444" roughness={0.2} />
+        <group>
+          <mesh geometry={geom.greatArcade}>
+            <meshPhysicalMaterial color="#ef4444" roughness={0.22} clearcoat={0.62} />
+          </mesh>
+          <mesh geometry={geom.lesserArcade}>
+            <meshPhysicalMaterial color="#dc2626" roughness={0.22} clearcoat={0.62} />
           </mesh>
         </group>
       )}
@@ -874,72 +1373,67 @@ function GastricStomachMesh({ layers, selectedPinId }) {
 
 function HotspotPin({
   position,
-  label,
-  offsetX = -120,
-  offsetY = 30,
   isSelected,
   onSelect
 }) {
+  const ringRef = useRef();
+  const [hovered, setHovered] = useState(false);
+
+  useFrame((state) => {
+    if (ringRef.current) {
+      const t = state.clock.getElapsedTime();
+      const s = isSelected ? 1.15 + Math.sin(t * 4) * 0.16 : 0.92 + Math.sin(t * 2.4) * 0.08;
+      ringRef.current.scale.set(s, s, s);
+      ringRef.current.rotation.z = t * (isSelected ? 1.2 : 0.45);
+    }
+  });
+
+  useEffect(() => {
+    return () => {
+      if (typeof document !== 'undefined') document.body.style.cursor = 'auto';
+    };
+  }, []);
+
+  const color = isSelected ? '#38bdf8' : hovered ? '#7dd3fc' : '#f8fafc';
+  const emissive = isSelected ? '#0284c7' : hovered ? '#0ea5e9' : '#334155';
+
   return (
-    <Html position={position} center distanceFactor={8} zIndexRange={[100, 10]}>
-      <div className="relative pointer-events-auto select-none font-sans group">
-        {/* Pulsing Pin Marker with '+' symbol */}
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect();
-          }}
-          className={`w-7 h-7 rounded-full flex items-center justify-center font-black text-sm shadow-xl transition-all duration-200 border-2 ${
-            isSelected
-              ? 'bg-sky-500 text-white border-white scale-125 ring-4 ring-sky-300/80 animate-pulse'
-              : 'bg-white/95 text-slate-800 border-slate-700/80 hover:bg-sky-50 hover:border-sky-500 hover:scale-115'
-          }`}
-          title={`Click to inspect ${label}`}
-        >
-          <span className="leading-none mb-0.5">+</span>
-        </button>
-
-        {/* SVG Leader Line linking Pin to Label Box */}
-        <svg
-          className="absolute pointer-events-none overflow-visible"
-          style={{
-            top: '14px',
-            left: '14px',
-            width: `${Math.abs(offsetX) + 10}px`,
-            height: `${Math.abs(offsetY) + 10}px`,
-            transform: `translate(${offsetX < 0 ? offsetX : 0}px, ${offsetY < 0 ? offsetY : 0}px)`
-          }}
-        >
-          <line
-            x1={offsetX < 0 ? Math.abs(offsetX) : 0}
-            y1={offsetY < 0 ? Math.abs(offsetY) : 0}
-            x2={offsetX < 0 ? 0 : offsetX}
-            y2={offsetY < 0 ? 0 : offsetY}
-            stroke={isSelected ? "#0284c7" : "#475569"}
-            strokeWidth={isSelected ? "2.2" : "1.5"}
-            strokeDasharray={isSelected ? "none" : "3,2"}
-          />
-        </svg>
-
-        {/* Label Card Box */}
-        <div
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect();
-          }}
-          style={{
-            transform: `translate(${offsetX}px, ${offsetY}px)`
-          }}
-          className={`absolute cursor-pointer whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-black shadow-lg border transition-all duration-200 ${
-            isSelected
-              ? 'bg-sky-950 text-white border-sky-400 ring-2 ring-sky-400/50 scale-105'
-              : 'bg-white/95 text-slate-900 border-slate-300 hover:border-sky-500 hover:bg-sky-50 hover:shadow-xl'
-          }`}
-        >
-          {label}
-        </div>
-      </div>
-    </Html>
+    <group position={position}>
+      <mesh
+        onClick={(e) => {
+          e.stopPropagation();
+          onSelect();
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          setHovered(true);
+          if (typeof document !== 'undefined') document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          setHovered(false);
+          if (typeof document !== 'undefined') document.body.style.cursor = 'auto';
+        }}
+      >
+        <sphereGeometry args={[isSelected ? 0.075 : 0.058, 20, 20]} />
+        <meshPhysicalMaterial
+          color={color}
+          emissive={emissive}
+          emissiveIntensity={isSelected ? 1.1 : hovered ? 0.75 : 0.45}
+          roughness={0.18}
+          clearcoat={0.6}
+        />
+      </mesh>
+      <mesh ref={ringRef}>
+        <torusGeometry args={[isSelected ? 0.12 : 0.092, 0.014, 10, 28]} />
+        <meshStandardMaterial
+          color={isSelected ? '#38bdf8' : '#e2e8f0'}
+          emissive={isSelected ? '#0ea5e9' : '#64748b'}
+          emissiveIntensity={isSelected ? 0.85 : 0.35}
+          transparent
+          opacity={isSelected ? 0.95 : 0.65}
+        />
+      </mesh>
+    </group>
   );
 }
 
@@ -1745,76 +2239,105 @@ export default function MedicalRecord3DVisualizer({
           3D THREE.JS CANVAS
          ========================================================================= */}
       <div className="w-full h-full relative cursor-grab active:cursor-grabbing">
-        <Canvas
-          camera={{ position: [0, 0, 5], fov: 45 }}
-          gl={{ antialias: true, alpha: true }}
-        >
-          {/* Studio Medical Lighting */}
-          <ambientLight intensity={0.9} />
-          <directionalLight position={[5, 8, 5]} intensity={1.4} castShadow />
-          <directionalLight position={[-5, -2, -3]} intensity={0.6} color="#38bdf8" />
-          <pointLight position={[0, 2, 3]} intensity={0.8} />
+        <SurgCanvasErrorBoundary>
+          <Canvas
+            camera={{ position: [0, 0, 4.9], fov: 44 }}
+            gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+            dpr={[1, 2]}
+          >
+            {/* Studio Medical 3-Point + Hemisphere Lighting */}
+            <ambientLight intensity={0.55} />
+            <hemisphereLight args={['#f8fafc', '#1e293b', 0.72]} />
+            <directionalLight position={[5, 8, 5]} intensity={1.55} color="#fff7ed" castShadow />
+            <directionalLight position={[-5, -2, -4]} intensity={0.75} color="#38bdf8" />
+            <pointLight position={[0, 2.2, 3.5]} intensity={0.85} color="#ffffff" />
 
-          <OrbitControls
-            ref={controlsRef}
-            enablePan={true}
-            enableZoom={true}
-            enableRotate={true}
-            minDistance={1.8}
-            maxDistance={8}
-            dampingFactor={0.05}
-          />
-
-          {/* Render Active Organ Mesh System */}
-          {procedureType === 'hip_capsule' && (
-            <group position={[0, 0, 0]}>
-              <PelvisBoneMesh visible={layers.skeletal} />
-              <HipCapsuleMesh visible={layers.muscular} isHighlighted={selectedPinId === 'capsule_repair'} />
-              <RectusFemorisMesh visible={layers.muscular} isHighlighted={selectedPinId === 'rectus_femoris'} />
-              <SartoriusMesh visible={layers.muscular} isHighlighted={selectedPinId === 'sartorius'} />
-              <VascularMesh visible={layers.vascular} />
-              <SurgicalRetractorsMesh visible={layers.instruments} />
-            </group>
-          )}
-
-          {procedureType === 'cardiac_stent' && (
-            <CardiacProcedureMesh layers={layers} selectedPinId={selectedPinId} />
-          )}
-
-          {procedureType === 'brain_neuro' && (
-            <BrainNeuroMesh layers={layers} selectedPinId={selectedPinId} />
-          )}
-
-          {procedureType === 'pulmonary_lungs' && (
-            <PulmonaryLungsMesh layers={layers} selectedPinId={selectedPinId} />
-          )}
-
-          {procedureType === 'hepatic_liver' && (
-            <HepaticLiverMesh layers={layers} selectedPinId={selectedPinId} />
-          )}
-
-          {procedureType === 'renal_kidney' && (
-            <RenalKidneyMesh layers={layers} selectedPinId={selectedPinId} />
-          )}
-
-          {procedureType === 'gastric_stomach' && (
-            <GastricStomachMesh layers={layers} selectedPinId={selectedPinId} />
-          )}
-
-          {/* Interactive Callout Pins with Dynamic Leader Lines */}
-          {layers.hotspots && currentConfig.hotspots.map((pin) => (
-            <HotspotPin
-              key={pin.id}
-              position={pin.position}
-              label={pin.label}
-              offsetX={pin.offsetX}
-              offsetY={pin.offsetY}
-              isSelected={selectedPinId === pin.id}
-              onSelect={() => setSelectedPinId(pin.id)}
+            <OrbitControls
+              ref={controlsRef}
+              enablePan={true}
+              enableZoom={true}
+              enableRotate={true}
+              minDistance={1.8}
+              maxDistance={8}
+              dampingFactor={0.05}
             />
-          ))}
-        </Canvas>
+
+            {/* Render Active Organ Mesh System */}
+            {procedureType === 'hip_capsule' && (
+              <group position={[0, 0, 0]}>
+                <PelvisBoneMesh visible={layers.skeletal} />
+                <HipCapsuleMesh visible={layers.muscular} isHighlighted={selectedPinId === 'capsule_repair'} />
+                <RectusFemorisMesh visible={layers.muscular} isHighlighted={selectedPinId === 'rectus_femoris'} />
+                <SartoriusMesh visible={layers.muscular} isHighlighted={selectedPinId === 'sartorius'} />
+                <VascularMesh visible={layers.vascular} />
+                <SurgicalRetractorsMesh visible={layers.instruments} />
+              </group>
+            )}
+
+            {procedureType === 'cardiac_stent' && (
+              <CardiacProcedureMesh layers={layers} selectedPinId={selectedPinId} />
+            )}
+
+            {procedureType === 'brain_neuro' && (
+              <BrainNeuroMesh layers={layers} selectedPinId={selectedPinId} />
+            )}
+
+            {procedureType === 'pulmonary_lungs' && (
+              <PulmonaryLungsMesh layers={layers} selectedPinId={selectedPinId} />
+            )}
+
+            {procedureType === 'hepatic_liver' && (
+              <HepaticLiverMesh layers={layers} selectedPinId={selectedPinId} />
+            )}
+
+            {procedureType === 'renal_kidney' && (
+              <RenalKidneyMesh layers={layers} selectedPinId={selectedPinId} />
+            )}
+
+            {procedureType === 'gastric_stomach' && (
+              <GastricStomachMesh layers={layers} selectedPinId={selectedPinId} />
+            )}
+
+            {/* Pure-3D Interactive Clinical Beacons */}
+            {layers.hotspots && currentConfig.hotspots.map((pin) => (
+              <HotspotPin
+                key={pin.id}
+                position={pin.position}
+                isSelected={selectedPinId === pin.id}
+                onSelect={() => setSelectedPinId(pin.id)}
+              />
+            ))}
+          </Canvas>
+        </SurgCanvasErrorBoundary>
       </div>
+
+      {/* =========================================================================
+          INTERACTIVE CLINICAL STRUCTURE SELECTOR PILLS (DOM Overlay)
+         ========================================================================= */}
+      {layers.hotspots && currentConfig.hotspots?.length > 0 && (
+        <div className="absolute bottom-14 left-4 z-20 max-w-[44vw] pointer-events-auto">
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-950/75 backdrop-blur-md p-2 rounded-2xl border border-slate-700/70 shadow-xl">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1.5 flex items-center gap-1">
+              <Crosshair className="w-3 h-3 text-sky-400" />
+              Targets:
+            </span>
+            {currentConfig.hotspots.map((pin) => (
+              <button
+                key={pin.id}
+                type="button"
+                onClick={() => setSelectedPinId(pin.id)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                  selectedPinId === pin.id
+                    ? 'bg-sky-500 text-slate-950 border-sky-300 shadow-md shadow-sky-900/40'
+                    : 'bg-slate-900/80 text-slate-200 border-slate-700 hover:border-sky-400/60 hover:text-white'
+                }`}
+              >
+                {pin.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* =========================================================================
           BOTTOM-LEFT BRANDING: BioDigital / Anatomage / Medikiosk Watermark

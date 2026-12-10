@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { translateTerm } from '../utils/localizeContent';
 import { PatientPortalLogo, UrgencyBadge } from '../components/RoleBadges';
 
 export default function MyReports() {
@@ -17,7 +18,7 @@ export default function MyReports() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const navigate = useNavigate();
-  const { language, t } = useLanguage();
+  const { language, t, tr } = useLanguage();
   const { user, token, isAuthenticated } = useAuth();
 
   const fetchReports = async () => {
@@ -163,12 +164,12 @@ export default function MyReports() {
                 onChange={(e) => setSeverityFilter(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-xs sm:text-sm font-medium bg-white"
               >
-                <option value="all">All Severities (सर्व तीव्रता)</option>
-                <option value="normal">Normal</option>
-                <option value="mild">Mild</option>
-                <option value="moderate">Moderate</option>
-                <option value="severe">Severe</option>
-                <option value="critical">Critical</option>
+                <option value="all">{tr('All Severities', 'सभी गंभीरता स्तर', 'सर्व तीव्रता पातळी')}</option>
+                <option value="normal">{tr('Normal', 'सामान्य', 'सामान्य')}</option>
+                <option value="mild">{tr('Mild', 'हल्का', 'सौम्य')}</option>
+                <option value="moderate">{tr('Moderate', 'मध्यम', 'मध्यम')}</option>
+                <option value="severe">{tr('Severe', 'गंभीर', 'गंभीर')}</option>
+                <option value="critical">{tr('Critical', 'अति गंभीर', 'अति गंभीर')}</option>
               </select>
             </div>
           </div>
@@ -234,7 +235,7 @@ export default function MyReports() {
                           {item.modality || item.report_type}
                         </span>
                         <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${severityColor}`}>
-                          {severity}
+                          {translateTerm(severity, language)}
                         </span>
                         <span className="text-xs text-slate-400 flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5" />
@@ -247,16 +248,16 @@ export default function MyReports() {
                       </h3>
 
                       <p className="text-xs text-slate-600 line-clamp-2 max-w-2xl leading-relaxed">
-                        {item.summary || 'Clinical evaluation performed.'}
+                        {item.summary || tr('Clinical evaluation performed.', 'क्लिनिकल मूल्यांकन पूर्ण हुआ।', 'वैद्यकीय तपासणी पूर्ण झाली.')}
                       </p>
 
                       <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
                         <span className="font-semibold text-slate-700">
-                          Affected Organ: <span className="font-bold text-sky-700 uppercase">{organ}</span>
+                          {tr('Affected Organ:', 'प्रभावित अंग:', 'प्रभावित अवयव:')} <span className="font-bold text-sky-700 uppercase">{organ}</span>
                         </span>
                         <span className="text-slate-300">&bull;</span>
                         <span className="font-semibold text-slate-700">
-                          Recommended Specialist: <span className="font-bold text-teal-700">{specialist}</span>
+                          {tr('Recommended Specialist:', 'सुझाए गए विशेषज्ञ:', 'शिफारस तज्ज्ञ:')} <span className="font-bold text-teal-700">{translateTerm(specialist, language)}</span>
                         </span>
                       </div>
                     </div>

@@ -4,7 +4,7 @@ from flask import Blueprint, request, jsonify, current_app
 from werkzeug.utils import secure_filename
 from models import (
     db, User, Doctor, HealthcareFacility, GovernmentScheme,
-    Appointment, MedicalReport, AuditLog
+    InsuranceInfo, Appointment, MedicalReport, AuditLog
 )
 from auth_helper import admin_required
 from services.medical_ai_service import process_medical_report, DEMO_SCENARIOS
@@ -23,6 +23,7 @@ def get_admin_stats(current_user):
     total_facilities = HealthcareFacility.query.count()
     total_reports = MedicalReport.query.count()
     total_schemes = GovernmentScheme.query.count()
+    total_insurance = InsuranceInfo.query.count()
 
     recent_logs = AuditLog.query.order_by(AuditLog.timestamp.desc()).limit(15).all()
 
@@ -34,7 +35,8 @@ def get_admin_stats(current_user):
             'total_appointments': total_appointments,
             'total_facilities': total_facilities,
             'total_reports': total_reports,
-            'total_schemes': total_schemes
+            'total_schemes': total_schemes,
+            'total_insurance': total_insurance
         },
         'recent_audit_logs': [l.to_dict() for l in recent_logs]
     }), 200
@@ -170,15 +172,22 @@ def manage_facility(current_user, facility_id):
     return jsonify({'message': 'Facility updated successfully', 'facility': facility.to_dict()}), 200
 
 
-@admin_bp.route('/schemes', methods=['POST'])
+@admin_bp.route('/schemes', methods=['GET', 'POST'])
 @admin_required
-def create_scheme(current_user):
+def create_or_list_schemes(current_user):
+    if request.method == 'GET':
+        schemes = GovernmentScheme.query.order_by(GovernmentScheme.id.asc()).all()
+        return jsonify({
+            'count': len(schemes),
+            'schemes': [s.to_dict() for s in schemes]
+        }), 200
+
     data = request.get_json() or {}
     scheme = GovernmentScheme(
         scheme_name=data.get('scheme_name'),
         scheme_name_hi=data.get('scheme_name_hi'),
         scheme_name_mr=data.get('scheme_name_mr'),
-        scheme_code=data.get('scheme_code'),
+        scheme_code=data.get('scheme_code') or f"SCH-{GovernmentScheme.query.count() + 101}",
         authority_level=data.get('authority_level', 'Central'),
         state_name=data.get('state_name', 'All India'),
         description=data.get('description', ''),
@@ -187,9 +196,9 @@ def create_scheme(current_user):
         eligibility_criteria=data.get('eligibility_criteria', ''),
         key_benefits=data.get('key_benefits', ''),
         required_documents=data.get('required_documents', ''),
-        official_portal_url=data.get('official_portal_url', ''),
+        official_portal_url=data.get('official_portal_url', 'https://beneficiary.nha.gov.in'),
         helpline_number=data.get('helpline_number', '14555'),
-        last_verified_date=data.get('last_verified_date', '2026-03-01'),
+        last_verified_date=data.get('last_verified_date', '2026-04-01'),
         is_active=bool(data.get('is_active', True))
     )
     db.session.add(scheme)
@@ -206,6 +215,80 @@ def create_scheme(current_user):
     db.session.add(log)
     db.session.commit()
     return jsonify({'message': 'Scheme created successfully', 'scheme': scheme.to_dict()}), 201
+
+
+@admin_bp.route('/insurance', methods=['GET', 'POST'])
+@admin_required
+def create_or_list_insurance(current_user):
+    if request.method == 'GET':
+        policies = InsuranceInfo.query.order_by(InsuranceInfo.id.asc()).all()
+        return jsonify({
+            'count': len(policies),
+            'insurance_policies': [p.to_dict() for p in policies]
+        }), 200
+
+    data = request.get_json() or {}
+    policy = InsuranceInfo(
+        provider_name=data.get('provider_name', 'Public Sector Health Insurer'),
+        policy_name=data.get('policy_name'),
+        policy_type=data.get('policy_type', 'Health Insurance'),
+        coverage_amount=data.get('coverage_amount', 'Up to ₹5,00,000'),
+        key_benefits=data.get('key_benefits', ''),
+        common_exclusions=data.get('common_exclusions', ''),
+        claim_process_steps=data.get('claim_process_steps', ''),
+        official_link=data.get('official_link', 'https://irdai.gov.in'),
+        last_verified_date=data.get('last_verified_date', '2026-04-01')
+    )
+    db.session.add(policy)
+    db.session.commit()
+
+    log = AuditLog(
+        user_id=current_user.id,
+        action='INSURANCE_CREATED',
+        target_table='insurance_information',
+        record_id=policy.id,
+        ip_address=request.remote_addr,
+        details=f"Created insurance policy: {policy.policy_name}"
+    )
+    db.session.add(log)
+    db.session.commit()
+    return jsonify({'message': 'Insurance policy created successfully', 'policy': policy.to_dict()}), 201
+
+
+@admin_bp.route('/insurance/<int:insurance_id>', methods=['PUT', 'DELETE'])
+@admin_required
+def manage_insurance(current_user, insurance_id):
+    policy = InsuranceInfo.query.get_or_404(insurance_id)
+    if request.method == 'DELETE':
+        db.session.delete(policy)
+        log = AuditLog(
+            user_id=current_user.id,
+            action='INSURANCE_DELETED',
+            target_table='insurance_information',
+            record_id=insurance_id,
+            ip_address=request.remote_addr,
+            details=f"Deleted insurance policy id {insurance_id}"
+        )
+        db.session.add(log)
+        db.session.commit()
+        return jsonify({'message': 'Insurance policy deleted successfully'}), 200
+
+    data = request.get_json() or {}
+    for field in ['provider_name', 'policy_name', 'policy_type', 'coverage_amount',
+                  'key_benefits', 'common_exclusions', 'claim_process_steps', 'official_link', 'last_verified_date']:
+        if field in data:
+            setattr(policy, field, data[field])
+    log = AuditLog(
+        user_id=current_user.id,
+        action='INSURANCE_UPDATED',
+        target_table='insurance_information',
+        record_id=policy.id,
+        ip_address=request.remote_addr,
+        details=f"Updated insurance policy: {policy.policy_name}"
+    )
+    db.session.add(log)
+    db.session.commit()
+    return jsonify({'message': 'Insurance policy updated successfully', 'policy': policy.to_dict()}), 200
 
 
 @admin_bp.route('/schemes/<int:scheme_id>', methods=['PUT', 'DELETE'])

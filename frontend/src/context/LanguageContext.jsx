@@ -382,8 +382,14 @@ export const LanguageProvider = ({ children }) => {
     return langDict[key] || translations.en[key] || key;
   };
 
+  const tr = (enText, hiText, mrText) => {
+    if (language === 'hi') return hiText || enText;
+    if (language === 'mr') return mrText || enText;
+    return enText;
+  };
+
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
+    <LanguageContext.Provider value={{ language, setLanguage, t, tr }}>
       {children}
     </LanguageContext.Provider>
   );

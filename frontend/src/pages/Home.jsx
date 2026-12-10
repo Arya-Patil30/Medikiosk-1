@@ -12,7 +12,7 @@ import { useLanguage } from '../context/LanguageContext';
 export default function Home() {
   const [searchQuery, setSearchQuery] = useState('');
   const { user, isAdmin } = useAuth();
-  const { language, t } = useLanguage();
+  const { language, t, tr } = useLanguage();
   const navigate = useNavigate();
 
   const handleSearch = (e) => {
@@ -166,6 +166,20 @@ export default function Home() {
       color: 'bg-rose-600',
       badge: 'Live Map & 24x7',
       badgeColor: 'bg-rose-50 text-rose-700 border-rose-200'
+    },
+    {
+      id: 'schemes',
+      title: 'Govt Schemes, Insurance & Golden Card',
+      title_mr: 'शासकीय योजना, विमा व गोल्डन कार्ड',
+      title_hi: 'सरकारी योजनाएं, बीमा व गोल्डन कार्ड',
+      desc: 'PM-JAY & MJPJAY ₹5L Golden Card, 70+ Vaya Vandana, ABHA ID, and IRDAI claim guides.',
+      desc_mr: 'आयुष्मान व महात्मा फुले ₹५ लाख गोल्डन कार्ड, ७०+ वय वंदना, आभा कार्ड व आरोग्य विमा.',
+      desc_hi: 'आयुष्मान ₹5 लाख गोल्डन कार्ड, 70+ वय वंदना, आभा आईडी और स्वास्थ्य बीमा क्लेम गाइड।',
+      link: '/schemes',
+      icon: Shield,
+      color: 'bg-emerald-700',
+      badge: 'Golden Card & ₹5L Cover',
+      badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200'
     }
   ];
 
@@ -179,17 +193,19 @@ export default function Home() {
           <div className="space-y-3 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-xs font-bold border border-sky-100">
               <Sparkles className="w-3.5 h-3.5 text-sky-600" />
-              <span>Smart Rural & Urban Healthcare Platform &bull; Sangli District</span>
+              <span>{tr('Smart Rural & Urban Healthcare Platform • Sangli District', 'स्मार्ट ग्रामीण व शहरी स्वास्थ्य मंच • सांगली जिला', 'स्मार्ट ग्रामीण व शहरी आरोग्य मंच • सांगली जिल्हा')}</span>
             </div>
 
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight leading-tight">
-              AI Medical Report Analysis & 3D Human Anatomy
+              {tr('AI Medical Report Analysis & 3D Human Anatomy', 'AI मेडिकल रिपोर्ट विश्लेषण और 3D मानव शरीर रचना', 'AI वैद्यकीय अहवाल विश्लेषण व 3D मानवी शरीर रचना')}
             </h1>
 
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              Upload any medical report (X-Ray, MRI, CT, Blood Test, ECG, Ultrasound) to get plain-language
-              clinical explanations, explore the affected organs in interactive 3D, and connect directly
-              with certified doctors in <strong>Sangli, Tasgaon, and Budhgaon</strong>.
+              {tr(
+                <>Upload any medical report (X-Ray, MRI, CT, Blood Test, ECG, Ultrasound) to get plain-language clinical explanations, explore the affected organs in interactive 3D, and connect directly with certified doctors in <strong>Sangli, Tasgaon, and Budhgaon</strong>.</>,
+                <>कोई भी मेडिकल रिपोर्ट (एक्स-रे, एमआरआई, सीटी, ब्लड टेस्ट, ईसीजी, अल्ट्रासाउंड) अपलोड करें, सरल भाषा में निष्कर्ष जानें, 3D में प्रभावित अंग देखें और <strong>सांगली, तासगांव व बुधगांव</strong> के विशेषज्ञ डॉक्टरों से जुड़ें।</>,
+                <>कोणताही वैद्यकीय अहवाल (एक्स-रे, MRI, CT, रक्त तपासणी, ECG, सोनोग्राफी) अपलोड करा, सोप्या भाषेत अर्थ जाणून घ्या, 3D मध्ये अवयव पहा आणि <strong>सांगली, तासगाव व बुधगाव</strong> मधील तज्ज्ञ डॉक्टरांशी संपर्क साधा.</>
+              )}
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -198,7 +214,7 @@ export default function Home() {
                 className="px-6 py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm flex items-center gap-2 shadow-md shadow-sky-600/30 transition-all"
               >
                 <Upload className="w-4 h-4" />
-                <span>Upload Report for Analysis</span>
+                <span>{tr('Upload Report for Analysis', 'रिपोर्ट जांच के लिए अपलोड करें', 'तपासणीसाठी अहवाल अपलोड करा')}</span>
               </Link>
 
               <Link
@@ -206,7 +222,7 @@ export default function Home() {
                 className="px-6 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm flex items-center gap-2 transition-all border border-slate-200"
               >
                 <Activity className="w-4 h-4 text-sky-600" />
-                <span>Explore 3D Human Anatomy</span>
+                <span>{tr('Explore 3D Human Anatomy', '3D मानव शरीर रचना देखें', '3D मानवी शरीर रचना पहा')}</span>
               </Link>
             </div>
           </div>
@@ -219,21 +235,25 @@ export default function Home() {
               </div>
               <div>
                 <span className="text-[11px] font-black text-red-600 uppercase tracking-wider block">
-                  Emergency Medical Helpline
+                  {tr('Emergency Medical Helpline', 'आपातकालीन चिकित्सा हेल्पलाइन', 'तातडीची वैद्यकीय मदत सेवा')}
                 </span>
                 <span className="text-xl font-black text-red-800">108 / 112</span>
               </div>
             </div>
 
             <p className="text-xs text-red-900 leading-relaxed">
-              Immediate 24x7 ambulance dispatch for Sangli, Miraj, Tasgaon, and Budhgaon. Completely toll-free.
+              {tr(
+                'Immediate 24x7 ambulance dispatch for Sangli, Miraj, Tasgaon, and Budhgaon. Completely toll-free.',
+                'सांगली, मिरज, तासगांव और बुधगांव के लिए 24x7 त्वरित एम्बुलेंस सेवा। पूरी तरह टोल-फ्री।',
+                'सांगली, मिरज, तासगाव आणि बुधगावसाठी २४x७ तात्काळ रुग्णवाहिका सेवा. पूर्णपणे टोल-फ्री.'
+              )}
             </p>
 
             <a
               href="tel:108"
               className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-xs"
             >
-              <span>Call 108 Ambulance</span>
+              <span>{tr('Call 108 Ambulance', '108 एम्बुलेंस कॉल करें', '१०८ रुग्णवाहिकेला कॉल करा')}</span>
             </a>
           </div>
         </div>
@@ -273,10 +293,10 @@ export default function Home() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Complete Healthcare Modules
+              {tr('Complete Healthcare Modules', 'संपूर्ण स्वास्थ्य सेवाएं', 'संपूर्ण आरोग्य सेवा')}
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              Access all 8 core services with intuitive touch navigation and instant response.
+              {tr('Access all core services with intuitive touch navigation and instant response.', 'आसान स्पर्श नेविगेशन के साथ सभी प्रमुख स्वास्थ्य सेवाओं का उपयोग करें।', 'सोप्या टच नेव्हिगेशनद्वारे सर्व मुख्य आरोग्य सेवांचा लाभ घ्या.')}
             </p>
           </div>
         </div>
@@ -314,7 +334,7 @@ export default function Home() {
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-sky-600 group-hover:text-sky-700">
-                  <span>Open Service</span>
+                  <span>{tr('Open Service', 'सेवा खोलें', 'सेवा उघडा')}</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </div>
               </Link>
@@ -329,43 +349,43 @@ export default function Home() {
           <div>
             <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
               <MapPin className="w-5 h-5 text-teal-600" />
-              <span>Sangli District Healthcare Centers & Emergency Services</span>
+              <span>{tr('Sangli District Healthcare Centers & Emergency Services', 'सांगली जिला स्वास्थ्य केंद्र और आपातकालीन सेवाएं', 'सांगली जिल्हा आरोग्य केंद्रे व तातडीच्या सेवा')}</span>
             </h3>
             <p className="text-xs text-slate-500">
-              Verified key facilities located in Sangli City, Tasgaon, and Budhgaon.
+              {tr('Verified key facilities located in Sangli City, Tasgaon, and Budhgaon.', 'सांगली शहर, तासगांव और बुधगांव में स्थित सत्यापित स्वास्थ्य केंद्र।', 'सांगली शहर, तासगाव आणि बुधगाव येथील प्रमाणित आरोग्य केंद्रे.')}
             </p>
           </div>
           <Link
             to="/facilities"
             className="text-xs font-bold text-teal-600 hover:underline shrink-0"
           >
-            View all 9 facilities on map &rarr;
+            {tr('View all facilities on map →', 'मानचित्र पर सभी केंद्र देखें →', 'नकाशावर सर्व केंद्रे पहा →')}
           </Link>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
             <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-rose-100 text-rose-800">
-              Sangli City &bull; 24x7 Emergency
+              {tr('Sangli City • 24x7 Emergency', 'सांगली शहर • 24x7 आपातकाल', 'सांगली शहर • २४x७ आणीबाणी')}
             </span>
-            <h4 className="text-sm font-bold text-slate-900">Government Medical College & Civil Hospital</h4>
-            <p className="text-xs text-slate-500">Rajwada Chowk, Sangli &bull; 108 Emergency Ward</p>
+            <h4 className="text-sm font-bold text-slate-900">{tr('Government Medical College & Civil Hospital', 'सरकारी मेडिकल कॉलेज व सिविल अस्पताल', 'शासकीय वैद्यकीय महाविद्यालय व सिव्हिल हॉस्पिटल')}</h4>
+            <p className="text-xs text-slate-500">{tr('Rajwada Chowk, Sangli • 108 Emergency Ward', 'राजवाड़ा चौक, सांगली • 108 आपातकालीन वार्ड', 'राजवाडा चौक, सांगली • १०८ आपत्कालीन विभाग')}</p>
           </div>
 
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
             <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-teal-100 text-teal-800">
-              Tasgaon Taluka
+              {tr('Tasgaon Taluka', 'तासगांव तालुका', 'तासगाव तालुका')}
             </span>
-            <h4 className="text-sm font-bold text-slate-900">Sub-District Hospital (SDH) Tasgaon</h4>
-            <p className="text-xs text-slate-500">Station Road, Tasgaon &bull; Maternity & Trauma</p>
+            <h4 className="text-sm font-bold text-slate-900">{tr('Sub-District Hospital (SDH) Tasgaon', 'उप-जिला अस्पताल (SDH) तासगांव', 'उपजिल्हा रुग्णालय (SDH) तासगाव')}</h4>
+            <p className="text-xs text-slate-500">{tr('Station Road, Tasgaon • Maternity & Trauma', 'स्टेशन रोड, तासगांव • मातृत्व एवं ट्रॉमा', 'स्टेशन रोड, तासगाव • प्रसूती व ट्रॉमा केंद्र')}</p>
           </div>
 
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
             <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-sky-100 text-sky-800">
-              Budhgaon
+              {tr('Budhgaon', 'बुधगांव', 'बुधगाव')}
             </span>
-            <h4 className="text-sm font-bold text-slate-900">Primary Health Center (PHC) Budhgaon</h4>
-            <p className="text-xs text-slate-500">Near Bus Stand, Budhgaon &bull; Immunization & OPD</p>
+            <h4 className="text-sm font-bold text-slate-900">{tr('Primary Health Center (PHC) Budhgaon', 'प्राथमिक स्वास्थ्य केंद्र (PHC) बुधगांव', 'प्राथमिक आरोग्य केंद्र (PHC) बुधगाव')}</h4>
+            <p className="text-xs text-slate-500">{tr('Near Bus Stand, Budhgaon • Immunization & OPD', 'बस स्टैंड के पास, बुधगांव • टीकाकरण व ओपीडी', 'बस स्टँड जवळ, बुधगाव • लसीकरण व OPD')}</p>
           </div>
         </div>
       </div>

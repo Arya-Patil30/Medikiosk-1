@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import {
   Users, Building2, Calendar, FileText, ShieldAlert,
   BarChart3, Activity, Clock, Plus, CheckCircle, XCircle, ShieldCheck,
-  Search, Filter, Upload, Database, AlertTriangle, Eye, Sparkles, X, ChevronRight, User
+  Search, Filter, Upload, Database, AlertTriangle, Eye, Sparkles, X, ChevronRight, User,
+  Shield, ExternalLink, Copy, CreditCard, BookOpen, Check, Phone, Edit3, Trash2
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell
@@ -57,6 +58,60 @@ export default function AdminDashboard() {
     phone: '',
     services_summary: ''
   });
+
+  // Schemes, Insurance & Golden Card Admin State
+  const [adminSchemes, setAdminSchemes] = useState([]);
+  const [adminInsurances, setAdminInsurances] = useState([]);
+  const [goldenCardInfo, setGoldenCardInfo] = useState(null);
+  const [schemesSubTab, setSchemesSubTab] = useState('schemes'); // 'schemes' | 'insurance' | 'golden_card'
+  const [schemeSearch, setSchemeSearch] = useState('');
+  const [selectedDossier, setSelectedDossier] = useState(null);
+  const [copiedUrl, setCopiedUrl] = useState('');
+
+  const [schemeModalOpen, setSchemeModalOpen] = useState(false);
+  const [editingSchemeId, setEditingSchemeId] = useState(null);
+  const [schemeForm, setSchemeForm] = useState({
+    scheme_name: '',
+    scheme_code: '',
+    authority_level: 'Central',
+    state_name: 'All India',
+    description: '',
+    eligibility_criteria: '',
+    key_benefits: '',
+    required_documents: '',
+    official_portal_url: 'https://beneficiary.nha.gov.in',
+    helpline_number: '14555',
+    is_active: true
+  });
+
+  const [insuranceModalOpen, setInsuranceModalOpen] = useState(false);
+  const [editingInsuranceId, setEditingInsuranceId] = useState(null);
+  const [insuranceForm, setInsuranceForm] = useState({
+    provider_name: '',
+    policy_name: '',
+    policy_type: 'Health Insurance',
+    coverage_amount: '₹5,00,000',
+    key_benefits: '',
+    common_exclusions: '',
+    claim_process_steps: '',
+    official_link: 'https://irdai.gov.in'
+  });
+
+  const normalizePortalUrl = (raw) => {
+    if (!raw || typeof raw !== 'string') return 'https://beneficiary.nha.gov.in';
+    const trimmed = raw.trim();
+    if (!trimmed) return 'https://beneficiary.nha.gov.in';
+    return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  };
+
+  const handleCopyUrl = (url) => {
+    const clean = normalizePortalUrl(url);
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(clean).catch(() => {});
+    }
+    setCopiedUrl(clean);
+    setTimeout(() => setCopiedUrl(''), 2000);
+  };
 
   const clinicalScenarios = [
     {
@@ -138,6 +193,25 @@ export default function AdminDashboard() {
         if (ptsData.patients && ptsData.patients.length > 0 && !targetPatientId) {
           setTargetPatientId(ptsData.patients[0].id.toString());
         }
+      }
+
+      // 4. Fetch All Schemes, Insurance & Golden Card Reference
+      const [schRes, insRes, gcRes] = await Promise.all([
+        fetch('/api/admin/schemes', { headers }),
+        fetch('/api/admin/insurance', { headers }),
+        fetch('/api/golden-card')
+      ]);
+      if (schRes.ok) {
+        const schData = await schRes.json();
+        setAdminSchemes(schData.schemes || []);
+      }
+      if (insRes.ok) {
+        const insData = await insRes.json();
+        setAdminInsurances(insData.insurance_policies || []);
+      }
+      if (gcRes.ok) {
+        const gcData = await gcRes.json();
+        setGoldenCardInfo(gcData);
       }
     } catch (err) {
       console.error('Failed to load admin data:', err);
@@ -286,6 +360,159 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleToggleSchemeActive = async (scheme) => {
+    try {
+      const res = await fetch(`/api/admin/schemes/${scheme.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ is_active: !scheme.is_active })
+      });
+      if (res.ok) {
+        loadDashboardData();
+      }
+    } catch (err) {
+      console.error('Toggle scheme failed:', err);
+    }
+  };
+
+  const handleOpenAddScheme = () => {
+    setEditingSchemeId(null);
+    setSchemeForm({
+      scheme_name: '',
+      scheme_code: '',
+      authority_level: 'Central',
+      state_name: 'All India',
+      description: '',
+      eligibility_criteria: '',
+      key_benefits: '',
+      required_documents: '',
+      official_portal_url: 'https://beneficiary.nha.gov.in',
+      helpline_number: '14555',
+      is_active: true
+    });
+    setSchemeModalOpen(true);
+  };
+
+  const handleOpenEditScheme = (scheme) => {
+    setEditingSchemeId(scheme.id);
+    setSchemeForm({
+      scheme_name: scheme.scheme_name || '',
+      scheme_code: scheme.scheme_code || '',
+      authority_level: scheme.authority_level || 'Central',
+      state_name: scheme.state_name || 'All India',
+      description: scheme.description || '',
+      eligibility_criteria: scheme.eligibility_criteria || '',
+      key_benefits: scheme.key_benefits || '',
+      required_documents: scheme.required_documents || '',
+      official_portal_url: scheme.official_portal_url || 'https://beneficiary.nha.gov.in',
+      helpline_number: scheme.helpline_number || '14555',
+      is_active: scheme.is_active !== false
+    });
+    setSchemeModalOpen(true);
+  };
+
+  const handleSaveScheme = async (e) => {
+    e.preventDefault();
+    try {
+      const url = editingSchemeId ? `/api/admin/schemes/${editingSchemeId}` : '/api/admin/schemes';
+      const method = editingSchemeId ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          ...schemeForm,
+          official_portal_url: normalizePortalUrl(schemeForm.official_portal_url)
+        })
+      });
+      if (res.ok) {
+        setSchemeModalOpen(false);
+        loadDashboardData();
+      } else {
+        const d = await res.json();
+        alert(d.error || 'Failed to save scheme');
+      }
+    } catch (err) {
+      alert('Failed to save scheme.');
+    }
+  };
+
+  const handleOpenAddInsurance = () => {
+    setEditingInsuranceId(null);
+    setInsuranceForm({
+      provider_name: '',
+      policy_name: '',
+      policy_type: 'Health Insurance',
+      coverage_amount: '₹5,00,000',
+      key_benefits: '',
+      common_exclusions: '',
+      claim_process_steps: '',
+      official_link: 'https://irdai.gov.in'
+    });
+    setInsuranceModalOpen(true);
+  };
+
+  const handleOpenEditInsurance = (pol) => {
+    setEditingInsuranceId(pol.id);
+    setInsuranceForm({
+      provider_name: pol.provider_name || '',
+      policy_name: pol.policy_name || '',
+      policy_type: pol.policy_type || 'Health Insurance',
+      coverage_amount: pol.coverage_amount || '₹5,00,000',
+      key_benefits: pol.key_benefits || '',
+      common_exclusions: pol.common_exclusions || '',
+      claim_process_steps: pol.claim_process_steps || '',
+      official_link: pol.official_link || 'https://irdai.gov.in'
+    });
+    setInsuranceModalOpen(true);
+  };
+
+  const handleSaveInsurance = async (e) => {
+    e.preventDefault();
+    try {
+      const url = editingInsuranceId ? `/api/admin/insurance/${editingInsuranceId}` : '/api/admin/insurance';
+      const method = editingInsuranceId ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          ...insuranceForm,
+          official_link: normalizePortalUrl(insuranceForm.official_link)
+        })
+      });
+      if (res.ok) {
+        setInsuranceModalOpen(false);
+        loadDashboardData();
+      } else {
+        const d = await res.json();
+        alert(d.error || 'Failed to save insurance policy');
+      }
+    } catch (err) {
+      alert('Failed to save insurance policy.');
+    }
+  };
+
+  const handleDeleteInsurance = async (id) => {
+    if (!window.confirm('Remove this insurance guide from the platform?')) return;
+    try {
+      const res = await fetch(`/api/admin/insurance/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) loadDashboardData();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const chartData = stats ? [
     { name: 'Users', count: stats.total_users, fill: '#7c3aed' },
     { name: 'Patients', count: stats.total_patients, fill: '#0284c7' },
@@ -312,7 +539,15 @@ export default function AdminDashboard() {
         <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
           <AdminPortalLogo size="lg" />
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setActiveTab('schemes_insurance')}
+              className="flex items-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 transition-all shrink-0"
+            >
+              <Shield className="w-4 h-4" />
+              <span>Schemes, Insurance &amp; Golden Card</span>
+            </button>
+
             <button
               onClick={() => {
                 setActiveTab('load_data');
@@ -360,6 +595,16 @@ export default function AdminDashboard() {
               <span className="text-[11px] text-slate-500 font-bold block">OCR Lab Reports</span>
               <span className="text-xl font-black text-emerald-700 mt-0.5 block">{stats.total_reports}</span>
             </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('schemes_insurance')}
+              className="bg-gradient-to-br from-emerald-50 to-amber-50 p-3.5 rounded-2xl border border-emerald-200 shadow-xs text-left hover:border-emerald-400 transition-all"
+            >
+              <span className="text-[11px] text-emerald-800 font-bold block">Schemes &amp; Insurance</span>
+              <span className="text-xl font-black text-emerald-900 mt-0.5 block">
+                {adminSchemes.length || stats.total_schemes} + {adminInsurances.length || stats.total_insurance || 0}
+              </span>
+            </button>
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
               <span className="text-[11px] text-slate-500 font-bold block">Critical Triage</span>
               <span className="text-xl font-black text-rose-700 mt-0.5 block">{patientStats.critical_count || 0}</span>
@@ -368,7 +613,7 @@ export default function AdminDashboard() {
         )}
 
         {/* Tab Toggle Navigation */}
-        <div className="flex items-center gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl overflow-x-auto w-full sm:w-fit">
+        <div className="flex items-center gap-1.5 bg-slate-200/70 p-1.5 rounded-2xl overflow-x-auto w-full">
           <button
             onClick={() => setActiveTab('patients')}
             className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
@@ -377,6 +622,16 @@ export default function AdminDashboard() {
           >
             <Users className="w-4 h-4 text-sky-600" />
             <span>Enrolled Patients & Urgency ({enrolledPatients.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('schemes_insurance')}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              activeTab === 'schemes_insurance' ? 'bg-white text-emerald-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Shield className="w-4 h-4 text-emerald-600" />
+            <span>Schemes, Insurance &amp; Golden Card ({adminSchemes.length + adminInsurances.length})</span>
           </button>
 
           <button
@@ -879,6 +1134,352 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+
+        {/* TAB 6: Schemes, Insurance & Golden Card Console */}
+        {activeTab === 'schemes_insurance' && (
+          <div className="space-y-6">
+            {/* Control Header Bar */}
+            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold mb-1">
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>Verified Welfare, Cashless Insurance &amp; Golden Card Hub</span>
+                </div>
+                <h2 className="text-xl font-black text-slate-900">
+                  Manage Healthcare Schemes, Insurance Policies &amp; Official Portals
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Every scheme &amp; policy provides both a direct external government link AND a guaranteed in-app Offline Official Dossier (in case a portal is slow or unreachable).
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  to={`/schemes?tab=${schemesSubTab}`}
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-colors"
+                >
+                  <Eye className="w-3.5 h-3.5 text-sky-600" />
+                  <span>Open Patient View (/schemes)</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleOpenAddScheme}
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Scheme</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenAddInsurance}
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Insurance</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Sub-tabs & Search */}
+            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setSchemesSubTab('schemes')}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
+                    schemesSubTab === 'schemes' ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Government Schemes ({adminSchemes.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSchemesSubTab('insurance')}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
+                    schemesSubTab === 'insurance' ? 'bg-white text-sky-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Insurance Policies ({adminInsurances.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSchemesSubTab('golden_card')}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all ${
+                    schemesSubTab === 'golden_card'
+                      ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-xs'
+                      : 'text-amber-700 hover:bg-amber-50'
+                  }`}
+                >
+                  <CreditCard className="w-3.5 h-3.5" />
+                  <span>Ayushman Golden Card Guide</span>
+                </button>
+              </div>
+
+              {schemesSubTab !== 'golden_card' && (
+                <div className="relative w-full md:w-80">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={schemeSearch}
+                    onChange={(e) => setSchemeSearch(e.target.value)}
+                    placeholder="Search scheme, code, or policy..."
+                    className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Sub-tab A: Schemes */}
+            {schemesSubTab === 'schemes' && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {adminSchemes
+                  .filter(s => !schemeSearch ||
+                    (s.scheme_name || '').toLowerCase().includes(schemeSearch.toLowerCase()) ||
+                    (s.scheme_code || '').toLowerCase().includes(schemeSearch.toLowerCase()) ||
+                    (s.description || '').toLowerCase().includes(schemeSearch.toLowerCase())
+                  )
+                  .map((s) => {
+                    const safeUrl = normalizePortalUrl(s.official_portal_url);
+                    return (
+                      <div key={s.id} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col justify-between space-y-4">
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
+                                s.authority_level === 'Central' ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'
+                              }`}>
+                                {s.authority_level} &bull; {s.state_name}
+                              </span>
+                              <span className="text-[11px] font-bold text-slate-500">{s.scheme_code}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSchemeActive(s)}
+                              className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${
+                                s.is_active
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-slate-100 text-slate-500 border-slate-200'
+                              }`}
+                            >
+                              {s.is_active ? 'Active' : 'Hidden'}
+                            </button>
+                          </div>
+
+                          <h3 className="font-black text-base text-slate-900">{s.scheme_name}</h3>
+                          <p className="text-xs text-slate-600 line-clamp-2">{s.description}</p>
+
+                          <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-[11px] space-y-1">
+                            <p><strong className="text-slate-700">Benefits:</strong> {s.key_benefits}</p>
+                            <p><strong className="text-slate-700">Helpline:</strong> <a href={`tel:${s.helpline_number}`} className="text-emerald-700 font-bold hover:underline">{s.helpline_number}</a></p>
+                            <p className="truncate"><strong className="text-slate-700">Portal URL:</strong> <span className="text-sky-700">{safeUrl}</span></p>
+                          </div>
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDossier({ type: 'scheme', data: s, safeUrl })}
+                              className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-xl text-[11px] font-bold flex items-center gap-1"
+                            >
+                              <BookOpen className="w-3.5 h-3.5" />
+                              <span>In-App Guide</span>
+                            </button>
+                            <a
+                              href={safeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-bold flex items-center gap-1"
+                            >
+                              <span>Open Portal</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyUrl(safeUrl)}
+                              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[11px] font-bold flex items-center gap-1"
+                              title="Copy Portal Link"
+                            >
+                              {copiedUrl === safeUrl ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                              <span>{copiedUrl === safeUrl ? 'Copied' : 'Copy'}</span>
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditScheme(s)}
+                            className="px-2.5 py-1.5 text-purple-700 hover:bg-purple-50 rounded-xl text-[11px] font-bold flex items-center gap-1"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+
+            {/* Sub-tab B: Insurance Policies */}
+            {schemesSubTab === 'insurance' && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {adminInsurances
+                  .filter(ins => !schemeSearch ||
+                    (ins.policy_name || '').toLowerCase().includes(schemeSearch.toLowerCase()) ||
+                    (ins.provider_name || '').toLowerCase().includes(schemeSearch.toLowerCase()) ||
+                    (ins.key_benefits || '').toLowerCase().includes(schemeSearch.toLowerCase())
+                  )
+                  .map((ins) => {
+                    const safeUrl = normalizePortalUrl(ins.official_link);
+                    return (
+                      <div key={ins.id} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col justify-between space-y-4">
+                        <div className="space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700">
+                                {ins.policy_type}
+                              </span>
+                              <h3 className="font-black text-base text-slate-900 mt-1">{ins.policy_name}</h3>
+                              <p className="text-[11px] text-slate-500">{ins.provider_name}</p>
+                            </div>
+                            <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl shrink-0">
+                              {ins.coverage_amount}
+                            </span>
+                          </div>
+
+                          <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-[11px] space-y-1">
+                            <p><strong className="text-slate-700">Inclusions:</strong> {ins.key_benefits}</p>
+                            <p><strong className="text-slate-700">Claim Steps:</strong> {ins.claim_process_steps}</p>
+                            <p className="truncate"><strong className="text-slate-700">Regulatory URL:</strong> <span className="text-sky-700">{safeUrl}</span></p>
+                          </div>
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedDossier({ type: 'insurance', data: ins, safeUrl })}
+                              className="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 rounded-xl text-[11px] font-bold flex items-center gap-1"
+                            >
+                              <BookOpen className="w-3.5 h-3.5" />
+                              <span>In-App Claims Guide</span>
+                            </button>
+                            <a
+                              href={safeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-[11px] font-bold flex items-center gap-1"
+                            >
+                              <span>Open Official Link</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyUrl(safeUrl)}
+                              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[11px] font-bold flex items-center gap-1"
+                            >
+                              {copiedUrl === safeUrl ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                              <span>{copiedUrl === safeUrl ? 'Copied' : 'Copy'}</span>
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditInsurance(ins)}
+                              className="p-1.5 text-purple-700 hover:bg-purple-50 rounded-lg"
+                              title="Edit Policy"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteInsurance(ins.id)}
+                              className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"
+                              title="Delete Policy"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+
+            {/* Sub-tab C: Golden Card Info Hub */}
+            {schemesSubTab === 'golden_card' && goldenCardInfo && (
+              <div className="space-y-5">
+                <div className="bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 text-slate-950 rounded-3xl p-6 sm:p-8 shadow-lg">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/15 text-slate-950 text-[11px] font-black uppercase">
+                        <CreditCard className="w-3.5 h-3.5" />
+                        <span>PM-JAY + MJPJAY + Vaya Vandana 70+</span>
+                      </span>
+                      <h3 className="text-2xl font-black mt-2">{goldenCardInfo.title}</h3>
+                      <p className="text-sm font-bold text-slate-900/90 mt-1">{goldenCardInfo.coverage_limit}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {goldenCardInfo.official_portals?.map((p, idx) => (
+                        <a
+                          key={idx}
+                          href={normalizePortalUrl(p.url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3.5 py-2 bg-slate-950 text-amber-300 hover:bg-slate-900 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+                        >
+                          <span>{p.label}</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
+                    <h4 className="font-black text-sm text-slate-900">4-Step Golden Card Application &amp; e-KYC</h4>
+                    <div className="space-y-2.5">
+                      {goldenCardInfo.steps_to_apply?.map((st) => (
+                        <div key={st.step} className="p-3 bg-amber-50/70 rounded-xl border border-amber-200/70 text-xs">
+                          <p className="font-bold text-amber-950">Step {st.step}: {st.title}</p>
+                          <p className="text-slate-700 mt-0.5">{st.desc}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="bg-white rounded-2xl p-5 border border-slate-200 space-y-2">
+                      <h4 className="font-black text-sm text-slate-900">Who Qualifies &amp; Required Documents</h4>
+                      <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
+                        {goldenCardInfo.eligibility_groups?.map((g, i) => <li key={i}>{g}</li>)}
+                      </ul>
+                      <div className="pt-2 border-t border-slate-100">
+                        <p className="text-[11px] font-black uppercase text-slate-500 mb-1">Documents Needed</p>
+                        <ul className="list-disc pl-4 space-y-0.5 text-xs text-slate-700">
+                          {goldenCardInfo.required_documents?.map((d, i) => <li key={i}>{d}</li>)}
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div className="bg-white rounded-2xl p-5 border border-slate-200 space-y-2">
+                      <h4 className="font-black text-sm text-slate-900">Empaneled Golden Card Desks (Sangli Region)</h4>
+                      <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
+                        {goldenCardInfo.local_kiosk_desks?.map((desk, i) => <li key={i}>{desk}</li>)}
+                      </ul>
+                      <p className="text-xs font-bold text-emerald-700 pt-1">
+                        Toll-Free Helplines: {goldenCardInfo.helplines?.join(' • ')}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Patient History Modal */}
@@ -1066,6 +1667,205 @@ export default function AdminDashboard() {
               >
                 Save Facility
               </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* In-App Official Dossier & Offline Portal Fallback Modal */}
+      {selectedDossier && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-emerald-50/70">
+              <div>
+                <span className="text-[10px] font-black uppercase text-emerald-700 tracking-wider">
+                  {selectedDossier.type === 'scheme' ? 'Government Scheme Official Dossier' : 'Health Insurance Claim Guide'}
+                </span>
+                <h3 className="font-black text-base text-slate-900">
+                  {selectedDossier.type === 'scheme' ? selectedDossier.data.scheme_name : selectedDossier.data.policy_name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDossier(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+              {selectedDossier.type === 'scheme' ? (
+                <>
+                  <p className="text-slate-700 leading-relaxed">{selectedDossier.data.description}</p>
+                  <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                    <h4 className="font-black text-emerald-900 mb-1">Coverage &amp; Key Benefits</h4>
+                    <p className="text-slate-700 leading-relaxed">{selectedDossier.data.key_benefits}</p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
+                    <h4 className="font-black text-sky-900 mb-1">Eligibility Criteria</h4>
+                    <p className="text-slate-700 leading-relaxed">{selectedDossier.data.eligibility_criteria}</p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+                    <h4 className="font-black text-amber-900 mb-1">Required Documents &amp; Desk Procedure</h4>
+                    <p className="text-slate-700 leading-relaxed">{selectedDossier.data.required_documents}</p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="font-bold text-slate-700">Provider: {selectedDossier.data.provider_name} &bull; Cover: {selectedDossier.data.coverage_amount}</p>
+                  <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                    <h4 className="font-black text-emerald-900 mb-1">Key Inclusions</h4>
+                    <p className="text-slate-700 leading-relaxed">{selectedDossier.data.key_benefits}</p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200">
+                    <h4 className="font-black text-rose-900 mb-1">Common Exclusions</h4>
+                    <p className="text-slate-700 leading-relaxed">{selectedDossier.data.common_exclusions}</p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
+                    <h4 className="font-black text-sky-900 mb-1">Step-by-Step Cashless &amp; Reimbursement Claim</h4>
+                    <p className="text-slate-700 leading-relaxed">{selectedDossier.data.claim_process_steps}</p>
+                  </div>
+                </>
+              )}
+
+              <div className="p-3.5 rounded-2xl bg-slate-100 border border-slate-200 space-y-2">
+                <p className="font-bold text-slate-800">Official Portal &amp; Fallback Access</p>
+                <p className="text-[11px] text-slate-600">
+                  Direct Link: <span className="font-mono text-sky-700 break-all">{selectedDossier.safeUrl}</span>
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <a
+                    href={selectedDossier.safeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl inline-flex items-center gap-1.5"
+                  >
+                    <span>Open External Government Portal</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyUrl(selectedDossier.safeUrl)}
+                    className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold rounded-xl inline-flex items-center gap-1.5"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>{copiedUrl === selectedDossier.safeUrl ? 'URL Copied!' : 'Copy URL'}</span>
+                  </button>
+                  {selectedDossier.type === 'scheme' && selectedDossier.data.helpline_number && (
+                    <a
+                      href={`tel:${selectedDossier.data.helpline_number}`}
+                      className="px-3.5 py-2 bg-amber-100 text-amber-900 font-bold rounded-xl inline-flex items-center gap-1.5"
+                    >
+                      <Phone className="w-3.5 h-3.5" />
+                      <span>Call {selectedDossier.data.helpline_number}</span>
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Government Scheme Modal */}
+      {schemeModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <form onSubmit={handleSaveScheme} className="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-3 text-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h3 className="font-black text-base text-slate-900">{editingSchemeId ? 'Edit Government Scheme' : 'Add Government Scheme'}</h3>
+              <button type="button" onClick={() => setSchemeModalOpen(false)} className="text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 block mb-1">Scheme Name</label>
+                <input type="text" required value={schemeForm.scheme_name} onChange={(e) => setSchemeForm({ ...schemeForm, scheme_name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Scheme Code</label>
+                <input type="text" required placeholder="e.g. PMJAY-STATE" value={schemeForm.scheme_code} onChange={(e) => setSchemeForm({ ...schemeForm, scheme_code: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Authority</label>
+                <select value={schemeForm.authority_level} onChange={(e) => setSchemeForm({ ...schemeForm, authority_level: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200">
+                  <option value="Central">Central</option>
+                  <option value="State">State</option>
+                </select>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Official Portal URL</label>
+                <input type="text" required value={schemeForm.official_portal_url} onChange={(e) => setSchemeForm({ ...schemeForm, official_portal_url: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Helpline Number</label>
+                <input type="text" value={schemeForm.helpline_number} onChange={(e) => setSchemeForm({ ...schemeForm, helpline_number: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 block mb-1">Description</label>
+                <textarea rows={2} required value={schemeForm.description} onChange={(e) => setSchemeForm({ ...schemeForm, description: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 block mb-1">Key Benefits &amp; Coverage</label>
+                <textarea rows={2} required value={schemeForm.key_benefits} onChange={(e) => setSchemeForm({ ...schemeForm, key_benefits: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 block mb-1">Eligibility Criteria</label>
+                <textarea rows={2} required value={schemeForm.eligibility_criteria} onChange={(e) => setSchemeForm({ ...schemeForm, eligibility_criteria: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 block mb-1">Required Documents</label>
+                <input type="text" required value={schemeForm.required_documents} onChange={(e) => setSchemeForm({ ...schemeForm, required_documents: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setSchemeModalOpen(false)} className="px-4 py-2 bg-slate-100 rounded-xl font-bold text-slate-700">Cancel</button>
+              <button type="submit" className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">Save Scheme</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Add / Edit Insurance Modal */}
+      {insuranceModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <form onSubmit={handleSaveInsurance} className="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-3 text-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <h3 className="font-black text-base text-slate-900">{editingInsuranceId ? 'Edit Insurance Guide' : 'Add Insurance Policy Guide'}</h3>
+              <button type="button" onClick={() => setInsuranceModalOpen(false)} className="text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 block mb-1">Policy Name</label>
+                <input type="text" required value={insuranceForm.policy_name} onChange={(e) => setInsuranceForm({ ...insuranceForm, policy_name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Provider / Authority</label>
+                <input type="text" required value={insuranceForm.provider_name} onChange={(e) => setInsuranceForm({ ...insuranceForm, provider_name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Coverage Amount</label>
+                <input type="text" required value={insuranceForm.coverage_amount} onChange={(e) => setInsuranceForm({ ...insuranceForm, coverage_amount: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 block mb-1">Official Regulatory / Policy URL</label>
+                <input type="text" required value={insuranceForm.official_link} onChange={(e) => setInsuranceForm({ ...insuranceForm, official_link: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 block mb-1">Key Benefits</label>
+                <textarea rows={2} required value={insuranceForm.key_benefits} onChange={(e) => setInsuranceForm({ ...insuranceForm, key_benefits: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 block mb-1">Common Exclusions</label>
+                <textarea rows={2} required value={insuranceForm.common_exclusions} onChange={(e) => setInsuranceForm({ ...insuranceForm, common_exclusions: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 block mb-1">Claim Process Steps</label>
+                <textarea rows={2} required value={insuranceForm.claim_process_steps} onChange={(e) => setInsuranceForm({ ...insuranceForm, claim_process_steps: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setInsuranceModalOpen(false)} className="px-4 py-2 bg-slate-100 rounded-xl font-bold text-slate-700">Cancel</button>
+              <button type="submit" className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold">Save Policy</button>
             </div>
           </form>
         </div>

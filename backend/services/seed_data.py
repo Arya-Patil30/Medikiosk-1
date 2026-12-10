@@ -776,128 +776,9 @@ def seed_database():
     db.session.add_all(diseases_data)
     db.session.commit()
 
-    # 5. Government Schemes
-    schemes_data = [
-        GovernmentScheme(
-            scheme_name='Ayushman Bharat - Pradhan Mantri Jan Arogya Yojana (PM-JAY)',
-            scheme_name_hi='आयुष्मान भारत - प्रधानमंत्री जन आरोग्य योजना (पीएम-जय)',
-            scheme_name_mr='आयुष्मान भारत - प्रधानमंत्री जन आरोग्य योजना (PM-JAY)',
-            scheme_code='PMJAY',
-            authority_level='Central',
-            state_name='All India',
-            description='World\'s largest government-funded healthcare assurance scheme offering cashless secondary and tertiary hospitalization cover across empaneled public and private hospitals nationwide.',
-            description_hi='देश भर के सूचीबद्ध सरकारी और निजी अस्पतालों में द्वितीयक और तृतीयक अस्पताल में भर्ती के लिए प्रति परिवार प्रति वर्ष ₹5 लाख का कैशलेस स्वास्थ्य कवर।',
-            description_mr='देशातील सर्व नोंदणीकृत शासकीय व खाजगी रुग्णालयांमध्ये दुय्यम व तृतीयक उपचारांसाठी प्रति कुटुंब दरवर्षी ₹५ लाखांपर्यंतचे कॅशलेस आरोग्य संरक्षण.',
-            eligibility_criteria='Families identified under Socio-Economic Caste Census (SECC 2011) rural/urban deprivation criteria, active RSBY card holders, or eligible beneficiary list checked via mobile number/Aadhaar on official portal.',
-            key_benefits='Up to ₹5,00,000 cashless hospitalization coverage per eligible family per year. Covers pre-existing conditions from Day 1, 3 days pre-hospitalization and 15 days post-hospitalization medications, diagnostics, ICU charges, and surgeries.',
-            required_documents='Aadhaar Card or Voter ID, Ration Card, Beneficiary Identification System (BIS) e-card or Ayushman Card generated at CSC or empaneled hospital helpdesk.',
-            official_portal_url='https://pmjay.gov.in',
-            helpline_number='14555 / 1800-111-565',
-            last_verified_date='2026-03-01',
-            is_active=True
-        ),
-        GovernmentScheme(
-            scheme_name='Mahatma Jyotirao Phule Jan Arogya Yojana (MJPJAY)',
-            scheme_name_hi='महात्मा ज्योतिराव फुले जन आरोग्य योजना (महाराष्ट्र)',
-            scheme_name_mr='महात्मा ज्योतिराव फुले जन आरोग्य योजना (MJPJAY)',
-            scheme_code='MJPJAY',
-            authority_level='State',
-            state_name='Maharashtra',
-            description='Flagship universal health assurance initiative by the Government of Maharashtra providing cashless inpatient treatment across 1356 medical and surgical procedures.',
-            description_hi='महाराष्ट्र सरकार की प्रमुख स्वास्थ्य योजना जिसके तहत पात्र परिवारों को सूचीबद्ध अस्पतालों में 1356 से अधिक बीमारियों व शल्यक्रियाओं के लिए ₹5 लाख तक का कैशलेस इलाज मिलता है।',
-            description_mr='महाराष्ट्र शासनाची महत्त्वाकांक्षी योजना. सर्व पिवळे, केशरी व अंत्योदय शिधापत्रिकाधारक कुटुंबांना दरवर्षी ₹५ लाखांपर्यंत १३५६ आजारांवर मोफत उपचार व शस्त्रक्रिया.',
-            eligibility_criteria='All residents of Maharashtra holding Yellow, Orange, or Antyodaya ration cards, Annapurna card holders, farmers from 14 distressed agricultural districts, and registered construction workers.',
-            key_benefits='Cashless medical care up to ₹5,00,000 per family per annum (extended universally in Maharashtra). Covers consultation, bed charges, nursing, medicines, pathology tests, operative charges, and post-discharge follow-up.',
-            required_documents='Valid Yellow/Orange/Antyodaya Ration Card, Aadhaar Card / Voter ID, Doctor\'s clinical referral note, passport photograph.',
-            official_portal_url='https://www.jeevandayee.gov.in',
-            helpline_number='1800-233-2200 / 155388',
-            last_verified_date='2026-03-01',
-            is_active=True
-        ),
-        GovernmentScheme(
-            scheme_name='Pradhan Mantri Surakshit Matritva Abhiyan (PMSMA)',
-            scheme_name_hi='प्रधानमंत्री सुरक्षित मातृत्व अभियान',
-            scheme_name_mr='प्रधानमंत्री सुरक्षित मातृत्व अभियान (PMSMA)',
-            scheme_code='PMSMA',
-            authority_level='Central',
-            state_name='All India',
-            description='Guarantees free, comprehensive, and quality antenatal checkups (ANC) to all pregnant women in their 2nd and 3rd trimesters on the 9th day of every single month.',
-            description_hi='प्रत्येक महीने की 9 तारीख को गर्भवती महिलाओं को दूसरी और तीसरी तिमाही में मुफ्त, गुणवत्तापूर्ण प्रसव पूर्व जांच (एएनसी) और अल्ट्रासाउंड सुनिश्चित करता है।',
-            description_mr='प्रत्येक महिन्याच्या ९ तारखेला सर्व गरोदर महिलांना शासकीय आरोग्य केंद्रात मोफत व दर्जेदार प्रसूतीपूर्व तपासणी, रक्त-लघवी चाचण्या व सोनोग्राफीची हमी.',
-            eligibility_criteria='All pregnant women residing in India during the 2nd and 3rd trimester of pregnancy, visiting public health facilities (PHC, CHC, District Hospital).',
-            key_benefits='Free clinical examinations, blood pressure and hemoglobin check, blood sugar screening, urine albumin test, ultrasound scan, iron-folic acid and calcium supplementation, high-risk pregnancy identification.',
-            required_documents='Mother and Child Protection (MCP) card, Aadhaar card or government photo ID.',
-            official_portal_url='https://pmsma.nhp.gov.in',
-            helpline_number='104 / 1800-180-1104',
-            last_verified_date='2026-03-01',
-            is_active=True
-        ),
-        GovernmentScheme(
-            scheme_name='Pradhan Mantri Bhartiya Janaushadhi Pariyojana (PMBJP)',
-            scheme_name_hi='प्रधानमंत्री भारतीय जनऔषधि परियोजना',
-            scheme_name_mr='प्रधानमंत्री भारतीय जनऔषधी योजना (PMBJP)',
-            scheme_code='PMBJP',
-            authority_level='Central',
-            state_name='All India',
-            description='Provides quality generic medicines, surgical items, and nutraceutical products at 50% to 90% cheaper prices compared to branded pharmaceutical equivalents.',
-            description_hi='ब्रांडेड दवाओं की तुलना में 50% से 90% कम कीमत पर उच्च गुणवत्ता वाली जेनेरिक दवाएं और सर्जिकल उपकरण जनऔषधि केंद्रों पर उपलब्ध कराना।',
-            description_mr='सर्वसामान्यांना परवडणाऱ्या दरात उच्च दर्जाची जेनेरिक औषधे उपलब्ध करून देणे. नामांकित ब्रँडेड औषधांच्या तुलनेत ५०% ते ९०% पर्यंत बचत.',
-            eligibility_criteria='Open universally to every citizen of India with a valid prescription from any registered medical practitioner.',
-            key_benefits='Over 1,900 essential medicines and 300 surgical consumables covering cardiac, diabetic, antibiotic, oncology, gastrointestinal, and analgesic formulations at fraction of market prices.',
-            required_documents='Valid doctor\'s medical prescription.',
-            official_portal_url='https://janaushadhi.gov.in',
-            helpline_number='1800-180-8080',
-            last_verified_date='2026-03-01',
-            is_active=True
-        ),
-        GovernmentScheme(
-            scheme_name='Rashtriya Bal Swasthya Karyakram (RBSK)',
-            scheme_name_hi='राष्ट्रीय बाल स्वास्थ्य कार्यक्रम',
-            scheme_name_mr='राष्ट्रीय बाल स्वास्थ्य कार्यक्रम (RBSK)',
-            scheme_code='RBSK',
-            authority_level='Central',
-            state_name='All India',
-            description='Early identification and comprehensive intervention for children from birth to 18 years covering Defects at birth, Diseases, Deficiencies, and Developmental delays including disability.',
-            description_hi='जन्म से 18 वर्ष तक के बच्चों में जन्मजात विकृतियों, बीमारियों, कमियों और विकासात्मक देरी की मुफ्त जांच और तृतीयक स्तर तक पूर्ण मुफ्त उपचार।',
-            description_mr='जन्मापासून १८ वर्षांपर्यंतच्या बालकांमधील जन्मतः असणारे व्यंग, आजार, कमतरता आणि वाढीमधील अडथळे यांची मोफत तपासणी व मोफत शस्त्रक्रिया.',
-            eligibility_criteria='All newborn babies, toddlers in Anganwadis, and students enrolled in government and government-aided schools.',
-            key_benefits='Free surgical correction for congenital heart disease (CHD), cleft lip and palate, club foot, congenital cataract, neuro-motor therapy, and hearing aids.',
-            required_documents='School / Anganwadi ID or birth certificate, Aadhaar card.',
-            official_portal_url='https://rbsk.gov.in',
-            helpline_number='104',
-            last_verified_date='2026-03-01',
-            is_active=True
-        )
-    ]
-    db.session.add_all(schemes_data)
-    db.session.commit()
-
-    # 6. Insurance Information Guide
-    insurances = [
-        InsuranceInfo(
-            provider_name='General Insurance Council / Public Sector Insurers',
-            policy_name='Arogya Sanjeevani Standard Health Policy',
-            policy_type='Standard Individual & Family Floater',
-            coverage_amount='₹1,00,000 to ₹5,00,000',
-            key_benefits='Standardized IRDAI product covering basic hospitalization, day care treatments, pre-hospitalization (30 days), post-hospitalization (60 days), cataract surgery, and AYUSH treatments.',
-            common_exclusions='Cosmetic surgeries, self-inflicted injuries, experimental or unproven therapies, maternity expenses unless specifically endorsed, OPD consultations outside hospitalization.',
-            claim_process_steps='1. Cashless: Intimate hospital TPA desk 48 hours before planned admission or within 24 hours of emergency admission with e-card and photo ID. 2. Reimbursement: Submit discharge summary, final hospital bill, receipt, pharmacy bills, and doctor prescription within 30 days of discharge.',
-            official_link='https://irdai.gov.in',
-            last_verified_date='2026-03-01'
-        ),
-        InsuranceInfo(
-            provider_name='Senior Citizen Health Shield',
-            policy_name='Senior Citizen Specialized Care',
-            policy_type='Geriatric Health Insurance (Age 60-80)',
-            coverage_amount='₹3,00,000 to ₹10,00,000',
-            key_benefits='Covers cardiac emergencies, joint replacements, dialysis sessions, stroke rehabilitation, home healthcare nursing support, and annual geriatric health checkups.',
-            common_exclusions='Pre-existing disease waiting period of 1 to 2 years depending on policy terms; routine dental treatment; spectacles and contact lenses.',
-            claim_process_steps='1. Show senior citizen health card at network hospital TPA counter. 2. Pre-authorization form submitted by hospital to insurer. 3. Insurer verifies within 2 hours. 4. Patient pays only non-medical consumable items at discharge.',
-            official_link='https://irdai.gov.in',
-            last_verified_date='2026-03-01'
-        )
-    ]
-    db.session.add_all(insurances)
+    # 5. Government Schemes & 6. Insurance Information Guide
+    db.session.add_all([GovernmentScheme(**s) for s in DEFAULT_SCHEMES_CATALOG])
+    db.session.add_all([InsuranceInfo(**ins) for ins in DEFAULT_INSURANCES_CATALOG])
     db.session.commit()
 
     # 7. Healthcare Facilities (Hospitals, Diagnostic Labs, Clinics, Pharmacies)
@@ -1184,6 +1065,327 @@ def seed_blood_data():
     print("Blood data seeding completed successfully!")
 
 
+DEFAULT_SCHEMES_CATALOG = [
+    {
+        'scheme_name': 'Ayushman Bharat - Pradhan Mantri Jan Arogya Yojana (PM-JAY Golden Card)',
+        'scheme_name_hi': 'आयुष्मान भारत - प्रधानमंत्री जन आरोग्य योजना (गोल्डन कार्ड)',
+        'scheme_name_mr': 'आयुष्मान भारत - प्रधानमंत्री जन आरोग्य योजना (गोल्डन कार्ड)',
+        'scheme_code': 'PMJAY',
+        'authority_level': 'Central',
+        'state_name': 'All India',
+        'description': 'Flagship national health assurance providing an Ayushman Golden Card (PM-JAY e-Card) with ₹5,00,000 cashless secondary and tertiary hospitalization cover across 29,000+ empaneled hospitals.',
+        'description_hi': 'देश भर के 29,000+ सूचीबद्ध सरकारी व निजी अस्पतालों में आयुष्मान गोल्डन कार्ड के माध्यम से प्रति परिवार ₹5 लाख प्रति वर्ष कैशलेस उपचार व सर्जरी।',
+        'description_mr': 'देशातील २९,०००+ नोंदणीकृत शासकीय व खाजगी रुग्णालयांत आयुष्मान गोल्डन कार्डद्वारे प्रति कुटुंब दरवर्षी ₹५ लाखांपर्यंत कॅशलेस उपचार व शस्त्रक्रिया.',
+        'eligibility_criteria': 'SECC 2011 families, Ration Card (Antyodaya/PHH) beneficiaries, verified via Aadhaar e-KYC on NHA Beneficiary Portal or CSC / Ayushman Mitra hospital desk.',
+        'key_benefits': '₹5,00,000 cashless Golden Card coverage per family/year across 1,949+ procedures (cardiac stent/bypass, hip/knee replacement, dialysis, oncology, neurosurgery), 3-day pre & 15-day post hospitalization.',
+        'required_documents': 'Aadhaar Card (with OTP/biometric e-KYC), Ration Card / Family ID, PM-JAY Letter or ABHA ID.',
+        'official_portal_url': 'https://beneficiary.nha.gov.in',
+        'helpline_number': '14555 / 1800-111-565',
+        'last_verified_date': '2026-04-01',
+        'is_active': True,
+    },
+    {
+        'scheme_name': 'Ayushman Vaya Vandana Yojana (70+ Senior Citizen Golden Card)',
+        'scheme_name_hi': 'आयुष्मान वय वंदना योजना (70+ वरिष्ठ नागरिक गोल्डन कार्ड)',
+        'scheme_name_mr': 'आयुष्मान वय वंदना योजना (७०+ ज्येष्ठ नागरिक गोल्डन कार्ड)',
+        'scheme_code': 'PMJAY-VY',
+        'authority_level': 'Central',
+        'state_name': 'All India',
+        'description': 'Universal free health insurance providing a dedicated ₹5,00,000 Vaya Vandana Golden Card for EVERY Indian citizen aged 70 years and above, irrespective of family income.',
+        'description_hi': '70 वर्ष और उससे अधिक आयु के प्रत्येक भारतीय वरिष्ठ नागरिक के लिए बिना किसी आय सीमा के ₹5 लाख का अलग मुफ्त वय वंदना गोल्डन कार्ड।',
+        'description_mr': '७० वर्षे व त्यावरील प्रत्येक भारतीय ज्येष्ठ नागरिकासाठी उत्पन्न मर्यादेशिवाय स्वतंत्र ₹५ लाखांचे मोफत वय वंदना गोल्डन कार्ड.',
+        'eligibility_criteria': 'All senior citizens aged 70 years or above as recorded on their Aadhaar Card (no BPL/ration card income restriction).',
+        'key_benefits': 'Dedicated ₹5,00,000 annual cashless cover from Day 1 covering pre-existing cardiac, orthopedic, renal, cataract, and geriatric conditions (in addition to existing family PM-JAY limit).',
+        'required_documents': 'Aadhaar Card showing age >= 70 years and Aadhaar-linked mobile number for instant e-KYC.',
+        'official_portal_url': 'https://beneficiary.nha.gov.in',
+        'helpline_number': '14555',
+        'last_verified_date': '2026-04-01',
+        'is_active': True,
+    },
+    {
+        'scheme_name': 'Mahatma Jyotirao Phule Jan Arogya Yojana (MJPJAY Integrated Golden Card)',
+        'scheme_name_hi': 'महात्मा ज्योतिराव फुले जन आरोग्य योजना (महाराष्ट्र)',
+        'scheme_name_mr': 'महात्मा ज्योतिराव फुले जन आरोग्य योजना (MJPJAY सुवर्ण कार्ड)',
+        'scheme_code': 'MJPJAY',
+        'authority_level': 'State',
+        'state_name': 'Maharashtra',
+        'description': 'Maharashtra\'s integrated universal health assurance co-branded with PM-JAY Golden Card providing ₹5,00,000 cashless hospitalization across 1,356+ surgical & medical packages.',
+        'description_hi': 'महाराष्ट्र सरकार और पीएम-जय का संयुक्त सुवर्ण कार्ड, जिसके तहत पात्र परिवारों को 1356 बीमारियों व शल्यक्रियाओं के लिए ₹5 लाख तक कैशलेस इलाज मिलता है।',
+        'description_mr': 'महाराष्ट्र शासन व आयुष्मान भारत संयुक्त सुवर्ण कार्ड. सर्व पिवळे, केशरी व पांढरे शिधापत्रिकाधारक महाराष्ट्रातील रहिवाशांना ₹५ लाखांपर्यंत १३५६ आजारांवर कॅशलेस उपचार.',
+        'eligibility_criteria': 'All Maharashtra residents holding Yellow, Orange, White, Antyodaya, or Annapurna ration cards, farmers from distressed districts, and registered construction workers.',
+        'key_benefits': '₹5,00,000 annual cashless cover covering inpatient ICU, cardiac stents, orthopedic trauma/joint surgery, MRI/CT diagnostics, medicines, and 10-day post-discharge follow-up.',
+        'required_documents': 'Maharashtra Ration Card (Yellow/Orange/White/AAY), Aadhaar Card / Domicile proof, Physician referral note.',
+        'official_portal_url': 'https://www.myscheme.gov.in/schemes/mjpjay',
+        'helpline_number': '1800-233-2200 / 155388',
+        'last_verified_date': '2026-04-01',
+        'is_active': True,
+    },
+    {
+        'scheme_name': 'Ayushman Bharat Digital Mission (ABHA Digital Health ID Card)',
+        'scheme_name_hi': 'आयुष्मान भारत डिजिटल मिशन (आभा हेल्थ कार्ड)',
+        'scheme_name_mr': 'आयुष्मान भारत डिजिटल मिशन (ABHA हेल्थ कार्ड)',
+        'scheme_code': 'ABHA',
+        'authority_level': 'Central',
+        'state_name': 'All India',
+        'description': '14-digit unique Ayushman Bharat Health Account (ABHA) linking lab reports, prescriptions, and discharge summaries digitally with consent across hospitals nationwide.',
+        'description_hi': '14 अंकों की डिजिटल आभा स्वास्थ्य आईडी जो आपकी सभी जांच रिपोर्ट्स, एक्स-रे, और डॉक्टर के पर्चे को सुरक्षित रूप से जोड़ती है।',
+        'description_mr': '१४ अंकी डिजिटल ABHA आरोग्य ओळखपत्र ज्याद्वारे रुग्णाचे सर्व लॅब अहवाल, एक्स-रे व उपचारांची नोंद देशभरातील रुग्णालयांशी सुरक्षितपणे जोडता येते.',
+        'eligibility_criteria': 'Available universally to every resident of India with an Aadhaar Card or Driving License.',
+        'key_benefits': 'Paperless OPD express registration QR scan (Scan & Share), lifetime digital medical record vault, consent-based sharing with specialists and PM-JAY hospitals.',
+        'required_documents': 'Aadhaar Card with active mobile number or Driving License.',
+        'official_portal_url': 'https://abha.abdm.gov.in',
+        'helpline_number': '1800-11-4477 / 14477',
+        'last_verified_date': '2026-04-01',
+        'is_active': True,
+    },
+    {
+        'scheme_name': 'Pradhan Mantri Surakshit Matritva Abhiyan (PMSMA)',
+        'scheme_name_hi': 'प्रधानमंत्री सुरक्षित मातृत्व अभियान',
+        'scheme_name_mr': 'प्रधानमंत्री सुरक्षित मातृत्व अभियान (PMSMA)',
+        'scheme_code': 'PMSMA',
+        'authority_level': 'Central',
+        'state_name': 'All India',
+        'description': 'Guarantees free, comprehensive antenatal checkups (ANC), diagnostics, and obstetric ultrasound to pregnant women in 2nd and 3rd trimesters on the 9th of every month.',
+        'description_hi': 'प्रत्येक महीने की 9 तारीख को गर्भवती महिलाओं को दूसरी और तीसरी तिमाही में मुफ्त प्रसव पूर्व जांच और अल्ट्रासाउंड सुनिश्चित करता है।',
+        'description_mr': 'प्रत्येक महिन्याच्या ९ तारखेला सर्व गरोदर महिलांना शासकीय आरोग्य केंद्रात मोफत प्रसूतीपूर्व तपासणी, रक्त-लघवी चाचण्या व सोनोग्राफीची हमी.',
+        'eligibility_criteria': 'All pregnant women in 2nd and 3rd trimesters visiting PHC, CHC, Sub-District, or Civil Hospitals.',
+        'key_benefits': 'Free specialist OB-GYN exam, BP & hemoglobin check, blood sugar screening, ultrasound scan, IFA/calcium supplements, and high-risk pregnancy tracking.',
+        'required_documents': 'Mother & Child Protection (MCP) card, Aadhaar Card.',
+        'official_portal_url': 'https://pmsma.mohfw.gov.in',
+        'helpline_number': '104 / 1800-180-1104',
+        'last_verified_date': '2026-04-01',
+        'is_active': True,
+    },
+    {
+        'scheme_name': 'Pradhan Mantri Matru Vandana Yojana (PMMVY Maternity Grant)',
+        'scheme_name_hi': 'प्रधानमंत्री मातृ वंदना योजना (मातृत्व सहायता)',
+        'scheme_name_mr': 'प्रधानमंत्री मातृ वंदना योजना (गर्भवती अर्थसहाय्य)',
+        'scheme_code': 'PMMVY',
+        'authority_level': 'Central',
+        'state_name': 'All India',
+        'description': 'Direct Benefit Transfer (DBT) cash incentive of ₹5,000 for first childbirth (and ₹6,000 for second girl child) supporting maternal nutrition and institutional delivery.',
+        'description_hi': 'प्रथम संतान पर ₹5,000 और द्वितीय बालिका संतान पर ₹6,000 की सीधी आर्थिक सहायता ताकि गर्भवती माता को पोषण और सुरक्षित प्रसव मिल सके।',
+        'description_mr': 'पहिल्या अपत्यासाठी ₹५,००० व दुसऱ्या मुलीच्या जन्मासाठी ₹६,००० थेट बँक खात्यात पोषण व प्रसूती अर्थसहाय्य.',
+        'eligibility_criteria': 'Pregnant and lactating women from economically vulnerable groups (MGNREGA, e-Shram, BPL, PM-JAY Golden Card holders, Divyangjan).',
+        'key_benefits': 'Direct DBT bank transfer in installments synced with early ANC registration, institutional delivery, and child BCG/OPV/Pentavalent vaccination.',
+        'required_documents': 'Aadhaar-seeded Bank Passbook, MCP Card, Eligibility Certificate / PM-JAY e-Card.',
+        'official_portal_url': 'https://pmmvy.wcd.gov.in',
+        'helpline_number': '14408 / 104',
+        'last_verified_date': '2026-04-01',
+        'is_active': True,
+    },
+    {
+        'scheme_name': 'Pradhan Mantri Bhartiya Janaushadhi Pariyojana (PMBJP)',
+        'scheme_name_hi': 'प्रधानमंत्री भारतीय जनऔषधि परियोजना',
+        'scheme_name_mr': 'प्रधानमंत्री भारतीय जनऔषधी योजना (PMBJP)',
+        'scheme_code': 'PMBJP',
+        'authority_level': 'Central',
+        'state_name': 'All India',
+        'description': 'Provides quality generic medicines, surgical items, and nutraceuticals at 50% to 90% cheaper prices compared to branded pharmaceuticals.',
+        'description_hi': 'ब्रांडेड दवाओं की तुलना में 50% से 90% कम कीमत पर उच्च गुणवत्ता वाली जेनेरिक दवाएं और सर्जिकल उपकरण जनऔषधि केंद्रों पर उपलब्ध कराना।',
+        'description_mr': 'सर्वसामान्यांना परवडणाऱ्या दरात उच्च दर्जाची जेनेरिक औषधे उपलब्ध करून देणे. ब्रँडेड औषधांच्या तुलनेत ५०% ते ९०% पर्यंत बचत.',
+        'eligibility_criteria': 'Open universally to every citizen of India with a valid prescription from any registered doctor.',
+        'key_benefits': 'Over 2,040 essential medicines and 300+ surgical consumables covering cardiac, diabetic, renal, oncology, antibiotic, and orthopedic care at massive discounts.',
+        'required_documents': 'Valid registered doctor prescription (no ration card or income limit needed).',
+        'official_portal_url': 'https://janaushadhi.gov.in',
+        'helpline_number': '1800-180-8080',
+        'last_verified_date': '2026-04-01',
+        'is_active': True,
+    },
+    {
+        'scheme_name': 'Rashtriya Bal Swasthya Karyakram (RBSK Child Health)',
+        'scheme_name_hi': 'राष्ट्रीय बाल स्वास्थ्य कार्यक्रम',
+        'scheme_name_mr': 'राष्ट्रीय बाल स्वास्थ्य कार्यक्रम (RBSK)',
+        'scheme_code': 'RBSK',
+        'authority_level': 'Central',
+        'state_name': 'All India',
+        'description': 'Early identification and free tertiary surgery for children (0–18 years) covering 4Ds: Defects at birth, Diseases, Deficiencies, and Developmental delays.',
+        'description_hi': 'जन्म से 18 वर्ष तक के बच्चों में जन्मजात विकृतियों, हृदय रोग, और विकासात्मक देरी की मुफ्त जांच और पूर्ण मुफ्त शल्यक्रिया।',
+        'description_mr': 'जन्मापासून १८ वर्षांपर्यंतच्या बालकांमधील जन्मतः असणारे दोष, हृदयविकार, कमतरता आणि वाढीमधील अडथळे यांची मोफत तपासणी व मोफत शस्त्रक्रिया.',
+        'eligibility_criteria': 'All newborns, Anganwadi children (0–6 yrs), and students (6–18 yrs) in government and aided schools.',
+        'key_benefits': '100% free surgical correction for congenital heart disease (CHD), cleft lip/palate, club foot, pediatric cataract, and early intervention therapy.',
+        'required_documents': 'School / Anganwadi ID or Birth Certificate, Aadhaar Card of parent.',
+        'official_portal_url': 'https://rbsk.mohfw.gov.in',
+        'helpline_number': '104',
+        'last_verified_date': '2026-04-01',
+        'is_active': True,
+    },
+    {
+        'scheme_name': 'Pradhan Mantri National Dialysis Programme (PMNDP Free Dialysis)',
+        'scheme_name_hi': 'प्रधानमंत्री राष्ट्रीय डायलिसिस कार्यक्रम (निःशुल्क डायलिसिस)',
+        'scheme_name_mr': 'प्रधानमंत्री राष्ट्रीय डायलिसिस कार्यक्रम (मोफत डायलिसिस)',
+        'scheme_code': 'PMNDP',
+        'authority_level': 'Central',
+        'state_name': 'All India',
+        'description': 'Provides free hemodialysis and peritoneal dialysis sessions at District & Sub-District Government Hospitals (such as Civil Hospital Sangli) for chronic kidney disease patients.',
+        'description_hi': 'जिला सरकारी अस्पतालों में किडनी रोगियों को बीपीएल और पात्र वर्गों के लिए पूरी तरह मुफ्त हीमोडायलिसिस और पेरिटोनियल डायलिसिस सुविधा।',
+        'description_mr': 'जिल्हा व उपजिल्हा शासकीय रुग्णालयांमध्ये मूत्रपिंड (किडनी) विकाराच्या रुग्णांसाठी मोफत हिमोडायलिसिस व पेरिटोनियल डायलिसिस सेवा.',
+        'eligibility_criteria': 'BPL, PM-JAY / MJPJAY Golden Card holders, and chronic renal failure patients registered at District Hospital nephrology units.',
+        'key_benefits': 'Zero-cost dialysis sessions, dialyzer kits, erythropoietin support, and nephrologist clinical monitoring at Civil Hospitals.',
+        'required_documents': 'Nephrologist Renal Failure Note, Aadhaar Card, BPL / PM-JAY / MJPJAY Ration Card.',
+        'official_portal_url': 'https://pmndp.mohfw.gov.in',
+        'helpline_number': '104 / 14555',
+        'last_verified_date': '2026-04-01',
+        'is_active': True,
+    },
+    {
+        'scheme_name': 'Nikshay Poshan Yojana (Free TB Treatment & Nutrition Grant)',
+        'scheme_name_hi': 'निक्षय पोषण योजना (टीबी पोषण व मुफ्त इलाज)',
+        'scheme_name_mr': 'निक्षय पोषण योजना (क्षयरोग मोफत उपचार व पोषण अनुदान)',
+        'scheme_code': 'NIKSHAY',
+        'authority_level': 'Central',
+        'state_name': 'All India',
+        'description': 'Provides ₹1,000/month Direct Benefit Transfer (DBT) nutritional support plus free CBNAAT diagnostics and complete anti-TB medication course.',
+        'description_hi': 'टीबी रोगियों को संपूर्ण इलाज के दौरान प्रतिमाह ₹1,000 पोषण सहायता राशि और मुफ्त दवाएं एवं जांच।',
+        'description_mr': 'क्षयरोग (TB) रुग्णांना संपूर्ण उपचार कालावधीत दरमहा ₹१,००० पोषण आहार अनुदान थेट बँक खात्यात व सर्व तपासण्या/औषधे मोफत.',
+        'eligibility_criteria': 'All notified Tuberculosis patients registered under National Tuberculosis Elimination Programme (NTEP) on Nikshay portal.',
+        'key_benefits': 'Monthly ₹1,000 bank transfer for protein nutrition, free Sputum/CBNAAT/Chest X-Ray screening, and MDR-TB regimen support.',
+        'required_documents': 'Nikshay Patient ID, Aadhaar Card, Bank Account details for DBT.',
+        'official_portal_url': 'https://www.nikshay.in',
+        'helpline_number': '1800-11-6666',
+        'last_verified_date': '2026-04-01',
+        'is_active': True,
+    },
+    {
+        'scheme_name': 'eSanjeevani National Telemedicine OPD Service',
+        'scheme_name_hi': 'ई-संजीवनी राष्ट्रीय टेलीमेडिसिन ओपीडी सेवा',
+        'scheme_name_mr': 'ई-संजीवनी राष्ट्रीय टेलीमेडिसिन ओपीडी सेवा',
+        'scheme_code': 'ESANJEEVANI',
+        'authority_level': 'Central',
+        'state_name': 'All India',
+        'description': 'Free Ministry of Health doctor-to-patient video consultation platform enabling rural citizens and PHC kiosks to consult MBBS & specialist physicians online.',
+        'description_hi': 'स्वास्थ्य मंत्रालय की मुफ्त ऑनलाइन वीडियो डॉक्टर परामर्श सेवा जिससे घर या गांव के केंद्र से विशेषज्ञ डॉक्टर व ई-पर्चा प्राप्त किया जा सकता है।',
+        'description_mr': 'केंद्रीय आरोग्य मंत्रालयाची मोफत व्हिडिओ डॉक्टर सल्ला सेवा. ग्रामीण रुग्ण व आरोग्य केंद्रांद्वारे तज्ज्ञ डॉक्टरांचा सल्ला व ई-प्रिस्क्रिप्शन उपलब्ध.',
+        'eligibility_criteria': 'Universal access for all Indian citizens via web browser, smartphone app, or Ayushman Arogya Mandir (HWC) teleconsultation desk.',
+        'key_benefits': 'Zero consultation fee, instant queue token, downloadable government e-prescription redeemable at PHCs and Jan Aushadhi Kendras.',
+        'required_documents': 'Mobile number OTP & optional ABHA Health ID.',
+        'official_portal_url': 'https://esanjeevani.mohfw.gov.in',
+        'helpline_number': '104 / 1075',
+        'last_verified_date': '2026-04-01',
+        'is_active': True,
+    },
+    {
+        'scheme_name': 'Rashtriya Arogya Nidhi (RAN) & Critical Illness Financial Grant',
+        'scheme_name_hi': 'राष्ट्रीय आरोग्य निधि (गंभीर रोग वित्तीय सहायता)',
+        'scheme_name_mr': 'राष्ट्रीय आरोग्य निधी (गंभीर आजार आर्थिक सहाय्य)',
+        'scheme_code': 'RAN',
+        'authority_level': 'Central',
+        'state_name': 'All India',
+        'description': 'One-time tertiary financial grant up to ₹15,00,000 for BPL patients suffering from life-threatening cancer, cardiac, liver, or organ-transplant conditions treated at Super-Specialty Government Hospitals.',
+        'description_hi': 'गरीबी रेखा से नीचे के गंभीर कैंसर, हृदय, किडनी व अंग प्रत्यारोपण रोगियों को सुपर-स्पेशलिटी सरकारी अस्पतालों में ₹15 लाख तक की एकमुश्त वित्तीय सहायता।',
+        'description_mr': 'दारिद्र्यरेषेखालील रुग्णांना कर्करोग, हृदय शस्त्रक्रिया, यकृत व अवयव प्रत्यारोपणासारख्या गंभीर आजारांसाठी शासकीय सुपर-स्पेशालिटी रुग्णालयांत ₹१५ लाखांपर्यंत आर्थिक सहाय्य.',
+        'eligibility_criteria': 'Patients below State Poverty Line treated at Government Medical Colleges / Super-Specialty Hospitals where treatment exceeds ₹5L PM-JAY cap.',
+        'key_benefits': 'Direct revolving fund release to hospital Medical Superintendent covering high-cost transplants, valve surgeries, and targeted oncology therapy.',
+        'required_documents': 'BPL Ration Card / Income Certificate, Medical Superintendent Cost Estimate, Aadhaar Card.',
+        'official_portal_url': 'https://mohfw.gov.in',
+        'helpline_number': '1800-180-1104',
+        'last_verified_date': '2026-04-01',
+        'is_active': True,
+    },
+]
+
+DEFAULT_INSURANCES_CATALOG = [
+    {
+        'provider_name': 'General Insurance Council / Public Sector Insurers',
+        'policy_name': 'Arogya Sanjeevani Standard Health Policy',
+        'policy_type': 'Standard Individual & Family Floater',
+        'coverage_amount': '₹1,00,000 to ₹5,00,000',
+        'key_benefits': 'Standardized IRDAI product covering basic hospitalization, day care treatments, pre-hospitalization (30 days), post-hospitalization (60 days), cataract surgery, and AYUSH treatments.',
+        'common_exclusions': 'Cosmetic surgeries, self-inflicted injuries, experimental therapies, routine OPD consultations outside hospitalization.',
+        'claim_process_steps': '1. Cashless: Intimate hospital TPA desk 48 hrs before planned admission or within 24 hrs of emergency admission with e-card & photo ID. 2. Reimbursement: Submit discharge summary, final bill, receipts & prescription within 30 days.',
+        'official_link': 'https://irdai.gov.in',
+        'last_verified_date': '2026-04-01',
+    },
+    {
+        'provider_name': 'Public Sector & Star / PSU Health Insurers',
+        'policy_name': 'Senior Citizen Specialized Care & Red Carpet Shield',
+        'policy_type': 'Geriatric Health Insurance (Age 60–80+)',
+        'coverage_amount': '₹3,00,000 to ₹10,00,000',
+        'key_benefits': 'Covers cardiac emergencies, joint replacements, dialysis sessions, stroke rehabilitation, home healthcare nursing support, and annual geriatric health checkups.',
+        'common_exclusions': 'Pre-existing disease waiting period of 12–24 months depending on plan; routine dental work; spectacles.',
+        'claim_process_steps': '1. Present Senior Health Card at network hospital TPA counter. 2. Hospital submits cashless pre-authorization. 3. Insurer approves within 2 hours; pay only non-medical consumables at discharge.',
+        'official_link': 'https://irdai.gov.in',
+        'last_verified_date': '2026-04-01',
+    },
+    {
+        'provider_name': 'Department of Financial Services (Govt. of India Banks)',
+        'policy_name': 'PMSBY & PMJJBY Micro Accident & Life Assurance',
+        'policy_type': 'Micro Social Insurance (₹20/yr & ₹436/yr)',
+        'coverage_amount': '₹2,00,000 Accident + ₹2,00,000 Life',
+        'key_benefits': 'PMSBY (₹20/year, Age 18–70) covers ₹2 Lakh accidental death or permanent total disability. PMJJBY (₹436/year, Age 18–50) covers ₹2 Lakh natural/accidental life assurance auto-debited via bank account.',
+        'common_exclusions': 'Self-inflicted injury, suicide exclusion in Year 1 under PMJJBY, lapsed bank auto-debit mandate.',
+        'claim_process_steps': '1. Activate directly via Jan Dhan / Savings Bank branch or net-banking. 2. In event of claim, nominee submits Death/Disability Certificate, FIR (for PMSBY), and Bank Claim Form within 30–60 days.',
+        'official_link': 'https://jansuraksha.gov.in',
+        'last_verified_date': '2026-04-01',
+    },
+    {
+        'provider_name': 'Employees\' State Insurance Corporation (ESIC)',
+        'policy_name': 'ESIC Complete Cashless Medical & Maternity Security',
+        'policy_type': 'Employer-Employee Statutory Health Security',
+        'coverage_amount': 'Unlimited Cashless Medical Care',
+        'key_benefits': 'Zero upper financial cap! Covers full outpatient, inpatient, super-specialty surgery, sickness cash wage benefit (70–90%), maternity leave benefit, and family coverage via ESIC e-Pehchan Card.',
+        'common_exclusions': 'Applies to factory/establishment employees earning up to ₹21,000/month (₹25,000 for PwD).',
+        'claim_process_steps': '1. Collect e-Pehchan Card from employer ESIC portal. 2. Visit nearest ESIC Dispensary or tie-up hospital. 3. Referral letter enables zero-cash super-specialty treatment.',
+        'official_link': 'https://www.esic.gov.in',
+        'last_verified_date': '2026-04-01',
+    },
+    {
+        'provider_name': 'NHA / State Health Agency Co-Branded Assurance',
+        'policy_name': 'Ayushman Golden Card + Top-Up Coordination Guide',
+        'policy_type': 'Public Golden Card + Private Top-Up Claims',
+        'coverage_amount': '₹5,00,000 Base + Unlimited Super Top-Up',
+        'key_benefits': 'Explains how families combine PM-JAY/MJPJAY Golden Card (₹5L cashless base) with private Super Top-Up health policies or employer Mediclaim during high-cost cardiac/cancer/orthopedic surgeries.',
+        'common_exclusions': 'Duplicate reimbursement cannot exceed 100% of total actual hospital bill across policies.',
+        'claim_process_steps': '1. Register PM-JAY / MJPJAY Golden Card at Hospital Ayushman Mitra Desk first. 2. Obtain itemized final bill & settlement certificate. 3. Claim remaining balance over ₹5L via private insurer reimbursement.',
+        'official_link': 'https://beneficiary.nha.gov.in',
+        'last_verified_date': '2026-04-01',
+    },
+    {
+        'provider_name': 'IRDAI Cashless Everywhere Framework (2024–2026)',
+        'policy_name': 'IRDAI Cashless Everywhere & Emergency TPA Desk Protocol',
+        'policy_type': 'Regulatory Patient Protection Framework',
+        'coverage_amount': 'All Registered Private & Network Hospitals',
+        'key_benefits': 'Allows policyholders to avail Cashless Admission even in non-network registered hospitals (15+ beds) if intimated 48 hrs prior for planned surgery or within 48 hrs for emergencies, with 1-to-3 hour discharge approval mandate.',
+        'common_exclusions': 'Hospital must not be on insurer\'s blacklisted / excluded providers list.',
+        'claim_process_steps': '1. Inform insurer toll-free desk 48 hrs prior (planned) or immediately on emergency admission. 2. Submit policy copy + KYC to hospital billing desk. 3. Escalate any delay over 3 hrs at discharge to IRDAI Bima Bharosa portal.',
+        'official_link': 'https://bimabharosa.irdai.gov.in',
+        'last_verified_date': '2026-04-01',
+    },
+]
+
+
+def ensure_schemes_and_insurance_data():
+    """Upserts expanded schemes (including Golden Card / Vaya Vandana / ABHA) & insurance guides."""
+    existing_schemes = {s.scheme_code: s for s in GovernmentScheme.query.all()}
+    for item in DEFAULT_SCHEMES_CATALOG:
+        code = item['scheme_code']
+        if code not in existing_schemes:
+            db.session.add(GovernmentScheme(**item))
+        else:
+            existing = existing_schemes[code]
+            # Upgrade legacy portal URLs & Golden Card details while preserving custom admin URLs
+            if code in ('PMJAY', 'MJPJAY', 'PMSMA', 'PMBJP', 'RBSK'):
+                if not existing.official_portal_url or 'jeevandayee.gov.in' in existing.official_portal_url or 'pmjay.gov.in' in existing.official_portal_url or 'rbsk.gov.in' in existing.official_portal_url or 'nhp.gov.in' in existing.official_portal_url or existing.official_portal_url == item['official_portal_url']:
+                    existing.official_portal_url = item['official_portal_url']
+                existing.last_verified_date = item['last_verified_date']
+                if code == 'PMJAY' and 'Golden Card' not in (existing.scheme_name or ''):
+                    existing.scheme_name = item['scheme_name']
+                    existing.scheme_name_hi = item['scheme_name_hi']
+                    existing.scheme_name_mr = item['scheme_name_mr']
+                    existing.description = item['description']
+                    existing.key_benefits = item['key_benefits']
+                elif code == 'MJPJAY' and 'Golden Card' not in (existing.scheme_name or ''):
+                    existing.scheme_name = item['scheme_name']
+                    existing.scheme_name_mr = item['scheme_name_mr']
+
+    existing_ins_names = {i.policy_name for i in InsuranceInfo.query.all()}
+    for ins_item in DEFAULT_INSURANCES_CATALOG:
+        if ins_item['policy_name'] not in existing_ins_names:
+            db.session.add(InsuranceInfo(**ins_item))
+
+    db.session.commit()
+
+
 def ensure_doctor_and_enrolled_data():
     """
     Guarantees that doctor@medikiosk.com is linked to an active Doctor record
@@ -1192,6 +1394,8 @@ def ensure_doctor_and_enrolled_data():
     """
     from models import Appointment, MedicalReport
     from datetime import datetime, timedelta
+
+    ensure_schemes_and_insurance_data()
 
     doctor_user = User.query.filter_by(email='doctor@medikiosk.com').first()
     if not doctor_user:

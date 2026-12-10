@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { translateTerm } from '../utils/localizeContent';
 import { uploadFileToStorage, db } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import MedicalRecord3DVisualizer, { getRecommendedProcedure } from '../components/MedicalRecord3DVisualizer';
@@ -78,7 +79,7 @@ export default function ReportAnalyzer() {
   const [bookingError, setBookingError] = useState('');
   const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
 
-  const { language, t } = useLanguage();
+  const { language, t, tr } = useLanguage();
   const { token, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
@@ -601,10 +602,10 @@ export default function ReportAnalyzer() {
             <div>
               <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
                 <Activity className="w-5 h-5 text-teal-600" />
-                <span>Analyze Your Diagnostic Health Report</span>
+                <span>{tr('Analyze Your Diagnostic Health Report', 'अपनी मेडिकल जांच रिपोर्ट का विश्लेषण करें', 'तुमच्या वैद्यकीय अहवालाचे विश्लेषण करा')}</span>
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Upload your pathology lab report, paste extracted text, or enter specific test values directly.
+                {tr('Upload your pathology lab report, paste extracted text, or enter specific test values directly.', 'अपनी लैब रिपोर्ट या एक्स-रे अपलोड करें, टेक्स्ट पेस्ट करें या सीधे मान दर्ज करें।', 'तुमचा लॅब अहवाल किंवा एक्स-रे अपलोड करा, मजकूर पेस्ट करा किंवा थेट मूल्ये भरा.')}
               </p>
             </div>
 
@@ -617,7 +618,7 @@ export default function ReportAnalyzer() {
                 }`}
               >
                 <Upload className="w-3.5 h-3.5" />
-                <span>Upload File</span>
+                <span>{tr('Upload File', 'फ़ाइल अपलोड', 'फाईल अपलोड')}</span>
               </button>
               <button
                 type="button"
@@ -627,7 +628,7 @@ export default function ReportAnalyzer() {
                 }`}
               >
                 <Sliders className="w-3.5 h-3.5" />
-                <span>Manual Entry</span>
+                <span>{tr('Manual Entry', 'मान दर्ज करें', 'स्वतः नोंद')}</span>
               </button>
               <button
                 type="button"
@@ -637,7 +638,7 @@ export default function ReportAnalyzer() {
                 }`}
               >
                 <Clipboard className="w-3.5 h-3.5" />
-                <span>Paste Text</span>
+                <span>{tr('Paste Text', 'टेक्स्ट पेस्ट', 'मजकूर पेस्ट')}</span>
               </button>
             </div>
           </div>
@@ -759,21 +760,21 @@ export default function ReportAnalyzer() {
                     {!showQuickEntryWithFile && (
                       <div className="w-full sm:w-2/3 space-y-2">
                         <p className="text-[11px] font-bold text-slate-700">
-                          Is this an X-Ray / Fracture photo? Tap the injured bone below (optional — auto-detected when possible):
+                          {tr('Is this an X-Ray / Fracture photo? Tap the injured bone below (optional — auto-detected when possible):', 'क्या यह एक्स-रे / फ्रैक्चर फोटो है? नीचे चोट वाली हड्डी चुनें (वैकल्पिक):', 'हा एक्स-रे / फ्रॅक्चर फोटो आहे का? खालील दुखापत झालेले हाड निवडा (ऐच्छिक):')}
                         </p>
                         <div className="flex flex-wrap gap-1.5">
                           {[
-                            { id: '', label: 'Auto-Detect' },
-                            { id: 'hand', label: 'Hand / Fingers' },
-                            { id: 'forearm', label: 'Wrist / Forearm' },
-                            { id: 'arm', label: 'Upper Arm / Shoulder' },
-                            { id: 'femur', label: 'Femur / Thigh' },
-                            { id: 'knee', label: 'Knee' },
-                            { id: 'lower_leg', label: 'Lower Leg' },
-                            { id: 'foot', label: 'Foot / Ankle' },
-                            { id: 'spine', label: 'Spine' },
-                            { id: 'ribs', label: 'Ribs' },
-                            { id: 'skull', label: 'Skull' }
+                            { id: '', label: tr('Auto-Detect', 'ऑटो-डिटेक्ट', 'स्वयंचलित ओळख') },
+                            { id: 'hand', label: tr('Hand / Fingers', 'हाथ / उंगलियां', 'हात / बोटे') },
+                            { id: 'forearm', label: tr('Wrist / Forearm', 'कलाई / अग्रबाहु', 'मनगट / हात') },
+                            { id: 'arm', label: tr('Upper Arm / Shoulder', 'कंधा / ऊपरी बांह', 'खांदा / दंड') },
+                            { id: 'femur', label: tr('Femur / Thigh', 'जांघ की हड्डी', 'मांडीचे हाड') },
+                            { id: 'knee', label: tr('Knee', 'घुटना', 'गुडघा') },
+                            { id: 'lower_leg', label: tr('Lower Leg', 'निचला पैर', 'नडगी / पाय') },
+                            { id: 'foot', label: tr('Foot / Ankle', 'पैर / टखना', 'पाऊल / घोटा') },
+                            { id: 'spine', label: tr('Spine', 'रीढ़ की हड्डी', 'मणका') },
+                            { id: 'ribs', label: tr('Ribs', 'पसलियां', 'बरगड्या') },
+                            { id: 'skull', label: tr('Skull', 'खोपड़ी', 'कवटी') }
                           ].map(item => (
                             <button
                               key={item.id || 'auto'}
@@ -1176,14 +1177,14 @@ export default function ReportAnalyzer() {
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full ${badgeStyles}`}>
-                          Disease Severity: {analysisResult.severity || 'Normal'}
+                          {tr('Disease Severity:', 'रोग की गंभीरता:', 'आजाराची तीव्रता:')} {translateTerm(analysisResult.severity || 'Normal', language)}
                         </span>
                         <span className="text-xs font-extrabold opacity-85">
                           {careLevel}
                         </span>
                       </div>
                       <p className="text-xs sm:text-sm font-bold">
-                        Suggested Doctor: {analysisResult.specialist_recommended || 'General Physician'}
+                        {tr('Suggested Doctor:', 'सुझाए गए विशेषज्ञ:', 'शिफारस केलेले तज्ज्ञ डॉक्टर:')} {translateTerm(analysisResult.specialist_recommended || 'General Physician', language)}
                       </p>
                       {consultWindow && (
                         <p className="text-xs opacity-85 font-medium">
@@ -1199,7 +1200,7 @@ export default function ReportAnalyzer() {
                         className="px-4 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs flex items-center gap-1.5 shadow-md"
                       >
                         <Phone className="w-4 h-4" />
-                        <span>Call 108 Emergency</span>
+                        <span>{tr('Call 108 Emergency', '108 आपातकालीन कॉल', '१०८ आणीबाणी कॉल')}</span>
                       </a>
                     )}
                     <button
@@ -1208,7 +1209,7 @@ export default function ReportAnalyzer() {
                       className="px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all"
                     >
                       <span>{activeOrganInfo.icon}</span>
-                      <span>Inspect {activeOrganInfo.en.split(' ')[0]} Issues in 3D</span>
+                      <span>{tr(`Inspect ${activeOrganInfo.en.split(' ')[0]} Issues in 3D`, `3D में ${activeOrganInfo[language] || activeOrganInfo.en} देखें`, `3D मध्ये ${activeOrganInfo[language] || activeOrganInfo.en} पहा`)}</span>
                     </button>
                     <button
                       type="button"
@@ -1216,7 +1217,7 @@ export default function ReportAnalyzer() {
                       className="px-4 py-2.5 rounded-2xl bg-white/90 hover:bg-white text-slate-900 border border-slate-200 font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all"
                     >
                       <Stethoscope className="w-3.5 h-3.5 text-teal-600" />
-                      <span>View Suggested Doctors ({suggestedDoctors.length || 'Match'})</span>
+                      <span>{tr(`View Suggested Doctors (${suggestedDoctors.length || 'Match'})`, `सुझाए गए डॉक्टर देखें (${suggestedDoctors.length || 'Match'})`, `शिफारस डॉक्टर पहा (${suggestedDoctors.length || 'Match'})`)}</span>
                     </button>
                   </div>
                 </div>
@@ -1250,14 +1251,18 @@ export default function ReportAnalyzer() {
                     </svg>
                     <div className="absolute flex flex-col items-center">
                       <span className="text-2xl font-black text-slate-900">{healthScore}</span>
-                      <span className="text-[9px] font-bold uppercase text-slate-500">Health Index</span>
+                      <span className="text-[9px] font-bold uppercase text-slate-500">{tr('Health Index', 'स्वास्थ्य स्कोर', 'आरोग्य निर्देशांक')}</span>
                     </div>
                   </div>
                   <div className="mt-2">
                     <span className={`text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full ${
                       healthScore >= 80 ? 'bg-emerald-100 text-emerald-800' : healthScore >= 60 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'
                     }`}>
-                      {healthScore >= 80 ? 'Optimal Status' : healthScore >= 60 ? 'Moderate Variance' : 'Action Recommended'}
+                      {healthScore >= 80
+                        ? tr('Optimal Status', 'सामान्य स्थिति', 'उत्तम स्थिती')
+                        : healthScore >= 60
+                        ? tr('Moderate Variance', 'मध्यम विचलन', 'मध्यम बदल')
+                        : tr('Action Recommended', 'चिकित्सा परामर्श आवश्यक', 'डॉक्टर सल्ला आवश्यक')}
                     </span>
                   </div>
                 </div>
@@ -1276,7 +1281,7 @@ export default function ReportAnalyzer() {
                       className="flex items-center gap-1 text-xs font-bold text-teal-700 hover:text-teal-800 bg-teal-50 px-2.5 py-1 rounded-xl transition-all"
                     >
                       {isSpeaking ? <VolumeX className="w-3.5 h-3.5 text-rose-600" /> : <Volume2 className="w-3.5 h-3.5" />}
-                      <span>{isSpeaking ? 'Stop Audio' : 'Listen in Audio'}</span>
+                      <span>{isSpeaking ? tr('Stop Audio', 'ऑडियो रोकें', 'आवाज थांबवा') : tr('Listen in Audio', 'ऑडियो में सुनें', 'आवाजात ऐका')}</span>
                     </button>
                   </div>
 
@@ -1321,14 +1326,14 @@ export default function ReportAnalyzer() {
                   )}
 
                   <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 pt-1">
-                    <span>Total Biomarkers: <strong>{analysisResult.parameters?.length || 0}</strong></span>
+                    <span>{tr('Total Biomarkers:', 'कुल पैरामीटर्स:', 'एकूण घटक:')} <strong>{analysisResult.parameters?.length || 0}</strong></span>
                     <span>&bull;</span>
                     <span className="text-emerald-700 font-bold">
-                      Normal: {analysisResult.parameters?.filter(p => p.status === 'Normal').length || 0}
+                      {tr('Normal:', 'सामान्य:', 'सामान्य:')} {analysisResult.parameters?.filter(p => p.status === 'Normal').length || 0}
                     </span>
                     <span>&bull;</span>
                     <span className="text-rose-700 font-bold">
-                      Variances: {analysisResult.parameters?.filter(p => p.status !== 'Normal').length || 0}
+                      {tr('Variances:', 'असामान्य:', 'असामान्य:')} {analysisResult.parameters?.filter(p => p.status !== 'Normal').length || 0}
                     </span>
                   </div>
                 </div>
@@ -1344,9 +1349,9 @@ export default function ReportAnalyzer() {
                   <div className="flex items-center gap-2">
                     <span className="px-2.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-400 text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping"></span>
-                      Exact Body Part Localized
+                      {tr('Exact Body Part Localized', 'सटीक प्रभावित अंग चिह्नित', 'प्रभावित अवयव निश्चित केला')}
                     </span>
-                    <span className="text-xs text-slate-400 font-bold">3D Medical Twin</span>
+                    <span className="text-xs text-slate-400 font-bold">{tr('3D Medical Twin', '3D मेडिकल मॉडल', '3D वैद्यकीय मॉडेल')}</span>
                   </div>
 
                   <div className="flex items-center gap-2 pt-1">
@@ -1361,7 +1366,7 @@ export default function ReportAnalyzer() {
                       analysisResult.severity === 'Severe' ? 'bg-orange-600 text-white' :
                       analysisResult.severity === 'Moderate' ? 'bg-amber-500 text-slate-950' : 'bg-emerald-600 text-white'
                     }`}>
-                      {analysisResult.severity || 'Normal'}
+                      {translateTerm(analysisResult.severity || 'Normal', language)}
                     </span>
                   </div>
 
@@ -1369,19 +1374,19 @@ export default function ReportAnalyzer() {
                   {organAbnormalParams.length > 0 ? (
                     <div className="pt-2 space-y-2">
                       <p className="text-[11px] uppercase tracking-wider text-rose-300 font-black">
-                        Issues Detected in {activeOrganInfo[language] || activeOrganInfo.en}:
+                        {tr(`Issues Detected in ${activeOrganInfo.en}:`, `${activeOrganInfo.hi} में पाई गई समस्याएं:`, `${activeOrganInfo.mr} मधील आढळलेल्या समस्या:`)}
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-w-3xl">
                         {organAbnormalParams.map((p, i) => (
                           <div key={i} className="bg-slate-950/80 border border-rose-500/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-white truncate">{p.name}</p>
-                              <p className="text-[10px] text-slate-400">Safe Range: {p.reference_range}</p>
+                              <p className="text-[10px] text-slate-400">{tr('Safe Range:', 'सामान्य सीमा:', 'सामान्य मर्यादा:')} {p.reference_range}</p>
                             </div>
                             <div className="text-right shrink-0">
                               <span className="text-xs font-black text-amber-300">{p.value} {p.unit}</span>
                               <span className={`block text-[10px] font-black uppercase ${p.status === 'High' ? 'text-rose-400' : 'text-amber-400'}`}>
-                                {p.status}
+                                {translateTerm(p.status, language)}
                               </span>
                             </div>
                           </div>
@@ -1391,7 +1396,7 @@ export default function ReportAnalyzer() {
                   ) : Array.isArray(analysisResult.pathological_details) && analysisResult.pathological_details.length > 0 ? (
                     <div className="pt-2 space-y-1.5 max-w-2xl">
                       <p className="text-[11px] uppercase tracking-wider text-amber-300 font-black">
-                        Clinical Findings in {activeOrganInfo[language] || activeOrganInfo.en}:
+                        {tr(`Clinical Findings in ${activeOrganInfo.en}:`, `${activeOrganInfo.hi} के मुख्य निष्कर्ष:`, `${activeOrganInfo.mr} मधील मुख्य निष्कर्ष:`)}
                       </p>
                       {analysisResult.pathological_details.map((d, i) => (
                         <p key={i} className="text-xs text-slate-200 leading-relaxed">
@@ -1553,8 +1558,8 @@ export default function ReportAnalyzer() {
                           <h4 className="font-extrabold text-sm text-slate-900">
                             {param.name}
                           </h4>
-                          <span className="text-[11px] text-slate-500">
-                            Reference: {param.reference_range} {param.unit}
+                    <span className="text-[11px] text-slate-500">
+                            {tr('Reference:', 'सामान्य सीमा:', 'संदर्भ मर्यादा:')} {param.reference_range} {param.unit}
                           </span>
                         </div>
 
@@ -1569,14 +1574,14 @@ export default function ReportAnalyzer() {
                           {isHigh && <ArrowUpRight className="w-3.5 h-3.5" />}
                           {isLow && <ArrowDownRight className="w-3.5 h-3.5" />}
                           {isNormal && <CheckCircle2 className="w-3.5 h-3.5" />}
-                          <span>{param.status}</span>
+                          <span>{translateTerm(param.status, language)}</span>
                         </span>
                       </div>
 
                       {/* Detected Value & 3D Link */}
                       <div className="my-2.5 p-2.5 bg-white rounded-xl border border-slate-200/80 flex items-center justify-between">
                         <div>
-                          <span className="text-[11px] text-slate-500 font-medium block">Your Value:</span>
+                          <span className="text-[11px] text-slate-500 font-medium block">{tr('Your Value:', 'आपका मान:', 'तुमचे मूल्य:')}</span>
                           <span className={`text-base font-black ${
                             isNormal ? 'text-slate-900' : isHigh ? 'text-rose-700' : 'text-amber-700'
                           }`}>

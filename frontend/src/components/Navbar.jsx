@@ -41,6 +41,7 @@ export default function Navbar() {
       { to: '/my-reports', label: t('nav_my_reports'), icon: Layers },
       { to: '/doctors', label: t('nav_doctors'), icon: Calendar },
       { to: '/anatomy', label: t('nav_anatomy'), icon: Activity },
+      { to: '/schemes', label: language === 'mr' ? 'योजना व कार्ड' : language === 'hi' ? 'योजनाएं व कार्ड' : 'Schemes & Card', icon: Shield },
       { to: '/blood-finder', label: language === 'mr' ? 'रक्त व दाते' : language === 'hi' ? 'रक्त बैंक व दाता' : 'Blood Finder', icon: Droplet },
       { to: '/profile', label: t('nav_profile'), icon: User }
     ];

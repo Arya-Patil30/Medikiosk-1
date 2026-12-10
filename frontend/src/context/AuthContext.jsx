@@ -34,13 +34,26 @@ export const AuthProvider = ({ children }) => {
     }
   }, [token]);
 
+  const parseJsonSafe = async (res, fallbackMsg) => {
+    const text = await res.text();
+    if (!text) {
+      if (!res.ok) throw new Error(`${fallbackMsg} (Server unavailable: HTTP ${res.status})`);
+      return {};
+    }
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new Error(`${fallbackMsg} (Invalid server response: HTTP ${res.status})`);
+    }
+  };
+
   const login = async (identifier, password) => {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: identifier, phone: identifier, username: identifier, password })
     });
-    const data = await res.json();
+    const data = await parseJsonSafe(res, 'Login failed');
     if (!res.ok) {
       throw new Error(data.error || 'Login failed');
     }
@@ -56,7 +69,7 @@ export const AuthProvider = ({ children }) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(userData)
     });
-    const data = await res.json();
+    const data = await parseJsonSafe(res, 'Registration failed');
     if (!res.ok) {
       throw new Error(data.error || 'Registration failed');
     }
@@ -82,7 +95,7 @@ export const AuthProvider = ({ children }) => {
       },
       body: JSON.stringify(profileData)
     });
-    const data = await res.json();
+    const data = await parseJsonSafe(res, 'Profile update failed');
     if (!res.ok) {
       throw new Error(data.error || 'Profile update failed');
     }

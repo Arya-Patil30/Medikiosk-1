@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { translateTerm } from '../utils/localizeContent';
 
 export default function Doctors() {
   const [doctors, setDoctors] = useState([]);
@@ -35,7 +36,7 @@ export default function Doctors() {
 
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { language, t } = useLanguage();
+  const { language, t, tr } = useLanguage();
   const { token, isAuthenticated } = useAuth();
 
   useEffect(() => {
@@ -217,7 +218,7 @@ export default function Doctors() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Doctor name, hospital, or language..."
+                placeholder={tr('Doctor name, hospital, or language...', 'डॉक्टर का नाम, अस्पताल या भाषा खोजें...', 'डॉक्टरांचे नाव, रुग्णालय किंवा भाषा शोधा...')}
                 className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-800"
               />
             </div>
@@ -257,13 +258,13 @@ export default function Doctors() {
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs font-bold text-slate-500 mr-1 flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-sky-600" /> Focus Region:
+                <MapPin className="w-3.5 h-3.5 text-sky-600" /> {tr('Focus Region:', 'क्षेत्र चुनें:', 'परिसर निवडा:')}
               </span>
               {[
-                { id: '', label: 'All (Tasgaon, Budhgaon, Sangli)' },
-                { id: 'Tasgaon', label: 'Tasgaon (तासगाव)' },
-                { id: 'Budhgaon', label: 'Budhgaon (बुधगाव)' },
-                { id: 'Sangli', label: 'Sangli (सांगली)' }
+                { id: '', label: tr('All (Tasgaon, Budhgaon, Sangli)', 'सभी (तासगांव, बुधगांव, सांगली)', 'सर्व (तासगाव, बुधगाव, सांगली)') },
+                { id: 'Tasgaon', label: tr('Tasgaon', 'तासगांव', 'तासगाव') },
+                { id: 'Budhgaon', label: tr('Budhgaon', 'बुधगांव', 'बुधगाव') },
+                { id: 'Sangli', label: tr('Sangli', 'सांगली', 'सांगली') }
               ].map(tab => (
                 <button
                   key={tab.id}
@@ -295,7 +296,7 @@ export default function Doctors() {
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
-                <span>Card List</span>
+                <span>{tr('Card List', 'कार्ड सूची', 'कार्ड यादी')}</span>
               </button>
               <button
                 type="button"
@@ -307,7 +308,7 @@ export default function Doctors() {
                 }`}
               >
                 <Map className="w-3.5 h-3.5" />
-                <span>Map Location View</span>
+                <span>{tr('Map Location View', 'मानचित्र दृश्य', 'नकाशा दृश्य')}</span>
               </button>
             </div>
           </div>
@@ -322,14 +323,16 @@ export default function Doctors() {
               </div>
               <div>
                 <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-200 text-teal-900">
-                  Targeted Clinical Match
+                  {tr('Targeted Clinical Match', 'सटीक विशेषज्ञ सुझाव', 'योग्य तज्ज्ञ डॉक्टर शिफारस')}
                 </span>
                 <h3 className="text-sm sm:text-base font-bold text-slate-900 mt-0.5">
-                  Showing top specialists for {recommendationInfo.specialist}
-                  {recommendationInfo.organ && ` (${recommendationInfo.organ.toUpperCase()} finding)`}
+                  {tr(`Showing top specialists for ${translateTerm(recommendationInfo.specialist, language)}`, `${translateTerm(recommendationInfo.specialist, language)} के लिए शीर्ष विशेषज्ञ`, `${translateTerm(recommendationInfo.specialist, language)} साठी सर्वोत्तम तज्ज्ञ`)}
+                  {recommendationInfo.organ && ` (${recommendationInfo.organ.toUpperCase()})`}
                 </h3>
                 <p className="text-xs text-slate-600">
-                  {recommendationInfo.careLevel ? `${recommendationInfo.careLevel} — ${recommendationInfo.window}` : `Ranked by Sangli regional proximity, hospital affiliation, and clinical severity tier (${recommendationInfo.severity || 'Moderate'}).`}
+                  {recommendationInfo.careLevel
+                    ? `${recommendationInfo.careLevel} — ${recommendationInfo.window}`
+                    : tr(`Ranked by Sangli regional proximity, hospital affiliation, and severity (${translateTerm(recommendationInfo.severity || 'Moderate', language)}).`, `सांगली क्षेत्रीय दूरी, अस्पताल व गंभीरता (${translateTerm(recommendationInfo.severity || 'Moderate', language)}) के आधार पर।`, `सांगली परिसर, रुग्णालय व तीव्रता (${translateTerm(recommendationInfo.severity || 'Moderate', language)}) नुसार.`)}
                 </p>
               </div>
             </div>
@@ -342,7 +345,7 @@ export default function Doctors() {
               }}
               className="text-xs font-bold text-slate-500 hover:text-slate-800 underline shrink-0"
             >
-              Show all doctors
+              {tr('Show all doctors', 'सभी डॉक्टर दिखाएं', 'सर्व डॉक्टर दाखवा')}
             </button>
           </div>
         )}
@@ -507,11 +510,11 @@ export default function Doctors() {
                         <div>
                           <div className="flex items-center justify-between gap-2 mb-2">
                             <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700">
-                              {doc.specialization}
+                              {language === 'mr' && doc.specialization_mr ? doc.specialization_mr : language === 'hi' && doc.specialization_hi ? doc.specialization_hi : translateTerm(doc.specialization, language)}
                             </span>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 flex items-center gap-1">
                               <MapPin className="w-3 h-3 text-sky-600" />
-                              {doc.location}
+                              {translateTerm(doc.location, language)}
                             </span>
                           </div>
 
@@ -526,7 +529,7 @@ export default function Doctors() {
                             className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1"
                           >
                             <Phone className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Call</span>
+                            <span>{tr('Call', 'कॉल', 'कॉल')}</span>
                           </a>
 
                           <a
@@ -536,7 +539,7 @@ export default function Doctors() {
                             className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold flex items-center gap-1"
                           >
                             <Navigation className="w-3.5 h-3.5 text-sky-600" />
-                            <span>GPS Route</span>
+                            <span>{tr('GPS Route', 'रास्ता देखें', 'रस्ता पहा')}</span>
                           </a>
 
                           <button
@@ -545,7 +548,7 @@ export default function Doctors() {
                             className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center gap-1"
                           >
                             <Calendar className="w-3.5 h-3.5" />
-                            <span>Book</span>
+                            <span>{tr('Book', 'बुक करें', 'बुक करा')}</span>
                           </button>
                         </div>
                       </div>
@@ -564,7 +567,7 @@ export default function Doctors() {
                 ? doc.specialization_mr 
                 : language === 'hi' && doc.specialization_hi 
                 ? doc.specialization_hi 
-                : doc.specialization;
+                : translateTerm(doc.specialization, language);
 
               const mapsUrl = doc.google_maps_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((doc.name || '') + ' ' + (doc.hospital_affiliation || '') + ' ' + (doc.location || 'Sangli'))}`;
 
@@ -621,7 +624,7 @@ export default function Doctors() {
                       </p>
                       <div className="flex items-center gap-1.5 text-slate-500">
                         <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span>{doc.location}</span>
+                        <span>{translateTerm(doc.location, language)}</span>
                       </div>
                     </div>
 
@@ -641,7 +644,7 @@ export default function Doctors() {
                     <div className="text-xs text-slate-500 space-y-1 mb-4">
                       <p>
                         <strong className="text-slate-700">{language === 'mr' ? 'उपलब्ध दिवस:' : language === 'hi' ? 'उपलब्ध दिन:' : 'Days:'} </strong>
-                        {doc.available_days}
+                        {translateTerm(doc.available_days, language)}
                       </p>
                       <p>
                         <strong className="text-slate-700">{language === 'mr' ? 'भाषा:' : language === 'hi' ? 'भाषाएं:' : 'Languages:'} </strong>

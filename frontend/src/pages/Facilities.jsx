@@ -6,6 +6,7 @@ import {
   Building2, Crosshair, Filter, CheckCircle2, AlertTriangle
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { translateTerm } from '../utils/localizeContent';
 
 export default function Facilities() {
   const [facilities, setFacilities] = useState([]);
@@ -201,7 +202,7 @@ export default function Facilities() {
                     {/* Facility Type & Verified */}
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <span className="text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-sky-50 text-sky-700">
-                        {fac.facility_type.replace('_', ' ')}
+                        {translateTerm(fac.facility_type, language).replace('_', ' ')}
                       </span>
                       {fac.verified && (
                         <span className="flex items-center gap-1 text-[11px] font-bold text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200/60">

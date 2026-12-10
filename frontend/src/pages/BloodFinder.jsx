@@ -23,7 +23,7 @@ const COMPATIBILITY_RULES = {
 
 export default function BloodFinder() {
   const [searchParams] = useSearchParams();
-  const { language, t } = useLanguage();
+  const { language, t, tr } = useLanguage();
   const { token } = useAuth();
 
   const [activeTab, setActiveTab] = useState('request'); // 'request', 'stock', 'donors', 'history'
@@ -210,26 +210,30 @@ export default function BloodFinder() {
             <div className="space-y-2 max-w-2xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-700/80 border border-rose-500/40 text-xs font-black uppercase tracking-wider text-rose-200">
                 <Droplet className="w-3.5 h-3.5 text-rose-300" />
-                <span>Regional Blood Bank & Donor Network</span>
+                <span>{tr('Regional Blood Bank & Donor Network', 'क्षेत्रीय ब्लड बैंक एवं रक्तदाता नेटवर्क', 'प्रादेशिक रक्तपेढी व रक्तदाता नेटवर्क')}</span>
               </div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight">
-                Sangli &bull; Tasgaon &bull; Budhgaon Blood Finder
+                {tr('Sangli • Tasgaon • Budhgaon Blood Finder', 'सांगली • तासगांव • बुधगांव ब्लड फाइंडर', 'सांगली • तासगाव • बुधगाव रक्त व दाते शोध')}
               </h1>
               <p className="text-xs sm:text-sm text-rose-100/90 leading-relaxed">
-                Add patient and parent records, analyze biological ABO/Rh compatibility, and locate immediate matching blood stock across verified regional blood banks and emergency voluntary donors.
+                {tr(
+                  'Add patient and parent records, analyze biological ABO/Rh compatibility, and locate immediate matching blood stock across verified regional blood banks and emergency voluntary donors.',
+                  'मरीज व माता-पिता का रिकॉर्ड जोड़ें, ABO/Rh रक्त समूह मिलान जांचें और सत्यापित ब्लड बैंकों व आपातकालीन रक्तदाताओं में तुरंत उपलब्ध रक्त स्टॉक खोजें।',
+                  'रुग्ण व पालकांची नोंद करा, ABO/Rh रक्तगट सुसंगतता तपासा आणि प्रमाणित रक्तपेढ्या व आपत्कालीन रक्तदात्यांकडील तात्काळ रक्तसाठा शोधा.'
+                )}
               </p>
             </div>
 
             {/* Emergency Hotline SOS */}
             <div className="bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/20 text-center sm:text-right shrink-0">
-              <p className="text-[10px] uppercase font-bold tracking-wider text-rose-200">24x7 Emergency Blood Hotline</p>
+              <p className="text-[10px] uppercase font-bold tracking-wider text-rose-200">{tr('24x7 Emergency Blood Hotline', '24x7 आपातकालीन रक्त हेल्पलाइन', '२४x७ तातडीची रक्त मदत सेवा')}</p>
               <div className="flex items-center justify-center sm:justify-end gap-2 mt-1">
                 <Phone className="w-4 h-4 text-emerald-400 animate-bounce" />
                 <a href="tel:108" className="text-xl sm:text-2xl font-black text-white hover:text-emerald-300 transition-colors">
                   108 / 104
                 </a>
               </div>
-              <p className="text-[11px] text-rose-200 mt-1">Free Govt. Ambulance & Blood Dispatch</p>
+              <p className="text-[11px] text-rose-200 mt-1">{tr('Free Govt. Ambulance & Blood Dispatch', 'निःशुल्क सरकारी एम्बुलेंस व रक्त सेवा', 'मोफत शासकीय रुग्णवाहिका व रक्त पुरवठा')}</p>
             </div>
           </div>
         </div>
@@ -237,10 +241,10 @@ export default function BloodFinder() {
         {/* Navigation Tabs */}
         <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-xs">
           {[
-            { id: 'request', label: 'Add Patient & Parent Record', icon: UserPlus },
-            { id: 'stock', label: 'Live Blood Stock Finder', icon: Droplets },
-            { id: 'donors', label: 'Verified Donors Directory', icon: Users },
-            { id: 'history', label: 'Recent Blood Requests', icon: FileText }
+            { id: 'request', label: tr('Add Patient & Parent Record', 'रोगी व माता-पिता रिकॉर्ड जोड़ें', 'रुग्ण व पालक नोंद करा'), icon: UserPlus },
+            { id: 'stock', label: tr('Live Blood Stock Finder', 'लाइव ब्लड स्टॉक खोजें', 'थेट रक्तसाठा शोधा'), icon: Droplets },
+            { id: 'donors', label: tr('Verified Donors Directory', 'सत्यापित रक्तदाता सूची', 'प्रमाणित रक्तदाते यादी'), icon: Users },
+            { id: 'history', label: tr('Recent Blood Requests', 'हालिया रक्त अनुरोध', 'अलीकडील रक्त मागण्या'), icon: FileText }
           ].map(tab => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;

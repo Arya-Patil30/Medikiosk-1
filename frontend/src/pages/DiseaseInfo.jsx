@@ -6,6 +6,7 @@ import {
   Filter, Info, HelpCircle
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { localizeDisease, translateTerm } from '../utils/localizeContent';
 
 export const diseaseLibrary = [
   {
@@ -231,7 +232,7 @@ export const diseaseLibrary = [
 export default function DiseaseInfo() {
   const [searchParams] = useSearchParams();
   const { conditionId } = useParams();
-  const { language, t } = useLanguage();
+  const { language, t, tr } = useLanguage();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedOrganFilter, setSelectedOrganFilter] = useState('all');
@@ -283,15 +284,17 @@ export default function DiseaseInfo() {
   };
 
   const organPills = [
-    { id: 'all', label: 'All Organs' },
-    { id: 'lungs', label: '🫁 Lungs' },
-    { id: 'bones', label: '🦴 Bones & Spine' },
-    { id: 'brain', label: '🧠 Brain' },
-    { id: 'heart', label: '❤️ Heart' },
-    { id: 'liver', label: '🟤 Liver' },
-    { id: 'pancreas', label: '🩸 Pancreas' },
-    { id: 'intestines', label: '🪱 Intestines' }
+    { id: 'all', label: tr('All Organs', 'सभी अंग', 'सर्व अवयव') },
+    { id: 'lungs', label: tr('🫁 Lungs', '🫁 फेफड़े', '🫁 फुफ्फुसे') },
+    { id: 'bones', label: tr('🦴 Bones & Spine', '🦴 हड्डियाँ व रीढ़', '🦴 हाडे व मणका') },
+    { id: 'brain', label: tr('🧠 Brain', '🧠 मस्तिष्क', '🧠 मेंदू') },
+    { id: 'heart', label: tr('❤️ Heart', '❤️ हृदय', '❤️ हृदय') },
+    { id: 'liver', label: tr('🟤 Liver', '🟤 यकृत (लिवर)', '🟤 यकृत (लिव्हर)') },
+    { id: 'pancreas', label: tr('🩸 Pancreas', '🩸 अग्न्याशय (शुगर)', '🩸 स्वादुपिंड (मधुमेह)') },
+    { id: 'intestines', label: tr('🪱 Intestines', '🪱 आंतें', '🪱 आतडे') }
   ];
+
+  const localizedSelected = localizeDisease(selectedCondition, language);
 
   return (
     <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
@@ -302,14 +305,17 @@ export default function DiseaseInfo() {
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-xs font-bold mb-3 border border-purple-100">
                 <BookOpen className="w-3.5 h-3.5 text-purple-600" />
-                <span>Verified Clinical Medical Encyclopedia</span>
+                <span>{tr('Verified Clinical Medical Encyclopedia', 'प्रमाणित स्वास्थ्य एवं रोग विश्वकोश', 'प्रमाणित वैद्यकीय रोग माहिती कोष')}</span>
               </div>
               <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-                Disease & Health Conditions Guide
+                {tr('Disease & Health Conditions Guide', 'रोग एवं स्वास्थ्य स्थितियाँ निर्देशिका', 'आजार व आरोग्य स्थिती मार्गदर्शक')}
               </h1>
               <p className="text-slate-600 text-sm sm:text-base mt-2 max-w-2xl leading-relaxed">
-                Understand common medical diagnoses, recognizable symptoms, root causes, diagnostic tests,
-                and recommended medical specialists in simple multilingual language.
+                {tr(
+                  'Understand common medical diagnoses, recognizable symptoms, root causes, diagnostic tests, and recommended medical specialists in simple multilingual language.',
+                  'सामान्य बीमारियों, प्रमुख लक्षणों, कारणों, आवश्यक जांचों और संबंधित विशेषज्ञ डॉक्टरों की जानकारी सरल भाषा में पढ़ें।',
+                  'सामान्य आजार, मुख्य लक्षणे, कारणे, आवश्यक तपासण्या व तज्ज्ञ डॉक्टरांची माहिती सोप्या भाषेत वाचा.'
+                )}
               </p>
             </div>
 
@@ -318,7 +324,7 @@ export default function DiseaseInfo() {
                 to="/upload"
                 className="px-4 py-2.5 rounded-xl bg-sky-600 text-white font-bold text-xs hover:bg-sky-700 transition-all shadow-xs"
               >
-                Upload Report for Analysis
+                {tr('Upload Report for Analysis', 'रिपोर्ट विश्लेषण के लिए अपलोड करें', 'तपासणीसाठी अहवाल अपलोड करा')}
               </Link>
             </div>
           </div>
@@ -332,14 +338,14 @@ export default function DiseaseInfo() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search diseases, symptoms, diagnostic tests, or organs..."
+              placeholder={tr('Search diseases, symptoms, diagnostic tests, or organs...', 'रोग, लक्षण, जांच या अंग का नाम खोजें...', 'आजार, लक्षणे, तपासण्या किंवा अवयव शोधा...')}
               className="w-full pl-11 pr-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm font-medium"
             />
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
             <span className="text-xs font-bold text-slate-500 mr-2 flex items-center gap-1">
-              <Filter className="w-3.5 h-3.5" /> Filter by:
+              <Filter className="w-3.5 h-3.5" /> {tr('Filter by:', 'फ़िल्टर करें:', 'फिल्टर करा:')}
             </span>
             {organPills.map(p => (
               <button
@@ -362,16 +368,17 @@ export default function DiseaseInfo() {
           {/* Left Column: Disease List Cards (5 cols) */}
           <div className="lg:col-span-5 space-y-2.5">
             <p className="text-xs font-bold text-slate-500 uppercase tracking-wider px-1">
-              Found {filteredDiseases.length} Conditions:
+              {tr(`Found ${filteredDiseases.length} Conditions:`, `${filteredDiseases.length} रोग उपलब्ध:`, `${filteredDiseases.length} आजार उपलब्ध:`)}
             </p>
 
             <div className="space-y-2 max-h-[700px] overflow-y-auto pr-1">
-              {filteredDiseases.map((item) => {
+              {filteredDiseases.map((rawItem) => {
+                const item = localizeDisease(rawItem, language);
                 const isSelected = selectedCondition?.id === item.id;
                 return (
                   <button
                     key={item.id}
-                    onClick={() => setSelectedCondition(item)}
+                    onClick={() => setSelectedCondition(rawItem)}
                     className={`w-full text-left p-4 rounded-2xl border transition-all ${
                       isSelected
                         ? 'bg-purple-50 border-purple-400 shadow-sm'
@@ -388,15 +395,15 @@ export default function DiseaseInfo() {
                     </div>
 
                     <h3 className={`text-sm font-bold ${isSelected ? 'text-purple-900' : 'text-slate-900'}`}>
-                      {getLocalizedTitle(item)}
+                      {item.title}
                     </h3>
 
                     <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                      {getLocalizedOverview(item)}
+                      {item.overview}
                     </p>
 
                     <div className="mt-2.5 flex items-center justify-between text-[11px] font-bold text-purple-600">
-                      <span>View Complete Guide</span>
+                      <span>{tr('View Complete Guide', 'पूरी जानकारी पढ़ें', 'संपूर्ण माहिती पहा')}</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </div>
                   </button>
@@ -407,44 +414,44 @@ export default function DiseaseInfo() {
 
           {/* Right Column: Selected Disease Deep Dive (7 cols) */}
           <div className="lg:col-span-7">
-            {selectedCondition ? (
+            {localizedSelected ? (
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
                 {/* Header */}
                 <div className="border-b border-slate-100 pb-5">
                   <div className="flex flex-wrap items-center gap-2 mb-2">
                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800">
-                      {selectedCondition.category}
+                      {localizedSelected.category}
                     </span>
                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 uppercase">
-                      Organ: {selectedCondition.organ}
+                      {tr('Organ:', 'अंग:', 'अवयव:')} {localizedSelected.organ}
                     </span>
                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                      Default Severity: {selectedCondition.severityDefault}
+                      {tr('Default Severity:', 'तीव्रता स्तर:', 'तीव्रता पातळी:')} {localizedSelected.severityDefault}
                     </span>
                   </div>
 
                   <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
-                    {getLocalizedTitle(selectedCondition)}
+                    {localizedSelected.title}
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Scientific ID: {selectedCondition.id} &bull; Verified Medical Guidelines
+                    {tr('Verified Medical Guidelines', 'प्रमाणित चिकित्सा दिशानिर्देश', 'प्रमाणित वैद्यकीय मार्गदर्शक तत्त्वे')}
                   </p>
                 </div>
 
                 {/* Plain-Language Overview */}
                 <div className="p-4 rounded-2xl bg-purple-50/50 border border-purple-100 text-sm text-slate-800 leading-relaxed">
-                  <span className="font-bold text-purple-900 block mb-1">Clinical Overview:</span>
-                  {getLocalizedOverview(selectedCondition)}
+                  <span className="font-bold text-purple-900 block mb-1">{tr('Clinical Overview:', 'रोग का सरल विवरण:', 'आजारविषयी माहिती:')}</span>
+                  {localizedSelected.overview}
                 </div>
 
                 {/* Symptoms Checklist */}
                 <div className="space-y-3">
                   <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
                     <Activity className="w-4 h-4 text-purple-600" />
-                    <span>Common Symptoms & Presentation</span>
+                    <span>{tr('Common Symptoms & Presentation', 'मुख्य लक्षण', 'प्रमुख लक्षणे')}</span>
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {selectedCondition.symptoms.map((sym, idx) => (
+                    {localizedSelected.symptoms.map((sym, idx) => (
                       <div key={idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-2">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                         <span className="text-xs text-slate-700">{sym}</span>
@@ -457,10 +464,10 @@ export default function DiseaseInfo() {
                 <div className="space-y-3">
                   <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
                     <HelpCircle className="w-4 h-4 text-amber-600" />
-                    <span>Primary Causes & Underlying Risk Factors</span>
+                    <span>{tr('Primary Causes & Underlying Risk Factors', 'मुख्य कारण व जोखिम कारक', 'मुख्य कारणे व जोखमीचे घटक')}</span>
                   </h4>
                   <ul className="space-y-1.5 list-disc list-inside text-xs sm:text-sm text-slate-600 pl-1">
-                    {selectedCondition.causes.map((c, i) => (
+                    {localizedSelected.causes.map((c, i) => (
                       <li key={i}>{c}</li>
                     ))}
                   </ul>
@@ -469,10 +476,10 @@ export default function DiseaseInfo() {
                 {/* Diagnostic Tests */}
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
                   <span className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-                    Recommended Diagnostic Scans & Biomarkers:
+                    {tr('Recommended Diagnostic Scans & Biomarkers:', 'आवश्यक जांच व स्कैन:', 'आवश्यक तपासण्या व स्कॅन्स:')}
                   </span>
                   <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    {selectedCondition.diagnosticTests}
+                    {localizedSelected.diagnosticTests}
                   </p>
                 </div>
 
@@ -480,31 +487,31 @@ export default function DiseaseInfo() {
                 <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-950 flex items-start gap-3">
                   <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                   <div className="text-xs sm:text-sm">
-                    <span className="font-bold">Urgent Warning: </span>
-                    {selectedCondition.urgencyWarning}
+                    <span className="font-bold">{tr('Urgent Warning: ', 'आपातकालीन चेतावनी: ', 'तातडीचा इशारा: ')}</span>
+                    {localizedSelected.urgencyWarning}
                   </div>
                 </div>
 
                 {/* 2-Way Quick Action Shortcuts */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                   <Link
-                    to={`/anatomy?organ=${encodeURIComponent(selectedCondition.organ)}&condition=${encodeURIComponent(selectedCondition.title)}`}
+                    to={`/anatomy?organ=${encodeURIComponent(localizedSelected.organ)}&condition=${encodeURIComponent(selectedCondition.title)}`}
                     className="p-4 rounded-2xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 font-bold text-xs flex items-center justify-between transition-all"
                   >
                     <div className="flex items-center gap-2">
                       <Activity className="w-4 h-4 text-sky-600" />
-                      <span>Inspect {selectedCondition.organ.toUpperCase()} in 3D Anatomy</span>
+                      <span>{tr(`Inspect ${localizedSelected.organ.toUpperCase()} in 3D Anatomy`, `3D मॉडल में देखें (${localizedSelected.organ})`, `3D मॉडेलमध्ये पहा (${localizedSelected.organ})`)}</span>
                     </div>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
 
                   <Link
-                    to={`/doctors?specialization=${encodeURIComponent(selectedCondition.specialist)}&affected_organ=${encodeURIComponent(selectedCondition.organ)}`}
+                    to={`/doctors?specialization=${encodeURIComponent(selectedCondition.specialist)}&affected_organ=${encodeURIComponent(localizedSelected.organ)}`}
                     className="p-4 rounded-2xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 font-bold text-xs flex items-center justify-between transition-all"
                   >
                     <div className="flex items-center gap-2">
                       <Stethoscope className="w-4 h-4 text-teal-600" />
-                      <span>Find {selectedCondition.specialist}</span>
+                      <span>{tr(`Find ${localizedSelected.specialist}`, `${localizedSelected.specialist} खोजें`, `${localizedSelected.specialist} शोधा`)}</span>
                     </div>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
@@ -512,7 +519,7 @@ export default function DiseaseInfo() {
               </div>
             ) : (
               <div className="bg-white rounded-3xl p-12 border border-slate-200 text-center text-slate-500">
-                Select a condition from the list on the left to read its guide.
+                {tr('Select a condition from the list on the left to read its guide.', 'जानकारी पढ़ने के लिए बाईं सूची से किसी रोग को चुनें।', 'माहिती वाचण्यासाठी डाव्या यादीतून आजार निवडा.')}
               </div>
             )}
           </div>

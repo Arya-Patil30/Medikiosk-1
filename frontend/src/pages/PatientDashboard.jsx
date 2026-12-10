@@ -11,7 +11,7 @@ import { PatientPortalLogo } from '../components/RoleBadges';
 
 export default function PatientDashboard() {
   const { user, token, isAuthenticated, updateProfile } = useAuth();
-  const { language, t } = useLanguage();
+  const { language, t, tr } = useLanguage();
   const navigate = useNavigate();
 
   const [appointments, setAppointments] = useState([]);
@@ -116,7 +116,7 @@ export default function PatientDashboard() {
             className="flex items-center gap-1.5 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors"
           >
             <Plus className="w-4 h-4" />
-            <span>Upload New Lab Report</span>
+            <span>{tr('Upload New Lab Report', 'नई रिपोर्ट अपलोड करें', 'नवीन अहवाल अपलोड करा')}</span>
           </Link>
         </div>
 
@@ -129,11 +129,11 @@ export default function PatientDashboard() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs uppercase font-extrabold tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full">
-                  Patient Health Dashboard
+                  {tr('Patient Health Dashboard', 'रोगी स्वास्थ्य डैशबोर्ड', 'रुग्ण आरोग्य डॅशबोर्ड')}
                 </span>
                 {user?.profile?.blood_group && (
                   <span className="text-xs font-black bg-rose-500/90 text-white px-2 py-0.5 rounded-full">
-                    Blood: {user.profile.blood_group}
+                    {tr('Blood:', 'रक्त समूह:', 'रक्तगट:')} {user.profile.blood_group}
                   </span>
                 )}
               </div>
@@ -143,7 +143,7 @@ export default function PatientDashboard() {
               <p className="text-xs sm:text-sm text-sky-100 flex items-center gap-2 mt-1">
                 <span>{user?.email}</span>
                 <span>•</span>
-                <span>{user?.phone || 'Mobile not registered'}</span>
+                <span>{user?.phone || tr('Mobile not registered', 'मोबाइल पंजीकृत नहीं', 'मोबाईल नोंदवलेला नाही')}</span>
               </p>
             </div>
           </div>
@@ -154,14 +154,14 @@ export default function PatientDashboard() {
               className="flex items-center gap-1.5 px-4 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold transition-colors"
             >
               <Edit3 className="w-3.5 h-3.5" />
-              <span>Edit Medical Profile</span>
+              <span>{tr('Edit Medical Profile', 'प्रोफ़ाइल संपादित करें', 'माहिती बदला')}</span>
             </button>
             <Link
               to="/doctors"
               className="flex items-center gap-1.5 px-4 py-2 bg-white text-sky-800 hover:bg-sky-50 rounded-xl text-xs font-bold shadow-md transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>New Appointment</span>
+              <span>{tr('New Appointment', 'नई अपॉइंटमेंट', 'नवीन अपॉइंटमेंट')}</span>
             </Link>
           </div>
         </div>
