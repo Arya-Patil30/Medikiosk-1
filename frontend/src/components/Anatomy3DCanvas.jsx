@@ -1,7 +1,334 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, Html } from '@react-three/drei';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
+
+class CanvasErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(err) {
+    console.error('3D Canvas boundary caught error:', err);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex flex-col items-center justify-center h-full text-slate-300 text-xs gap-2 p-6">
+          <p className="font-bold text-white">3D View Reloaded</p>
+          <button
+            type="button"
+            onClick={() => this.setState({ hasError: false })}
+            className="px-3 py-1.5 rounded-xl bg-sky-600 text-white font-bold"
+          >
+            Restore 3D Canvas
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const ORGAN_CAMERA_PRESETS = {
+  brain: { target: [0, 1.65, 0], pos: [0.35, 1.75, 2.2] },
+  heart: { target: [0.08, 0.55, 0.12], pos: [0.38, 0.70, 2.05] },
+  lungs: { target: [0, 0.52, 0], pos: [0, 0.68, 2.5] },
+  liver: { target: [0.24, 0.18, 0.14], pos: [0.55, 0.34, 2.25] },
+  stomach: { target: [-0.18, 0.16, 0.16], pos: [-0.45, 0.32, 2.25] },
+  pancreas: { target: [0.02, 0.04, 0.08], pos: [0.25, 0.22, 2.15] },
+  kidneys: { target: [0, 0.02, -0.14], pos: [0, 0.22, -2.35] },
+  intestines: { target: [0, -0.34, 0.12], pos: [0, -0.15, 2.45] },
+  bones: { target: [0, 0.2, 0], pos: [0, 0.8, 4.4] }
+};
+
+function detectTargetBonePart(pathologyData) {
+  if (!pathologyData) return null;
+  if (pathologyData.bone_part) return pathologyData.bone_part;
+
+  const detailsStr = Array.isArray(pathologyData.pathological_details)
+    ? pathologyData.pathological_details.map(d => `${d.region || ''} ${d.finding || ''}`).join(' ')
+    : '';
+  const txt = `${pathologyData.organ_display || ''} ${pathologyData.condition_name || ''} ${pathologyData.primary_finding || ''} ${detailsStr}`.toLowerCase();
+
+  if (/\b(hand|finger|fingers|thumb|palm|metacarpal|metacarpals|phalanx|phalanges|carpal|carpals|scaphoid|lunate|knuckle|boxer)\b/.test(txt)) return 'hand';
+  if (/\b(wrist|radius|ulna|forearm|colles)\b/.test(txt)) return 'forearm';
+  if (/\b(humerus|upper arm|arm|elbow|shoulder|clavicle|collarbone|scapula)\b/.test(txt)) return 'arm';
+  if (/\b(femur|thigh|hip|femoral)\b/.test(txt)) return 'femur';
+  if (/\b(knee|patella|kneecap|acl|meniscus)\b/.test(txt)) return 'knee';
+  if (/\b(tibia|fibula|shin|lower leg|leg)\b/.test(txt)) return 'lower_leg';
+  if (/\b(foot|ankle|heel|calcaneus|toe|toes|tarsal)\b/.test(txt)) return 'foot';
+  if (/\b(spine|spinal|vertebra|vertebrae|lumbar|cervical|thoracic|disc)\b/.test(txt)) return 'spine';
+  if (/\b(rib|ribs|ribcage|sternum)\b/.test(txt)) return 'ribs';
+  if (/\b(skull|cranium|mandible|jaw)\b/.test(txt)) return 'skull';
+  return 'general';
+}
+
+function getBoneCameraPreset(bonePart, isLeftSide) {
+  const sx = isLeftSide ? 1 : -1;
+  const presets = {
+    hand: { target: [sx * 0.82, -0.25, 0], pos: [sx * 1.15, -0.08, 1.42] },
+    forearm: { target: [sx * 0.82, 0.08, 0], pos: [sx * 1.22, 0.22, 1.55] },
+    arm: { target: [sx * 0.82, 0.62, 0], pos: [sx * 1.35, 0.78, 1.9] },
+    femur: { target: [sx * 0.26, -1.08, 0], pos: [sx * 0.45, -0.88, 2.2] },
+    knee: { target: [sx * 0.26, -1.40, 0], pos: [sx * 0.45, -1.20, 2.0] },
+    lower_leg: { target: [sx * 0.26, -1.80, 0], pos: [sx * 0.45, -1.60, 2.2] },
+    foot: { target: [sx * 0.26, -2.20, 0.06], pos: [sx * 0.5, -1.95, 1.85] },
+    spine: { target: [0, 0.5, -0.15], pos: [0.9, 0.65, -2.2] },
+    ribs: { target: [0, 0.68, 0.15], pos: [0.4, 0.85, 2.2] },
+    skull: { target: [0, 1.66, 0], pos: [0.3, 1.75, 2.0] },
+    general: { target: [0, 0.2, 0], pos: [0, 0.8, 4.4] }
+  };
+  return presets[bonePart] || presets.general;
+}
+
+const BONE_REGION_OPTIONS = [
+  { id: 'hand', label: 'Hand / Fingers', display: 'Hand (Metacarpals / Phalanges)' },
+  { id: 'forearm', label: 'Wrist / Forearm', display: 'Wrist / Forearm (Radius & Ulna)' },
+  { id: 'arm', label: 'Upper Arm', display: 'Upper Arm / Shoulder (Humerus / Clavicle)' },
+  { id: 'femur', label: 'Femur / Thigh', display: 'Femur (Thigh Bone)' },
+  { id: 'knee', label: 'Knee', display: 'Knee Joint (Patella)' },
+  { id: 'lower_leg', label: 'Lower Leg', display: 'Tibia / Fibula (Lower Leg)' },
+  { id: 'foot', label: 'Foot / Ankle', display: 'Foot / Ankle Bones' },
+  { id: 'spine', label: 'Spine', display: 'Spinal Column (Vertebrae)' },
+  { id: 'ribs', label: 'Ribs', display: 'Thoracic Ribcage / Sternum' },
+  { id: 'skull', label: 'Skull / Jaw', display: 'Cranium / Facial Bones' }
+];
+
+function CameraFocusController({ organ, bonePart, isLeftSide, focusKey, controlsRef }) {
+  const { camera } = useThree();
+
+  useEffect(() => {
+    const preset = organ === 'bones' && bonePart
+      ? getBoneCameraPreset(bonePart, isLeftSide)
+      : (ORGAN_CAMERA_PRESETS[organ] || { target: [0, 0.6, 0], pos: [0, 0.8, 4.4] });
+    const applyFocus = () => {
+      camera.position.set(...preset.pos);
+      if (controlsRef.current) {
+        controlsRef.current.target.set(...preset.target);
+        controlsRef.current.update();
+      } else {
+        camera.lookAt(...preset.target);
+      }
+    };
+    applyFocus();
+    const raf = requestAnimationFrame(applyFocus);
+    return () => cancelAnimationFrame(raf);
+  }, [organ, bonePart, isLeftSide, focusKey, camera, controlsRef]);
+
+  return null;
+}
+
+// Procedural cortical bone micro-grain bump + organic mineral albedo textures
+let _cachedBoneBumpTex = null;
+let _cachedBoneAlbedoTex = null;
+function getBoneBumpTexture() {
+  if (_cachedBoneBumpTex) return _cachedBoneBumpTex;
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 820; i++) {
+    const x = (i * 37) % 128;
+    const y = (i * 73) % 128;
+    const h = 6 + (i % 16);
+    const v = 98 + ((i * 19) % 58);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(x, y, 1.4, h);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 4);
+  _cachedBoneBumpTex = tex;
+  return tex;
+}
+
+function getBoneAlbedoTexture() {
+  if (_cachedBoneAlbedoTex) return _cachedBoneAlbedoTex;
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, '#dcd0b8');
+  grad.addColorStop(0.18, '#f5eedc');
+  grad.addColorStop(0.5, '#fbf6ea');
+  grad.addColorStop(0.82, '#f2ead6');
+  grad.addColorStop(1, '#d8cab0');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 360; i++) {
+    const x = (i * 41) % 128;
+    const y = (i * 67) % 128;
+    const w = 1 + (i % 2);
+    const h = 8 + (i % 18);
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(182,164,132,0.14)' : 'rgba(255,252,244,0.16)';
+    ctx.fillRect(x, y, w, h);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  _cachedBoneAlbedoTex = tex;
+  return tex;
+}
+
+// Sculpted anatomical elliptical 3D rib curve sweeping from thoracic spine to costal margin
+function createAnatomicalRibCurve(side, yBack, width, depthBack, depthFront, droop, reachFront = 0.92) {
+  const s = side; // -1 right, +1 left
+  return new THREE.CatmullRomCurve3([
+    new THREE.Vector3(s * 0.08, yBack, -depthBack),
+    new THREE.Vector3(s * (width * 0.56), yBack - droop * 0.12, -depthBack - 0.04),
+    new THREE.Vector3(s * width, yBack - droop * 0.45, -0.02),
+    new THREE.Vector3(s * (width * 0.88), yBack - droop * 0.82, depthFront * 0.72),
+    new THREE.Vector3(s * (width * (1.0 - reachFront * 0.68)), yBack - droop, depthFront * reachFront)
+  ]);
+}
+
+// Sculpted anatomical long bone profile (flared proximal/distal epiphyses + slender diaphysis shaft)
+function createLongBoneGeometry(length = 0.6, rMid = 0.032, rProx = 0.056, rDist = 0.052) {
+  const pts = [];
+  const steps = 18;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps; // 0 = bottom (distal), 1 = top (proximal)
+    const y = (t - 0.5) * length;
+    let r;
+    if (t < 0.06) {
+      r = rDist * Math.sin((t / 0.06) * (Math.PI / 2)) * 0.98;
+    } else if (t > 0.94) {
+      r = rProx * Math.sin(((1 - t) / 0.06) * (Math.PI / 2)) * 0.98;
+    } else if (t < 0.25) {
+      const k = (0.25 - t) / 0.19;
+      r = rMid + (rDist - rMid) * Math.pow(k, 1.6);
+    } else if (t > 0.75) {
+      const k = (t - 0.75) / 0.19;
+      r = rMid + (rProx - rMid) * Math.pow(k, 1.6);
+    } else {
+      r = rMid * (0.96 + 0.06 * Math.abs(t - 0.5));
+    }
+    pts.push(new THREE.Vector2(Math.max(0.001, r), y));
+  }
+  return new THREE.LatheGeometry(pts, 20);
+}
+
+// Smooth curved pelvic iliac wing blade
+function createIliacWingGeometry() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.08, -0.14);
+  shape.bezierCurveTo(-0.18, -0.05, -0.22, 0.08, -0.12, 0.16);
+  shape.bezierCurveTo(-0.02, 0.21, 0.13, 0.17, 0.16, 0.06);
+  shape.bezierCurveTo(0.17, -0.04, 0.10, -0.13, 0.02, -0.16);
+  shape.closePath();
+  return new THREE.ExtrudeGeometry(shape, {
+    depth: 0.028,
+    bevelEnabled: true,
+    bevelThickness: 0.014,
+    bevelSize: 0.012,
+    bevelSegments: 4,
+    curveSegments: 16
+  });
+}
+
+// Striated muscle myofibril texture (directional crimson fascicles + pale tendon transition)
+let _cachedMuscleAlbedoTex = null;
+let _cachedMuscleBumpTex = null;
+function getMuscleTextures() {
+  if (_cachedMuscleAlbedoTex && _cachedMuscleBumpTex) {
+    return { albedo: _cachedMuscleAlbedoTex, bump: _cachedMuscleBumpTex };
+  }
+  if (typeof document === 'undefined') return { albedo: null, bump: null };
+
+  const cAlb = document.createElement('canvas');
+  cAlb.width = 128;
+  cAlb.height = 128;
+  const ctxA = cAlb.getContext('2d');
+  const gA = ctxA.createLinearGradient(0, 0, 0, 128);
+  gA.addColorStop(0, '#e2d7c5');   // Proximal tendon insertion
+  gA.addColorStop(0.16, '#991b1b');
+  gA.addColorStop(0.5, '#b91c1c');
+  gA.addColorStop(0.84, '#991b1b');
+  gA.addColorStop(1, '#e2d7c5');   // Distal tendon insertion
+  ctxA.fillStyle = gA;
+  ctxA.fillRect(0, 0, 128, 128);
+  for (let x = 0; x < 128; x += 3) {
+    ctxA.fillStyle = x % 6 === 0 ? 'rgba(254,202,202,0.16)' : 'rgba(69,10,10,0.22)';
+    ctxA.fillRect(x, 12, 1, 104);
+  }
+
+  const cBmp = document.createElement('canvas');
+  cBmp.width = 128;
+  cBmp.height = 128;
+  const ctxB = cBmp.getContext('2d');
+  ctxB.fillStyle = '#808080';
+  ctxB.fillRect(0, 0, 128, 128);
+  for (let x = 0; x < 128; x += 2) {
+    const v = 90 + ((x * 29) % 75);
+    ctxB.fillStyle = `rgb(${v},${v},${v})`;
+    ctxB.fillRect(x, 0, 1, 128);
+  }
+
+  _cachedMuscleAlbedoTex = new THREE.CanvasTexture(cAlb);
+  _cachedMuscleAlbedoTex.wrapS = THREE.RepeatWrapping;
+  _cachedMuscleAlbedoTex.wrapT = THREE.ClampToEdgeWrapping;
+
+  _cachedMuscleBumpTex = new THREE.CanvasTexture(cBmp);
+  _cachedMuscleBumpTex.wrapS = THREE.RepeatWrapping;
+  _cachedMuscleBumpTex.wrapT = THREE.RepeatWrapping;
+  return { albedo: _cachedMuscleAlbedoTex, bump: _cachedMuscleBumpTex };
+}
+
+// Sculpted fusiform muscle belly (tapered tendons at both ends + fuller muscle belly)
+function createMuscleBellyGeometry(length = 0.5, maxR = 0.07, topR = 0.025, botR = 0.022, peakOffset = 0.56) {
+  const pts = [];
+  const steps = 18;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const y = (t - 0.5) * length;
+    const arch = Math.sin(Math.pow(t, 1.05 / Math.max(0.25, peakOffset)) * Math.PI);
+    const endBlend = botR * (1 - t) + topR * t;
+    const r = Math.max(0.002, endBlend * 0.45 + maxR * Math.pow(Math.max(0, arch), 0.78));
+    pts.push(new THREE.Vector2(r, y));
+  }
+  return new THREE.LatheGeometry(pts, 20);
+}
+
+// Full-torso sculpted anatomical skin contour (chest flare, waist taper, pelvic hips)
+function createTorsoSkinGeometry() {
+  const profile = [
+    [0.02, -0.96],
+    [0.34, -0.82],
+    [0.44, -0.58],
+    [0.41, -0.30],
+    [0.36, -0.02],
+    [0.43, 0.34],
+    [0.52, 0.68],
+    [0.48, 0.88],
+    [0.24, 1.00],
+    [0.17, 1.15],
+    [0.15, 1.32]
+  ];
+  const pts = profile.map(([r, y]) => new THREE.Vector2(r, y));
+  return new THREE.LatheGeometry(pts, 32);
+}
+
+// Smooth tapered dermal limb sleeve
+function createLimbSkinGeometry(length = 0.6, rTop = 0.11, rMid = 0.095, rBot = 0.075) {
+  const pts = [
+    new THREE.Vector2(0.002, -length / 2),
+    new THREE.Vector2(rBot, -length * 0.45),
+    new THREE.Vector2(rMid, 0),
+    new THREE.Vector2(rTop, length * 0.44),
+    new THREE.Vector2(0.002, length / 2)
+  ];
+  return new THREE.LatheGeometry(pts, 20);
+}
 import {
   RotateCw, ZoomIn, ZoomOut, Eye, RefreshCw, Info,
   Layers, Activity, AlertTriangle, Volume2, VolumeX,
@@ -11,17 +338,85 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { useNavigate } from 'react-router-dom';
 
+// Procedural organic tissue bump texture for internal organs & vessels
+let _cachedTissueBumpTex = null;
+function getTissueBumpTexture() {
+  if (_cachedTissueBumpTex) return _cachedTissueBumpTex;
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 420; i++) {
+    const x = (i * 43) % 128;
+    const y = (i * 61) % 128;
+    const rx = 3 + (i % 7);
+    const ry = 2 + (i % 5);
+    const v = 100 + ((i * 23) % 55);
+    ctx.strokeStyle = `rgb(${v},${v},${v})`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, (i % 6) * 0.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  _cachedTissueBumpTex = tex;
+  return tex;
+}
+
+// Sculpted anatomical conical heart ventricular chamber (LatheGeometry)
+function createConicalHeartGeometry() {
+  const pts = [];
+  const steps = 20;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps; // 0 = cardiac apex (bottom), 1 = base (top)
+    const y = (t - 0.5) * 0.62;
+    const r = t < 0.05
+      ? 0.045 * (t / 0.05)
+      : Math.sin(Math.pow(t, 0.72) * Math.PI * 0.88) * 0.255;
+    pts.push(new THREE.Vector2(Math.max(0.002, r), y));
+  }
+  return new THREE.LatheGeometry(pts, 28);
+}
+
+// Bean-shaped renal cortex ExtrudeGeometry
+function createKidneyGeometry() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.02, 0.16);
+  shape.bezierCurveTo(0.14, 0.18, 0.15, -0.18, -0.02, -0.16);
+  shape.bezierCurveTo(-0.09, -0.14, -0.05, -0.04, -0.03, 0);
+  shape.bezierCurveTo(-0.05, 0.04, -0.09, 0.14, -0.02, 0.16);
+  return new THREE.ExtrudeGeometry(shape, {
+    depth: 0.075,
+    bevelEnabled: true,
+    bevelThickness: 0.038,
+    bevelSize: 0.032,
+    bevelSegments: 5,
+    curveSegments: 20
+  });
+}
+
 // ==============================================================================
-// 1. PROCEDURAL 3D MESHES: BRAIN & NEUROLOGY
+// 1. PROCEDURAL 3D MESHES: BRAIN & NEUROLOGY (CONVOLUTED GYRI & CEREBELLUM)
 // ==============================================================================
 function BrainMesh({ isSelected, isHovered, onSelect, onHover, showPathology, language }) {
   const meshRef = useRef();
+  const tissueBump = React.useMemo(() => getTissueBumpTexture(), []);
 
   useFrame((state, delta) => {
     if (isSelected && meshRef.current) {
       meshRef.current.rotation.y += delta * 0.15;
     }
   });
+
+  const brainColor = showPathology ? '#be185d' : isSelected ? '#f43f5e' : isHovered ? '#fb7185' : '#f472b6';
+  const brainEmissive = showPathology ? '#831843' : isSelected ? '#be123c' : isHovered ? '#fda4af' : '#701a75';
+  const brainEmissiveInt = showPathology ? 0.65 : isSelected ? 0.55 : isHovered ? 0.35 : 0.12;
 
   return (
     <group
@@ -37,54 +432,57 @@ function BrainMesh({ isSelected, isHovered, onSelect, onHover, showPathology, la
       }}
       onPointerOut={() => onHover(null)}
     >
-      {/* Left Hemisphere */}
-      <group position={[-0.16, 0, 0]}>
-        <mesh scale={[0.28, 0.35, 0.42]}>
-          <sphereGeometry args={[1, 32, 32]} />
-          <meshStandardMaterial
-            color={showPathology ? '#be185d' : isSelected ? '#f43f5e' : isHovered ? '#fb7185' : '#f472b6'}
-            roughness={0.35}
-            metalness={0.15}
-            emissive={showPathology ? '#831843' : isSelected ? '#be123c' : isHovered ? '#fda4af' : '#701a75'}
-            emissiveIntensity={showPathology ? 0.7 : isSelected ? 0.6 : isHovered ? 0.4 : 0.15}
-          />
-        </mesh>
-        {[-0.1, 0.05, 0.18].map((z, i) => (
-          <mesh key={i} position={[0.02, 0.1, z]} rotation={[0.2, 0.4 * i, 0]}>
-            <torusGeometry args={[0.2, 0.035, 12, 24, Math.PI * 0.8]} />
-            <meshStandardMaterial color="#db2777" roughness={0.4} />
+      {/* Left & Right Cerebral Hemispheres with Multi-Lobe Gyral Folds */}
+      {[-0.145, 0.145].map((hx, sideIdx) => (
+        <group key={`hemi_${sideIdx}`} position={[hx, 0.01, 0]}>
+          <mesh scale={[0.24, 0.32, 0.39]}>
+            <sphereGeometry args={[1, 32, 32]} />
+            <meshPhysicalMaterial
+              color={brainColor}
+              roughness={0.34}
+              clearcoat={0.38}
+              clearcoatRoughness={0.28}
+              bumpMap={tissueBump}
+              bumpScale={0.018}
+              emissive={brainEmissive}
+              emissiveIntensity={brainEmissiveInt}
+            />
           </mesh>
-        ))}
-      </group>
-
-      {/* Right Hemisphere */}
-      <group position={[0.16, 0, 0]}>
-        <mesh scale={[0.28, 0.35, 0.42]}>
-          <sphereGeometry args={[1, 32, 32]} />
-          <meshStandardMaterial
-            color={showPathology ? '#9d174d' : isSelected ? '#f43f5e' : isHovered ? '#fb7185' : '#f472b6'}
-            roughness={0.35}
-            metalness={0.15}
-            emissive={showPathology ? '#701a75' : isSelected ? '#be123c' : isHovered ? '#fda4af' : '#701a75'}
-            emissiveIntensity={showPathology ? 0.7 : isSelected ? 0.6 : isHovered ? 0.4 : 0.15}
-          />
-        </mesh>
-        {[-0.1, 0.05, 0.18].map((z, i) => (
-          <mesh key={i} position={[-0.02, 0.1, z]} rotation={[-0.2, -0.4 * i, 0]}>
-            <torusGeometry args={[0.2, 0.035, 12, 24, Math.PI * 0.8]} />
-            <meshStandardMaterial color="#db2777" roughness={0.4} />
+          {/* Temporal Lobe lateral bulge */}
+          <mesh position={[hx > 0 ? 0.08 : -0.08, -0.10, 0.06]} scale={[0.13, 0.12, 0.24]} rotation={[0.15, 0, 0]}>
+            <capsuleGeometry args={[0.8, 0.9, 8, 16]} />
+            <meshPhysicalMaterial color={brainColor} roughness={0.36} clearcoat={0.34} bumpMap={tissueBump} bumpScale={0.016} />
           </mesh>
-        ))}
-      </group>
+          {/* Convoluted Cortical Gyri Loops */}
+          {[
+            { pos: [0, 0.14, 0.14], rot: [0.3, 0.2, 0.2], r: 0.17 },
+            { pos: [0, 0.18, -0.02], rot: [0.1, -0.3, 0], r: 0.19 },
+            { pos: [0, 0.12, -0.18], rot: [-0.3, 0.25, -0.2], r: 0.16 },
+            { pos: [hx > 0 ? 0.08 : -0.08, 0.02, 0.05], rot: [0.4, 0.6, 0.4], r: 0.18 }
+          ].map((g, gi) => (
+            <mesh key={`gyr_${gi}`} position={g.pos} rotation={g.rot}>
+              <torusGeometry args={[g.r, 0.030, 10, 22, Math.PI * 0.92]} />
+              <meshPhysicalMaterial color="#db2777" roughness={0.35} clearcoat={0.3} />
+            </mesh>
+          ))}
+        </group>
+      ))}
 
-      {/* Cerebellum & Brainstem */}
-      <mesh position={[0, -0.28, -0.16]} scale={[0.32, 0.18, 0.22]}>
-        <sphereGeometry args={[1, 24, 24]} />
-        <meshStandardMaterial color="#be185d" roughness={0.5} />
+      {/* Bilateral Cerebellum with Folia Ridges */}
+      {[-0.12, 0.12].map((cx, ci) => (
+        <mesh key={`cereb_${ci}`} position={[cx, -0.26, -0.17]} scale={[0.15, 0.13, 0.16]}>
+          <sphereGeometry args={[1, 20, 20]} />
+          <meshPhysicalMaterial color="#be185d" roughness={0.44} clearcoat={0.22} bumpMap={tissueBump} bumpScale={0.022} />
+        </mesh>
+      ))}
+      {/* Pons & Brainstem */}
+      <mesh position={[0, -0.31, -0.04]} scale={[0.095, 0.09, 0.095]}>
+        <sphereGeometry args={[1, 18, 18]} />
+        <meshPhysicalMaterial color="#9d174d" roughness={0.38} clearcoat={0.25} />
       </mesh>
-      <mesh position={[0, -0.45, -0.05]} scale={[0.09, 0.22, 0.09]}>
-        <cylinderGeometry args={[1, 0.8, 1, 16]} />
-        <meshStandardMaterial color="#9d174d" roughness={0.4} />
+      <mesh position={[0, -0.45, -0.05]} scale={[0.068, 0.22, 0.068]}>
+        <capsuleGeometry args={[0.9, 1.4, 8, 16]} />
+        <meshPhysicalMaterial color="#9d174d" roughness={0.38} />
       </mesh>
 
       {/* Pathology Indicator Ring */}
@@ -99,18 +497,40 @@ function BrainMesh({ isSelected, isHovered, onSelect, onHover, showPathology, la
 }
 
 // ==============================================================================
-// 2. PROCEDURAL 3D MESHES: CARDIOVASCULAR HEART
+// 2. PROCEDURAL 3D MESHES: CARDIOVASCULAR HEART (CONICAL APEX, CORONARIES, GREAT VESSELS)
 // ==============================================================================
-function HeartMesh({ isSelected, isHovered, onSelect, onHover, showPathology, language }) {
+function HeartMesh({ isSelected, isHovered, onSelect, onHover, showPathology, language, pathologyData }) {
   const heartGroupRef = useRef();
+  const ringRef = useRef();
+  const tissueBump = React.useMemo(() => getTissueBumpTexture(), []);
+  const heartGeo = React.useMemo(() => createConicalHeartGeometry(), []);
+  const ladCurve = React.useMemo(() => new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.02, 0.16, 0.21),
+    new THREE.Vector3(0.03, 0.04, 0.24),
+    new THREE.Vector3(0.06, -0.10, 0.20),
+    new THREE.Vector3(0.08, -0.22, 0.12)
+  ]), []);
+  const circumflexCurve = React.useMemo(() => new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.02, 0.16, 0.21),
+    new THREE.Vector3(0.14, 0.12, 0.16),
+    new THREE.Vector3(0.22, 0.02, 0.02)
+  ]), []);
 
   useFrame((state) => {
     if (heartGroupRef.current) {
       const beatRate = showPathology ? 4.8 : 3.0;
-      const s = 1 + Math.sin(state.clock.elapsedTime * beatRate) * 0.04;
+      const s = 1 + Math.sin(state.clock.elapsedTime * beatRate) * (showPathology ? 0.055 : 0.04);
       heartGroupRef.current.scale.set(s, s, s);
     }
+    if (ringRef.current && showPathology) {
+      const pulse = 1 + Math.sin(state.clock.elapsedTime * 5.0) * 0.14;
+      ringRef.current.scale.set(pulse, pulse, pulse);
+    }
   });
+
+  const issueCount = Array.isArray(pathologyData?.parameters)
+    ? pathologyData.parameters.filter(p => p.status !== 'Normal').length
+    : 0;
 
   return (
     <group
@@ -126,57 +546,98 @@ function HeartMesh({ isSelected, isHovered, onSelect, onHover, showPathology, la
       }}
       onPointerOut={() => onHover(null)}
     >
-      {/* Ventricles Body */}
-      <mesh scale={[0.24, 0.32, 0.26]} rotation={[0.1, -0.15, -0.2]}>
-        <sphereGeometry args={[1, 32, 32]} />
-        <meshStandardMaterial
-          color={showPathology ? '#b91c1c' : isSelected ? '#dc2626' : isHovered ? '#ef4444' : '#e11d48'}
-          roughness={0.25}
-          metalness={0.2}
-          emissive={showPathology ? '#991b1b' : isSelected ? '#991b1b' : isHovered ? '#f87171' : '#881337'}
-          emissiveIntensity={showPathology ? 0.8 : isSelected ? 0.6 : isHovered ? 0.4 : 0.15}
+      {/* Sculpted Conical Ventricular Myocardium */}
+      <mesh geometry={heartGeo} rotation={[0.12, -0.15, -0.28]}>
+        <meshPhysicalMaterial
+          color={showPathology ? '#dc2626' : isSelected ? '#dc2626' : isHovered ? '#ef4444' : '#be123c'}
+          roughness={0.28}
+          clearcoat={0.45}
+          clearcoatRoughness={0.22}
+          bumpMap={tissueBump}
+          bumpScale={0.014}
+          emissive={showPathology ? '#ef4444' : isSelected ? '#991b1b' : isHovered ? '#f87171' : '#881337'}
+          emissiveIntensity={showPathology ? 0.85 : isSelected ? 0.55 : isHovered ? 0.35 : 0.14}
         />
       </mesh>
-
-      {/* Aortic Arch */}
-      <mesh position={[0.02, 0.35, -0.04]} rotation={[0.4, 0.2, -0.4]}>
-        <torusGeometry args={[0.15, 0.05, 16, 24, Math.PI * 0.9]} />
-        <meshStandardMaterial color="#dc2626" roughness={0.3} metalness={0.2} />
+      {/* Right & Left Atrial Auricles */}
+      <mesh position={[-0.13, 0.20, 0.03]} scale={[0.10, 0.11, 0.10]}>
+        <sphereGeometry args={[1, 18, 18]} />
+        <meshPhysicalMaterial color="#9f1239" roughness={0.32} clearcoat={0.4} />
+      </mesh>
+      <mesh position={[0.11, 0.18, 0.04]} scale={[0.095, 0.10, 0.095]}>
+        <sphereGeometry args={[1, 18, 18]} />
+        <meshPhysicalMaterial color="#9f1239" roughness={0.32} clearcoat={0.4} />
       </mesh>
 
-      {/* Pulmonary Trunk */}
-      <mesh position={[-0.08, 0.28, 0.08]} rotation={[-0.2, 0, 0.3]} scale={[0.045, 0.2, 0.045]}>
+      {/* Aortic Arch + Ascending Carotid/Subclavian Trunks */}
+      <mesh position={[0.02, 0.34, -0.04]} rotation={[0.35, 0.2, -0.35]}>
+        <torusGeometry args={[0.14, 0.048, 16, 28, Math.PI * 0.95]} />
+        <meshPhysicalMaterial color="#dc2626" roughness={0.28} clearcoat={0.38} />
+      </mesh>
+      {[-0.04, 0.01, 0.06].map((ax, ai) => (
+        <mesh key={`arch_br_${ai}`} position={[ax, 0.49, -0.04]} rotation={[0, 0, ai * -0.12]} scale={[0.016, 0.08, 0.016]}>
+          <cylinderGeometry args={[0.9, 1, 1, 12]} />
+          <meshPhysicalMaterial color="#dc2626" roughness={0.3} clearcoat={0.35} />
+        </mesh>
+      ))}
+
+      {/* Pulmonary Trunk & Bifurcation */}
+      <mesh position={[-0.08, 0.26, 0.08]} rotation={[-0.2, 0, 0.32]} scale={[0.042, 0.19, 0.042]}>
         <cylinderGeometry args={[1, 1, 1, 16]} />
-        <meshStandardMaterial color="#2563eb" roughness={0.3} />
+        <meshPhysicalMaterial color="#2563eb" roughness={0.3} clearcoat={0.35} />
       </mesh>
 
-      {/* Superior Vena Cava */}
-      <mesh position={[0.14, 0.32, -0.06]} scale={[0.04, 0.22, 0.04]}>
+      {/* Superior & Inferior Vena Cava */}
+      <mesh position={[0.14, 0.30, -0.06]} scale={[0.038, 0.22, 0.038]}>
         <cylinderGeometry args={[1, 1, 1, 16]} />
-        <meshStandardMaterial color="#1d4ed8" roughness={0.3} />
+        <meshPhysicalMaterial color="#1d4ed8" roughness={0.3} clearcoat={0.35} />
       </mesh>
 
-      {/* Coronary Vessels */}
-      <mesh position={[0.02, 0.05, 0.22]} rotation={[0.3, 0.1, 0.5]}>
-        <tubeGeometry args={[new THREE.LineCurve3(new THREE.Vector3(-0.1, 0.15, 0), new THREE.Vector3(0.08, -0.18, 0)), 12, 0.012, 8, false]} />
-        <meshStandardMaterial color="#dc2626" />
+      {/* Left Anterior Descending & Circumflex Coronary Arteries */}
+      <mesh>
+        <tubeGeometry args={[ladCurve, 18, 0.012, 8, false]} />
+        <meshPhysicalMaterial color={showPathology ? '#fbbf24' : '#ef4444'} emissive={showPathology ? '#f59e0b' : '#7f1d1d'} emissiveIntensity={showPathology ? 0.9 : 0.2} clearcoat={0.4} />
       </mesh>
+      <mesh>
+        <tubeGeometry args={[circumflexCurve, 14, 0.010, 8, false]} />
+        <meshPhysicalMaterial color={showPathology ? '#fbbf24' : '#ef4444'} emissive={showPathology ? '#f59e0b' : '#7f1d1d'} emissiveIntensity={showPathology ? 0.85 : 0.2} clearcoat={0.4} />
+      </mesh>
+
+      {/* Pathology Hotspot Ring when Heart has active problem */}
+      {showPathology && (
+        <group position={[0.02, 0.02, 0.25]}>
+          <pointLight distance={1.0} intensity={1.6} color="#ef4444" />
+          <mesh ref={ringRef}>
+            <ringGeometry args={[0.09, 0.14, 32]} />
+            <meshBasicMaterial color="#fbbf24" side={THREE.DoubleSide} transparent opacity={0.95} />
+          </mesh>
+          <mesh>
+            <sphereGeometry args={[0.045, 16, 16]} />
+            <meshBasicMaterial color="#ef4444" />
+          </mesh>
+        </group>
+      )}
     </group>
   );
 }
 
 // ==============================================================================
-// 3. PROCEDURAL 3D MESHES: RESPIRATORY LUNGS
+// 3. PROCEDURAL 3D MESHES: RESPIRATORY LUNGS (SEGMENTED LOBES + BRONCHIAL TREE)
 // ==============================================================================
 function LungsMesh({ isSelected, isHovered, onSelect, onHover, showPathology, language }) {
   const lungsRef = useRef();
+  const tissueBump = React.useMemo(() => getTissueBumpTexture(), []);
 
   useFrame((state) => {
     if (lungsRef.current) {
-      const breath = 1 + Math.sin(state.clock.elapsedTime * 1.5) * 0.025;
+      const breath = 1 + Math.sin(state.clock.elapsedTime * 1.5) * 0.024;
       lungsRef.current.scale.set(breath, breath, breath);
     }
   });
+
+  const lungColor = showPathology ? '#0284c7' : isSelected ? '#0ea5e9' : isHovered ? '#38bdf8' : '#f4a29e';
+  const lungEmissive = showPathology ? '#0369a1' : isSelected ? '#0284c7' : isHovered ? '#38bdf8' : '#7f1d1d';
+  const lungEmissiveInt = showPathology ? 0.65 : isSelected ? 0.5 : isHovered ? 0.35 : 0.10;
 
   return (
     <group
@@ -192,46 +653,58 @@ function LungsMesh({ isSelected, isHovered, onSelect, onHover, showPathology, la
       }}
       onPointerOut={() => onHover(null)}
     >
-      {/* Trachea Windpipe */}
-      <mesh position={[0, 0.55, 0.02]} scale={[0.045, 0.45, 0.045]}>
-        <cylinderGeometry args={[1, 1, 1, 16]} />
-        <meshStandardMaterial color="#94a3b8" roughness={0.4} />
-      </mesh>
-
-      {/* Right Lung (3 lobes) */}
-      <group position={[0.36, 0, 0]}>
-        <mesh scale={[0.26, 0.46, 0.28]}>
-          <capsuleGeometry args={[1, 0.8, 16, 24]} />
-          <meshStandardMaterial
-            color={showPathology ? '#0284c7' : isSelected ? '#0ea5e9' : isHovered ? '#38bdf8' : '#7dd3fc'}
-            roughness={0.4}
-            transparent
-            opacity={0.88}
-            emissive={showPathology ? '#0369a1' : isSelected ? '#0284c7' : isHovered ? '#38bdf8' : '#075985'}
-            emissiveIntensity={showPathology ? 0.7 : isSelected ? 0.6 : isHovered ? 0.4 : 0.15}
-          />
+      {/* Cartilaginous Trachea Windpipe with C-Rings */}
+      <group position={[0, 0.52, 0.02]}>
+        <mesh scale={[0.042, 0.44, 0.042]}>
+          <cylinderGeometry args={[1, 1, 1, 16]} />
+          <meshPhysicalMaterial color="#cbd5e1" roughness={0.38} clearcoat={0.2} />
         </mesh>
-        {/* Right Lower Lobe Pneumonia Patch (Pathology Mode) */}
+        {[-0.16, -0.10, -0.04, 0.02, 0.08, 0.14].map((ry, ri) => (
+          <mesh key={`tring_${ri}`} position={[0, ry, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.044, 0.008, 8, 16]} />
+            <meshStandardMaterial color="#e2e8f0" roughness={0.35} />
+          </mesh>
+        ))}
+        {/* Bifurcating Primary Mainstem Bronchi */}
+        {[-1, 1].map((side, bi) => (
+          <mesh key={`bron_${bi}`} position={[side * 0.12, -0.26, 0]} rotation={[0, 0, side * 0.85]} scale={[0.028, 0.24, 0.028]}>
+            <cylinderGeometry args={[1, 0.85, 1, 12]} />
+            <meshStandardMaterial color="#cbd5e1" roughness={0.38} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Right Lung (Superior, Middle & Inferior Anatomical Lobes) */}
+      <group position={[0.35, 0, 0]}>
+        <mesh position={[-0.02, 0.15, 0]} scale={[0.20, 0.23, 0.22]} rotation={[0, 0, 0.18]}>
+          <sphereGeometry args={[1, 24, 24]} />
+          <meshPhysicalMaterial color={lungColor} roughness={0.36} clearcoat={0.32} bumpMap={tissueBump} bumpScale={0.015} transparent opacity={0.84} emissive={lungEmissive} emissiveIntensity={lungEmissiveInt} />
+        </mesh>
+        <mesh position={[0.02, -0.04, 0.02]} scale={[0.24, 0.21, 0.25]}>
+          <sphereGeometry args={[1, 24, 24]} />
+          <meshPhysicalMaterial color={lungColor} roughness={0.36} clearcoat={0.32} bumpMap={tissueBump} bumpScale={0.015} transparent opacity={0.84} emissive={lungEmissive} emissiveIntensity={lungEmissiveInt} />
+        </mesh>
+        <mesh position={[0.03, -0.22, -0.01]} scale={[0.25, 0.18, 0.26]} rotation={[0.08, 0, -0.08]}>
+          <sphereGeometry args={[1, 24, 24]} />
+          <meshPhysicalMaterial color={lungColor} roughness={0.36} clearcoat={0.32} bumpMap={tissueBump} bumpScale={0.015} transparent opacity={0.86} emissive={lungEmissive} emissiveIntensity={lungEmissiveInt} />
+        </mesh>
         {showPathology && (
-          <mesh position={[0.05, -0.25, 0.12]} scale={[0.14, 0.14, 0.12]}>
+          <mesh position={[0.05, -0.24, 0.12]} scale={[0.14, 0.14, 0.12]}>
             <sphereGeometry args={[1, 16, 16]} />
-            <meshStandardMaterial color="#fbbf24" roughness={0.2} emissive="#d97706" emissiveIntensity={0.8} />
+            <meshStandardMaterial color="#fbbf24" roughness={0.2} emissive="#d97706" emissiveIntensity={0.85} />
           </mesh>
         )}
       </group>
 
-      {/* Left Lung (2 lobes, cardiac notch) */}
-      <group position={[-0.34, 0, 0]}>
-        <mesh scale={[0.24, 0.44, 0.26]}>
-          <capsuleGeometry args={[1, 0.8, 16, 24]} />
-          <meshStandardMaterial
-            color={showPathology ? '#0284c7' : isSelected ? '#0ea5e9' : isHovered ? '#38bdf8' : '#7dd3fc'}
-            roughness={0.4}
-            transparent
-            opacity={0.88}
-            emissive={showPathology ? '#0369a1' : isSelected ? '#0284c7' : isHovered ? '#38bdf8' : '#075985'}
-            emissiveIntensity={showPathology ? 0.7 : isSelected ? 0.6 : isHovered ? 0.4 : 0.15}
-          />
+      {/* Left Lung (Superior & Inferior Lobes with Cardiac Notch) */}
+      <group position={[-0.33, 0, 0]}>
+        <mesh position={[0.02, 0.14, 0]} scale={[0.19, 0.23, 0.21]} rotation={[0, 0, -0.18]}>
+          <sphereGeometry args={[1, 24, 24]} />
+          <meshPhysicalMaterial color={lungColor} roughness={0.36} clearcoat={0.32} bumpMap={tissueBump} bumpScale={0.015} transparent opacity={0.84} emissive={lungEmissive} emissiveIntensity={lungEmissiveInt} />
+        </mesh>
+        <mesh position={[-0.03, -0.15, 0]} scale={[0.23, 0.25, 0.24]} rotation={[0.08, 0, 0.08]}>
+          <sphereGeometry args={[1, 24, 24]} />
+          <meshPhysicalMaterial color={lungColor} roughness={0.36} clearcoat={0.32} bumpMap={tissueBump} bumpScale={0.015} transparent opacity={0.86} emissive={lungEmissive} emissiveIntensity={lungEmissiveInt} />
         </mesh>
       </group>
     </group>
@@ -242,9 +715,14 @@ function LungsMesh({ isSelected, isHovered, onSelect, onHover, showPathology, la
 // 4. PROCEDURAL 3D MESHES: HEPATIC LIVER & GALLBLADDER
 // ==============================================================================
 function LiverMesh({ isSelected, isHovered, onSelect, onHover, showPathology, language }) {
+  const tissueBump = React.useMemo(() => getTissueBumpTexture(), []);
+  const liverColor = showPathology ? '#d97706' : isSelected ? '#b45309' : isHovered ? '#d97706' : '#883c1c';
+  const liverEmissive = showPathology ? '#b45309' : isSelected ? '#b45309' : isHovered ? '#f59e0b' : '#451a03';
+  const liverInt = showPathology ? 0.65 : isSelected ? 0.55 : isHovered ? 0.35 : 0.12;
+
   return (
     <group
-      position={[0.24, 0.38, 0.14]}
+      position={[0.20, 0.38, 0.14]}
       onClick={(e) => {
         e.stopPropagation();
         onSelect('liver');
@@ -255,31 +733,51 @@ function LiverMesh({ isSelected, isHovered, onSelect, onHover, showPathology, la
       }}
       onPointerOut={() => onHover(null)}
     >
-      {/* Right & Left Hepatic Lobes */}
-      <mesh scale={[0.38, 0.24, 0.26]} rotation={[0.1, -0.2, -0.15]}>
-        <sphereGeometry args={[1, 32, 24]} />
-        <meshStandardMaterial
-          color={showPathology ? '#d97706' : isSelected ? '#b45309' : isHovered ? '#d97706' : '#92400e'}
-          roughness={0.3}
-          metalness={0.1}
-          emissive={showPathology ? '#b45309' : isSelected ? '#b45309' : isHovered ? '#f59e0b' : '#78350f'}
-          emissiveIntensity={showPathology ? 0.7 : isSelected ? 0.6 : isHovered ? 0.4 : 0.15}
-        />
+      {/* Large Right Hepatic Lobe */}
+      <mesh position={[0.10, 0.02, 0]} scale={[0.28, 0.22, 0.23]} rotation={[0.1, -0.18, -0.22]}>
+        <sphereGeometry args={[1, 28, 24]} />
+        <meshPhysicalMaterial color={liverColor} roughness={0.28} clearcoat={0.48} clearcoatRoughness={0.22} bumpMap={tissueBump} bumpScale={0.01} emissive={liverEmissive} emissiveIntensity={liverInt} />
       </mesh>
-
-      {/* Gallbladder */}
-      <mesh position={[-0.08, -0.16, 0.12]} scale={[0.07, 0.12, 0.07]} rotation={[0.2, 0, -0.3]}>
-        <sphereGeometry args={[1, 16, 16]} />
-        <meshStandardMaterial color={showPathology ? '#65a30d' : '#84cc16'} roughness={0.3} />
+      {/* Tapered Left Hepatic Lobe */}
+      <mesh position={[-0.14, 0.08, 0.04]} scale={[0.20, 0.13, 0.16]} rotation={[0.05, 0.2, 0.25]}>
+        <sphereGeometry args={[1, 24, 20]} />
+        <meshPhysicalMaterial color={liverColor} roughness={0.28} clearcoat={0.48} clearcoatRoughness={0.22} bumpMap={tissueBump} bumpScale={0.01} emissive={liverEmissive} emissiveIntensity={liverInt} />
+      </mesh>
+      {/* Falciform Ligament Division */}
+      <mesh position={[-0.02, 0.05, 0.16]} scale={[0.015, 0.15, 0.06]} rotation={[0.1, 0, -0.15]}>
+        <capsuleGeometry args={[0.7, 0.9, 4, 8]} />
+        <meshStandardMaterial color="#fef3c7" roughness={0.5} />
+      </mesh>
+      {/* Gallbladder & Cystic Bile Duct */}
+      <mesh position={[0.03, -0.14, 0.11]} scale={[0.058, 0.105, 0.058]} rotation={[0.25, 0, -0.25]}>
+        <capsuleGeometry args={[0.8, 0.9, 8, 16]} />
+        <meshPhysicalMaterial color={showPathology ? '#65a30d' : '#4d7c0f'} roughness={0.26} clearcoat={0.5} />
+      </mesh>
+      <mesh position={[-0.01, -0.07, 0.08]} rotation={[0, 0, 0.4]} scale={[0.012, 0.09, 0.012]}>
+        <cylinderGeometry args={[1, 1, 1, 8]} />
+        <meshStandardMaterial color="#84cc16" roughness={0.35} />
       </mesh>
     </group>
   );
 }
 
 // ==============================================================================
-// 5. PROCEDURAL 3D MESHES: GASTRIC STOMACH
+// 5. PROCEDURAL 3D MESHES: J-SHAPED GASTRIC STOMACH & DUODENAL LOOP
 // ==============================================================================
 function StomachMesh({ isSelected, isHovered, onSelect, onHover, showPathology, language }) {
+  const tissueBump = React.useMemo(() => getTissueBumpTexture(), []);
+  const stomachCurve = React.useMemo(() => new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.05, 0.25, -0.02),
+    new THREE.Vector3(-0.08, 0.14, 0.03),
+    new THREE.Vector3(-0.10, -0.04, 0.06),
+    new THREE.Vector3(0.02, -0.14, 0.05),
+    new THREE.Vector3(0.16, -0.10, 0.02)
+  ]), []);
+
+  const stomachColor = showPathology ? '#059669' : isSelected ? '#10b981' : isHovered ? '#34d399' : '#e07a5f';
+  const stomachEmissive = showPathology ? '#047857' : isSelected ? '#059669' : isHovered ? '#6ee7b7' : '#7c2d12';
+  const stomachInt = showPathology ? 0.6 : isSelected ? 0.5 : isHovered ? 0.35 : 0.10;
+
   return (
     <group
       position={[-0.18, 0.36, 0.16]}
@@ -293,24 +791,33 @@ function StomachMesh({ isSelected, isHovered, onSelect, onHover, showPathology, 
       }}
       onPointerOut={() => onHover(null)}
     >
-      {/* J-Shaped Stomach Body */}
-      <mesh scale={[0.22, 0.32, 0.22]} rotation={[0.2, 0.3, 0.4]}>
-        <sphereGeometry args={[1, 24, 24]} />
-        <meshStandardMaterial
-          color={showPathology ? '#059669' : isSelected ? '#10b981' : isHovered ? '#34d399' : '#059669'}
-          roughness={0.35}
-          emissive={showPathology ? '#047857' : isSelected ? '#059669' : isHovered ? '#6ee7b7' : '#064e3b'}
-          emissiveIntensity={showPathology ? 0.7 : isSelected ? 0.6 : isHovered ? 0.4 : 0.15}
-        />
+      {/* J-Shaped Muscular Stomach Tube + Fundus */}
+      <mesh>
+        <tubeGeometry args={[stomachCurve, 26, 0.115, 16, false]} />
+        <meshPhysicalMaterial color={stomachColor} roughness={0.32} clearcoat={0.38} bumpMap={tissueBump} bumpScale={0.016} emissive={stomachEmissive} emissiveIntensity={stomachInt} />
+      </mesh>
+      <mesh position={[-0.08, 0.16, 0.02]} scale={[0.14, 0.14, 0.13]}>
+        <sphereGeometry args={[1, 20, 20]} />
+        <meshPhysicalMaterial color={stomachColor} roughness={0.32} clearcoat={0.38} bumpMap={tissueBump} bumpScale={0.016} emissive={stomachEmissive} emissiveIntensity={stomachInt} />
+      </mesh>
+      {/* Esophageal Cardia Inlet */}
+      <mesh position={[0.05, 0.34, -0.02]} scale={[0.036, 0.18, 0.036]}>
+        <cylinderGeometry args={[1, 1, 1, 12]} />
+        <meshPhysicalMaterial color={stomachColor} roughness={0.36} clearcoat={0.3} />
       </mesh>
     </group>
   );
 }
 
 // ==============================================================================
-// 6. PROCEDURAL 3D MESHES: PANCREAS
+// 6. PROCEDURAL 3D MESHES: PANCREAS (ACINAR LOBULES & DUCT)
 // ==============================================================================
 function PancreasMesh({ isSelected, isHovered, onSelect, onHover, showPathology, language }) {
+  const tissueBump = React.useMemo(() => getTissueBumpTexture(), []);
+  const pColor = showPathology ? '#f59e0b' : isSelected ? '#fbbf24' : isHovered ? '#fde68a' : '#eab308';
+  const pEmissive = showPathology ? '#d97706' : isSelected ? '#b45309' : isHovered ? '#fbbf24' : '#78350f';
+  const pInt = showPathology ? 0.65 : isSelected ? 0.55 : isHovered ? 0.3 : 0.10;
+
   return (
     <group
       position={[0.02, 0.24, 0.08]}
@@ -324,30 +831,36 @@ function PancreasMesh({ isSelected, isHovered, onSelect, onHover, showPathology,
       }}
       onPointerOut={() => onHover(null)}
     >
-      {/* Oblong lobular pancreatic gland */}
-      <mesh scale={[0.32, 0.08, 0.1]} rotation={[0, 0, -0.15]}>
-        <capsuleGeometry args={[1, 1, 12, 16]} />
-        <meshStandardMaterial
-          color={showPathology ? '#f59e0b' : isSelected ? '#fbbf24' : isHovered ? '#fde68a' : '#f59e0b'}
-          roughness={0.4}
-          metalness={0.1}
-          emissive={showPathology ? '#d97706' : isSelected ? '#b45309' : isHovered ? '#fbbf24' : '#78350f'}
-          emissiveIntensity={showPathology ? 0.7 : isSelected ? 0.6 : isHovered ? 0.3 : 0.1}
-        />
-      </mesh>
-      {/* Pancreatic duct accent */}
-      <mesh position={[0, 0, 0.06]} scale={[0.28, 0.015, 0.015]} rotation={[0, 0, -0.15]}>
+      {/* Head, Neck, Body & Tail Lobular Clusters */}
+      {[
+        { pos: [0.16, -0.04, 0], scale: [0.09, 0.085, 0.08] },
+        { pos: [0.05, -0.01, 0.01], scale: [0.10, 0.072, 0.075] },
+        { pos: [-0.07, 0.02, 0], scale: [0.10, 0.065, 0.07] },
+        { pos: [-0.18, 0.05, -0.02], scale: [0.085, 0.05, 0.055] }
+      ].map((lob, li) => (
+        <mesh key={`plob_${li}`} position={lob.pos} scale={lob.scale}>
+          <sphereGeometry args={[1, 18, 18]} />
+          <meshPhysicalMaterial color={pColor} roughness={0.38} clearcoat={0.28} bumpMap={tissueBump} bumpScale={0.022} emissive={pEmissive} emissiveIntensity={pInt} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0, 0.055]} scale={[0.28, 0.012, 0.012]} rotation={[0, 0, -0.18]}>
         <cylinderGeometry args={[1, 1, 1, 8]} />
-        <meshStandardMaterial color="#ffffff" opacity={0.7} transparent />
+        <meshStandardMaterial color="#fef9c3" opacity={0.82} transparent />
       </mesh>
     </group>
   );
 }
 
 // ==============================================================================
-// 7. PROCEDURAL 3D MESHES: RENAL KIDNEYS
+// 7. PROCEDURAL 3D MESHES: RENIFORM KIDNEYS, ADRENAL GLANDS & URETERS
 // ==============================================================================
 function KidneysMesh({ isSelected, isHovered, onSelect, onHover, showPathology, language }) {
+  const kidneyGeo = React.useMemo(() => createKidneyGeometry(), []);
+  const tissueBump = React.useMemo(() => getTissueBumpTexture(), []);
+  const kColor = showPathology ? '#9333ea' : isSelected ? '#a855f7' : isHovered ? '#c084fc' : '#7e22ce';
+  const kEmissive = showPathology ? '#7e22ce' : isSelected ? '#7e22ce' : isHovered ? '#e9d5ff' : '#4c1d95';
+  const kInt = showPathology ? 0.65 : isSelected ? 0.55 : isHovered ? 0.35 : 0.12;
+
   return (
     <group
       position={[0, 0.22, -0.14]}
@@ -361,33 +874,33 @@ function KidneysMesh({ isSelected, isHovered, onSelect, onHover, showPathology, 
       }}
       onPointerOut={() => onHover(null)}
     >
-      {/* Left Kidney */}
-      <mesh position={[-0.32, 0, 0]} scale={[0.13, 0.22, 0.14]} rotation={[0, 0.2, 0.15]}>
-        <sphereGeometry args={[1, 24, 24]} />
-        <meshStandardMaterial
-          color={showPathology ? '#9333ea' : isSelected ? '#a855f7' : isHovered ? '#c084fc' : '#7e22ce'}
-          roughness={0.3}
-          emissive={showPathology ? '#7e22ce' : isSelected ? '#7e22ce' : isHovered ? '#e9d5ff' : '#581c87'}
-          emissiveIntensity={showPathology ? 0.7 : isSelected ? 0.6 : isHovered ? 0.4 : 0.15}
-        />
-      </mesh>
+      {/* Left Kidney (Bean Extrusion) + Adrenal Gland */}
+      <group position={[-0.28, 0.02, -0.02]} rotation={[0, 0.22, 0.12]}>
+        <mesh geometry={kidneyGeo} position={[0, 0, -0.038]} scale={[-1, 1, 1]}>
+          <meshPhysicalMaterial color={kColor} roughness={0.28} clearcoat={0.45} bumpMap={tissueBump} bumpScale={0.012} emissive={kEmissive} emissiveIntensity={kInt} />
+        </mesh>
+        <mesh position={[0.02, 0.21, 0]} scale={[0.06, 0.04, 0.05]}>
+          <coneGeometry args={[1, 1.3, 6]} />
+          <meshStandardMaterial color="#f59e0b" roughness={0.4} />
+        </mesh>
+      </group>
 
-      {/* Right Kidney (slightly lower) */}
-      <mesh position={[0.32, -0.06, 0]} scale={[0.13, 0.22, 0.14]} rotation={[0, -0.2, -0.15]}>
-        <sphereGeometry args={[1, 24, 24]} />
-        <meshStandardMaterial
-          color={showPathology ? '#9333ea' : isSelected ? '#a855f7' : isHovered ? '#c084fc' : '#7e22ce'}
-          roughness={0.3}
-          emissive={showPathology ? '#7e22ce' : isSelected ? '#7e22ce' : isHovered ? '#e9d5ff' : '#581c87'}
-          emissiveIntensity={showPathology ? 0.7 : isSelected ? 0.6 : isHovered ? 0.4 : 0.15}
-        />
-      </mesh>
+      {/* Right Kidney (Slightly lower below liver) + Adrenal Gland */}
+      <group position={[0.28, -0.04, -0.02]} rotation={[0, -0.22, -0.12]}>
+        <mesh geometry={kidneyGeo} position={[0, 0, -0.038]}>
+          <meshPhysicalMaterial color={kColor} roughness={0.28} clearcoat={0.45} bumpMap={tissueBump} bumpScale={0.012} emissive={kEmissive} emissiveIntensity={kInt} />
+        </mesh>
+        <mesh position={[-0.02, 0.21, 0]} scale={[0.06, 0.04, 0.05]}>
+          <coneGeometry args={[1, 1.3, 6]} />
+          <meshStandardMaterial color="#f59e0b" roughness={0.4} />
+        </mesh>
+      </group>
 
-      {/* Ureters */}
-      {[-0.32, 0.32].map((x, i) => (
-        <mesh key={i} position={[x * 0.9, -0.32, 0.02]} scale={[0.018, 0.5, 0.018]}>
-          <cylinderGeometry args={[1, 1, 1, 12]} />
-          <meshStandardMaterial color="#cbd5e1" roughness={0.4} />
+      {/* Ureters Descending to Pelvic Bladder */}
+      {[-0.22, 0.22].map((x, i) => (
+        <mesh key={i} position={[x, -0.30, 0.03]} rotation={[0, 0, x > 0 ? 0.15 : -0.15]} scale={[0.016, 0.54, 0.016]}>
+          <cylinderGeometry args={[1, 0.85, 1, 12]} />
+          <meshPhysicalMaterial color="#cbd5e1" roughness={0.35} clearcoat={0.25} />
         </mesh>
       ))}
     </group>
@@ -395,9 +908,35 @@ function KidneysMesh({ isSelected, isHovered, onSelect, onHover, showPathology, 
 }
 
 // ==============================================================================
-// 8. PROCEDURAL 3D MESHES: INTESTINES & APPENDIX
+// 8. PROCEDURAL 3D MESHES: COLON HAUSTRA & COILED SMALL INTESTINE
 // ==============================================================================
 function IntestinesMesh({ isSelected, isHovered, onSelect, onHover, showPathology, language }) {
+  const tissueBump = React.useMemo(() => getTissueBumpTexture(), []);
+  const smallIntestineCurve = React.useMemo(() => new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.14, 0.08, 0.02),
+    new THREE.Vector3(0.14, 0.06, 0.05),
+    new THREE.Vector3(-0.15, 0.00, 0.07),
+    new THREE.Vector3(0.15, -0.04, 0.04),
+    new THREE.Vector3(-0.12, -0.10, 0.06),
+    new THREE.Vector3(0.13, -0.15, 0.03),
+    new THREE.Vector3(-0.08, -0.21, 0.02),
+    new THREE.Vector3(0.12, -0.24, 0.0)
+  ]), []);
+  const colonCurve = React.useMemo(() => new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.28, -0.26, 0.02),
+    new THREE.Vector3(0.30, -0.02, 0.03),
+    new THREE.Vector3(0.26, 0.16, 0.05),
+    new THREE.Vector3(0.0, 0.19, 0.07),
+    new THREE.Vector3(-0.26, 0.16, 0.05),
+    new THREE.Vector3(-0.30, -0.04, 0.03),
+    new THREE.Vector3(-0.26, -0.26, 0.01),
+    new THREE.Vector3(-0.12, -0.34, -0.02)
+  ]), []);
+
+  const gutColor = showPathology ? '#ea580c' : isSelected ? '#f97316' : isHovered ? '#fdba74' : '#f4a261';
+  const gutEmissive = showPathology ? '#c2410c' : isSelected ? '#ea580c' : '#7c2d12';
+  const gutInt = showPathology ? 0.65 : isSelected ? 0.45 : 0.10;
+
   return (
     <group
       position={[0, -0.14, 0.12]}
@@ -411,45 +950,24 @@ function IntestinesMesh({ isSelected, isHovered, onSelect, onHover, showPatholog
       }}
       onPointerOut={() => onHover(null)}
     >
-      {/* Small Intestine Central Coils */}
-      <group position={[0, -0.05, 0]}>
-        {[-0.1, 0, 0.1].map((x, idx) => (
-          <mesh key={idx} position={[x, -idx * 0.06, 0]} scale={[0.22, 0.16, 0.18]}>
-            <sphereGeometry args={[1, 16, 16]} />
-            <meshStandardMaterial
-              color={showPathology ? '#ea580c' : isSelected ? '#f97316' : isHovered ? '#fdba74' : '#fb923c'}
-              roughness={0.4}
-              emissive={showPathology ? '#c2410c' : isSelected ? '#ea580c' : '#7c2d12'}
-              emissiveIntensity={showPathology ? 0.7 : isSelected ? 0.5 : 0.1}
-            />
-          </mesh>
-        ))}
-      </group>
-
-      {/* Large Colon Arch: Ascending, Transverse, Descending */}
-      {/* Transverse Colon */}
-      <mesh position={[0, 0.18, 0.05]} scale={[0.42, 0.07, 0.08]}>
-        <capsuleGeometry args={[1, 1, 12, 16]} />
-        <meshStandardMaterial color="#ea580c" roughness={0.35} />
+      {/* Coiled Jejunum & Ileum Small Bowel */}
+      <mesh>
+        <tubeGeometry args={[smallIntestineCurve, 48, 0.046, 12, false]} />
+        <meshPhysicalMaterial color={gutColor} roughness={0.34} clearcoat={0.35} bumpMap={tissueBump} bumpScale={0.014} emissive={gutEmissive} emissiveIntensity={gutInt} />
       </mesh>
-      {/* Ascending Colon (Right) */}
-      <mesh position={[0.38, -0.12, 0.02]} scale={[0.07, 0.32, 0.07]}>
-        <cylinderGeometry args={[1, 1, 1, 12]} />
-        <meshStandardMaterial color="#ea580c" roughness={0.35} />
+      {/* Large Colon Frame (Ascending, Transverse, Descending, Sigmoid) */}
+      <mesh>
+        <tubeGeometry args={[colonCurve, 44, 0.068, 14, false]} />
+        <meshPhysicalMaterial color="#ea580c" roughness={0.32} clearcoat={0.36} bumpMap={tissueBump} bumpScale={0.018} emissive={gutEmissive} emissiveIntensity={gutInt * 0.8} />
       </mesh>
-      {/* Descending Colon (Left) */}
-      <mesh position={[-0.38, -0.14, 0.02]} scale={[0.07, 0.36, 0.07]}>
-        <cylinderGeometry args={[1, 1, 1, 12]} />
-        <meshStandardMaterial color="#ea580c" roughness={0.35} />
-      </mesh>
-
-      {/* Appendix (Right Lower Quadrant, acute red if pathology) */}
-      <mesh position={[0.42, -0.36, 0.08]} scale={[0.025, 0.1, 0.025]} rotation={[0.3, 0, 0.4]}>
-        <cylinderGeometry args={[1, 0.7, 1, 12]} />
-        <meshStandardMaterial
+      {/* Vermiform Appendix (Right Lower Quadrant) */}
+      <mesh position={[0.31, -0.34, 0.05]} scale={[0.022, 0.09, 0.022]} rotation={[0.3, 0, 0.4]}>
+        <capsuleGeometry args={[0.8, 1, 6, 10]} />
+        <meshPhysicalMaterial
           color={showPathology ? '#ef4444' : '#ea580c'}
           emissive={showPathology ? '#dc2626' : '#000000'}
           emissiveIntensity={showPathology ? 0.9 : 0}
+          clearcoat={0.35}
         />
       </mesh>
     </group>
@@ -457,22 +975,258 @@ function IntestinesMesh({ isSelected, isHovered, onSelect, onHover, showPatholog
 }
 
 // ==============================================================================
-// 9. PROCEDURAL 3D MESHES: REALISTIC SKELETON & ANATOMICAL BONES
+// 8B. PROCEDURAL 3D MESHES: SYSTEMIC BLOOD VESSELS (ARTERIAL & VENOUS NETWORK)
 // ==============================================================================
-function SkeletalMesh({ visible = true, isSelected, showPathology, onSelect }) {
+function VascularNetworkMesh({ visible = true }) {
+  const arterialMatRef = useRef();
+
+  const vascularCurves = React.useMemo(() => {
+    const mk = (pts) => new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    return {
+      // Major Arterial Trees (Crimson)
+      aortaTrunk: mk([[0.05, 0.98, 0.05], [0.02, 0.82, -0.04], [0.0, 0.45, -0.08], [0.0, -0.05, -0.06]]),
+      carotidRight: mk([[0.02, 1.15, 0.02], [-0.07, 1.45, 0.01], [-0.08, 1.76, 0.0]]),
+      carotidLeft: mk([[0.05, 1.15, 0.02], [0.08, 1.45, 0.01], [0.08, 1.76, 0.0]]),
+      subclavianArmRight: mk([[0.02, 1.15, 0.02], [-0.45, 1.14, 0.02], [-0.80, 0.98, 0.02], [-0.82, 0.45, 0.02], [-0.82, 0.04, 0.02]]),
+      subclavianArmLeft: mk([[0.05, 1.15, 0.02], [0.45, 1.14, 0.02], [0.80, 0.98, 0.02], [0.82, 0.45, 0.02], [0.82, 0.04, 0.02]]),
+      iliacFemoralRight: mk([[0.0, -0.05, -0.06], [-0.20, -0.35, -0.02], [-0.24, -0.82, 0.03], [-0.26, -1.45, 0.01], [-0.26, -1.96, 0.03]]),
+      iliacFemoralLeft: mk([[0.0, -0.05, -0.06], [0.20, -0.35, -0.02], [0.24, -0.82, 0.03], [0.26, -1.45, 0.01], [0.26, -1.96, 0.03]]),
+      renalArteryRight: mk([[0.0, 0.22, -0.08], [-0.26, 0.24, -0.14]]),
+      renalArteryLeft: mk([[0.0, 0.22, -0.08], [0.26, 0.18, -0.14]]),
+
+      // Major Venous Return Trees (Royal Blue)
+      venaCavaTrunk: mk([[0.12, 1.05, -0.01], [0.07, 0.65, -0.04], [0.05, 0.25, -0.05], [0.04, -0.08, -0.04]]),
+      jugularRight: mk([[-0.11, 1.76, -0.01], [-0.10, 1.45, 0.0], [0.06, 1.15, -0.01]]),
+      jugularLeft: mk([[0.11, 1.76, -0.01], [0.11, 1.45, 0.0], [0.10, 1.15, -0.01]]),
+      veinArmRight: mk([[-0.84, 0.04, -0.01], [-0.84, 0.55, 0.0], [-0.76, 1.05, 0.0], [-0.42, 1.12, 0.0], [0.06, 1.12, -0.01]]),
+      veinArmLeft: mk([[0.84, 0.04, -0.01], [0.84, 0.55, 0.0], [0.76, 1.05, 0.0], [0.42, 1.12, 0.0], [0.10, 1.12, -0.01]]),
+      veinLegRight: mk([[-0.29, -1.94, 0.02], [-0.28, -1.35, 0.02], [-0.22, -0.75, 0.03], [-0.16, -0.35, -0.01], [0.04, -0.08, -0.04]]),
+      veinLegLeft: mk([[0.29, -1.94, 0.02], [0.28, -1.35, 0.02], [0.22, -0.75, 0.03], [0.16, -0.35, -0.01], [0.04, -0.08, -0.04]])
+    };
+  }, []);
+
+  useFrame((state) => {
+    if (arterialMatRef.current) {
+      arterialMatRef.current.emissiveIntensity = 0.25 + Math.max(0, Math.sin(state.clock.elapsedTime * 4.2)) * 0.25;
+    }
+  });
+
   if (!visible) return null;
 
-  // Realistic bone color palette: warm cortical ivory & joint cartilage
-  const boneIvory = isSelected ? '#38bdf8' : '#f7f4ea';
-  const jointIvory = isSelected ? '#0284c7' : '#ece4d6';
-  const detailBone = isSelected ? '#7dd3fc' : '#ded5c5';
-  const cartilageColor = isSelected ? '#bae6fd' : '#cbd5e1'; // Costal & articular hyaline cartilage
-  const intervertebralDiscColor = isSelected ? '#7dd3fc' : '#94a3b8'; // Fibrocartilage disc
-  const emissiveColor = showPathology && isSelected ? '#ef4444' : isSelected ? '#0284c7' : '#000000';
-  const emissiveIntensity = showPathology && isSelected ? 0.8 : isSelected ? 0.35 : 0;
-  const boneRoughness = 0.46;
-  const boneMetalness = 0.04;
-  const boneOpacity = isSelected ? 0.98 : 0.94;
+  return (
+    <group raycast={() => null}>
+      {/* Arterial Network */}
+      {[
+        { curve: vascularCurves.aortaTrunk, r: 0.028 },
+        { curve: vascularCurves.carotidRight, r: 0.013 },
+        { curve: vascularCurves.carotidLeft, r: 0.013 },
+        { curve: vascularCurves.subclavianArmRight, r: 0.012 },
+        { curve: vascularCurves.subclavianArmLeft, r: 0.012 },
+        { curve: vascularCurves.iliacFemoralRight, r: 0.016 },
+        { curve: vascularCurves.iliacFemoralLeft, r: 0.016 },
+        { curve: vascularCurves.renalArteryRight, r: 0.012 },
+        { curve: vascularCurves.renalArteryLeft, r: 0.012 }
+      ].map((v, idx) => (
+        <mesh key={`art_${idx}`} raycast={() => null}>
+          <tubeGeometry args={[v.curve, 24, v.r, 8, false]} />
+          <meshPhysicalMaterial
+            ref={idx === 0 ? arterialMatRef : undefined}
+            color="#dc2626"
+            emissive="#991b1b"
+            emissiveIntensity={0.28}
+            roughness={0.28}
+            clearcoat={0.45}
+            transparent
+            opacity={0.86}
+          />
+        </mesh>
+      ))}
+
+      {/* Venous Network */}
+      {[
+        { curve: vascularCurves.venaCavaTrunk, r: 0.026 },
+        { curve: vascularCurves.jugularRight, r: 0.012 },
+        { curve: vascularCurves.jugularLeft, r: 0.012 },
+        { curve: vascularCurves.veinArmRight, r: 0.010 },
+        { curve: vascularCurves.veinArmLeft, r: 0.010 },
+        { curve: vascularCurves.veinLegRight, r: 0.014 },
+        { curve: vascularCurves.veinLegLeft, r: 0.014 }
+      ].map((v, idx) => (
+        <mesh key={`vein_${idx}`} raycast={() => null}>
+          <tubeGeometry args={[v.curve, 24, v.r, 8, false]} />
+          <meshPhysicalMaterial
+            color="#2563eb"
+            emissive="#1e3a8a"
+            emissiveIntensity={0.18}
+            roughness={0.3}
+            clearcoat={0.4}
+            transparent
+            opacity={0.82}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+// ==============================================================================
+// 9. PROCEDURAL 3D MESHES: REALISTIC SKELETON & ANATOMICAL BONES
+// ==============================================================================
+function BoneFractureMarker({ position = [0, 0, 0.05], label = 'Fracture Localized' }) {
+  const haloRef = useRef();
+  useFrame((state) => {
+    if (haloRef.current) {
+      const pulse = 1 + Math.sin(state.clock.elapsedTime * 5.2) * 0.14;
+      haloRef.current.scale.set(pulse, pulse, pulse);
+    }
+  });
+
+  return (
+    <group position={position}>
+      <pointLight distance={1.1} intensity={1.9} color="#ef4444" />
+      <mesh ref={haloRef}>
+        <torusGeometry args={[0.105, 0.014, 14, 28]} />
+        <meshStandardMaterial color="#f87171" emissive="#dc2626" emissiveIntensity={1.4} />
+      </mesh>
+      {/* Cortical Fracture Hairline Crack */}
+      <mesh rotation={[0, 0, 0.55]} scale={[0.095, 0.012, 0.024]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial color="#ffffff" />
+      </mesh>
+      <mesh rotation={[0, 0, -0.45]} position={[0.015, -0.01, 0]} scale={[0.065, 0.010, 0.024]}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial color="#fecaca" />
+      </mesh>
+      <mesh position={[0, 0, 0]}>
+        <sphereGeometry args={[0.028, 12, 12]} />
+        <meshBasicMaterial color="#ef4444" />
+      </mesh>
+    </group>
+  );
+}
+
+function SkeletalMesh({ visible = true, isSelected, showPathology, onSelect, onSelectBonePart, xrayMode = false, targetBonePart = 'general', isLeftSide = false }) {
+  const boneBumpMap = React.useMemo(() => getBoneBumpTexture(), []);
+  const boneAlbedoMap = React.useMemo(() => getBoneAlbedoTexture(), []);
+  const boneGeoms = React.useMemo(() => {
+    const ribSpecs = [
+      { y: 1.32, w: 0.34, db: 0.16, df: 0.18, droop: 0.11, reach: 0.90, r: 0.015 },
+      { y: 1.25, w: 0.43, db: 0.18, df: 0.24, droop: 0.13, reach: 0.94, r: 0.016 },
+      { y: 1.18, w: 0.50, db: 0.20, df: 0.28, droop: 0.15, reach: 0.95, r: 0.017 },
+      { y: 1.11, w: 0.56, db: 0.21, df: 0.31, droop: 0.17, reach: 0.96, r: 0.017 },
+      { y: 1.03, w: 0.60, db: 0.22, df: 0.33, droop: 0.18, reach: 0.95, r: 0.017 },
+      { y: 0.95, w: 0.63, db: 0.22, df: 0.34, droop: 0.19, reach: 0.94, r: 0.017 },
+      { y: 0.87, w: 0.63, db: 0.21, df: 0.33, droop: 0.20, reach: 0.90, r: 0.017 },
+      { y: 0.79, w: 0.61, db: 0.20, df: 0.31, droop: 0.20, reach: 0.80, r: 0.016 },
+      { y: 0.72, w: 0.57, db: 0.19, df: 0.29, droop: 0.19, reach: 0.72, r: 0.015 },
+      { y: 0.65, w: 0.51, db: 0.18, df: 0.26, droop: 0.17, reach: 0.62, r: 0.014 },
+      { y: 0.58, w: 0.43, db: 0.17, df: 0.19, droop: 0.14, reach: 0.44, r: 0.013 },
+      { y: 0.51, w: 0.34, db: 0.16, df: 0.14, droop: 0.11, reach: 0.32, r: 0.012 }
+    ];
+    return {
+      humerus: createLongBoneGeometry(0.56, 0.035, 0.064, 0.056),
+      radius: createLongBoneGeometry(0.47, 0.020, 0.030, 0.044),
+      ulna: createLongBoneGeometry(0.49, 0.020, 0.042, 0.027),
+      femur: createLongBoneGeometry(0.68, 0.044, 0.074, 0.080),
+      tibia: createLongBoneGeometry(0.68, 0.038, 0.076, 0.055),
+      fibula: createLongBoneGeometry(0.64, 0.018, 0.032, 0.032),
+      iliac: createIliacWingGeometry(),
+      ribs: ribSpecs.map((rb) => ({
+        radius: rb.r,
+        right: createAnatomicalRibCurve(-1, rb.y, rb.w, rb.db, rb.df, rb.droop, rb.reach),
+        left: createAnatomicalRibCurve(1, rb.y, rb.w, rb.db, rb.df, rb.droop, rb.reach),
+        endRight: new THREE.Vector3(-rb.w * (1.0 - rb.reach * 0.68), rb.y - rb.droop, rb.df * rb.reach),
+        endLeft: new THREE.Vector3(rb.w * (1.0 - rb.reach * 0.68), rb.y - rb.droop, rb.df * rb.reach),
+        ySternum: rb.y - rb.droop + 0.04
+      })),
+      mandibleCurve: new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.155, 0.11, -0.10),
+        new THREE.Vector3(-0.145, -0.02, -0.02),
+        new THREE.Vector3(-0.085, -0.075, 0.08),
+        new THREE.Vector3(0, -0.088, 0.125),
+        new THREE.Vector3(0.085, -0.075, 0.08),
+        new THREE.Vector3(0.145, -0.02, -0.02),
+        new THREE.Vector3(0.155, 0.11, -0.10)
+      ]),
+      zygomaticLeft: new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.12, 0.02, 0.27),
+        new THREE.Vector3(-0.21, -0.02, 0.19),
+        new THREE.Vector3(-0.24, 0.01, 0.04)
+      ]),
+      zygomaticRight: new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.12, 0.02, 0.27),
+        new THREE.Vector3(0.21, -0.02, 0.19),
+        new THREE.Vector3(0.24, 0.01, 0.04)
+      ]),
+      clavicleCurveLeft: new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.06, -0.06, 0.17),
+        new THREE.Vector3(-0.28, -0.01, 0.17),
+        new THREE.Vector3(-0.56, -0.02, 0.08),
+        new THREE.Vector3(-0.78, -0.02, 0.01)
+      ]),
+      clavicleCurveRight: new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.06, -0.06, 0.17),
+        new THREE.Vector3(0.28, -0.01, 0.17),
+        new THREE.Vector3(0.56, -0.02, 0.08),
+        new THREE.Vector3(0.78, -0.02, 0.01)
+      ]),
+      pubicArchCurve: new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.23, -0.14, 0.01),
+        new THREE.Vector3(-0.14, -0.22, 0.11),
+        new THREE.Vector3(0, -0.24, 0.14),
+        new THREE.Vector3(0.14, -0.22, 0.11),
+        new THREE.Vector3(0.23, -0.14, 0.01)
+      ]),
+      ischialLoopLeft: new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.06, -0.22, 0.11),
+        new THREE.Vector3(0.16, -0.28, 0.02),
+        new THREE.Vector3(0.23, -0.18, -0.03)
+      ]),
+      ischialLoopRight: new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.06, -0.22, 0.11),
+        new THREE.Vector3(-0.16, -0.28, 0.02),
+        new THREE.Vector3(-0.23, -0.18, -0.03)
+      ])
+    };
+  }, []);
+
+  if (!visible) return null;
+
+  const hasSpecificBoneTarget = showPathology && isSelected && targetBonePart && targetBonePart !== 'general';
+
+  // Authentic cortical bone palette & micro-textured shading
+  const boneIvory = '#efe8d8';
+  const jointIvory = '#e3d9c5';
+  const detailBone = '#d6cab3';
+  const cartilageColor = '#cbd5e1'; // Costal & articular hyaline cartilage
+  const intervertebralDiscColor = '#94a3b8'; // Fibrocartilage disc
+  const emissiveColor = isSelected && !hasSpecificBoneTarget ? '#0284c7' : '#000000';
+  const emissiveIntensity = isSelected && !hasSpecificBoneTarget ? 0.10 : 0;
+  const boneRoughness = 0.42;
+  const boneMetalness = 0.03;
+  // When viewing deep internal organs (heart, lungs, etc.), make ribcage subtle translucent X-ray so organ issues shine through
+  const boneOpacity = isSelected ? 0.99 : xrayMode ? 0.22 : 0.95;
+
+  const isTargetPart = (part, limbIsLeft = null) => {
+    if (!hasSpecificBoneTarget || targetBonePart !== part) return false;
+    if (limbIsLeft === null) return true;
+    return limbIsLeft === isLeftSide;
+  };
+
+  const partStyle = (part, limbIsLeft = null, baseColor = boneIvory) => {
+    const active = isTargetPart(part, limbIsLeft);
+    return {
+      color: active ? '#ef4444' : baseColor,
+      emissive: active ? '#dc2626' : emissiveColor,
+      emissiveIntensity: active ? 1.15 : emissiveIntensity * 0.4,
+    };
+  };
+
+  const handleBoneClick = (e, part, limbIsLeft = false) => {
+    e.stopPropagation();
+    if (onSelect) onSelect('bones');
+    if (onSelectBonePart) onSelectBonePart(part, limbIsLeft);
+  };
 
   return (
     <group
@@ -482,146 +1236,184 @@ function SkeletalMesh({ visible = true, isSelected, showPathology, onSelect }) {
         if (onSelect) onSelect('bones');
       }}
     >
-      {/* ---------------- CRANIUM & FACIAL SKELETON ---------------- */}
-      <group position={[0, 1.86, 0]}>
-        {/* Neurocranium Vault (Frontal, Parietal, Occipital Dome) */}
-        <mesh position={[0, 0.08, -0.02]} scale={[0.33, 0.38, 0.39]}>
-          <sphereGeometry args={[1, 32, 32]} />
-          <meshStandardMaterial
-            color={boneIvory}
+      {/* ---------------- CRANIUM & FACIAL SKELETON (ANATOMICAL SKULL) ---------------- */}
+      <group position={[0, 1.86, 0]} onClick={(e) => handleBoneClick(e, 'skull')}>
+        {/* Neurocranium Vault (Frontal Forehead, Parietal Bosses & Occipital Curve) */}
+        <mesh position={[0, 0.09, -0.03]} scale={[0.31, 0.36, 0.41]}>
+          <sphereGeometry args={[1, 40, 40]} />
+          <meshPhysicalMaterial
+            color={partStyle('skull').color}
+            map={boneAlbedoMap}
             roughness={boneRoughness}
             metalness={boneMetalness}
+            bumpMap={boneBumpMap}
+            bumpScale={0.012}
+            clearcoat={0.14}
+            clearcoatRoughness={0.52}
             transparent
             opacity={boneOpacity}
-            emissive={emissiveColor}
-            emissiveIntensity={emissiveIntensity}
+            emissive={partStyle('skull').emissive}
+            emissiveIntensity={partStyle('skull').emissiveIntensity}
           />
         </mesh>
+        {isTargetPart('skull') && (
+          <BoneFractureMarker position={[0.2, 0.12, 0.32]} label="Cranial / Facial Bone Fracture" />
+        )}
 
-        {/* Forehead Brow Ridge (Superciliary Arch) */}
-        <mesh position={[0, 0.08, 0.30]} scale={[0.30, 0.06, 0.09]}>
-          <boxGeometry args={[1, 1, 1]} />
-          <meshStandardMaterial color={detailBone} roughness={0.7} />
+        {/* Supraorbital Brow Arch & Glabella */}
+        <mesh position={[0, 0.09, 0.29]} rotation={[0, 0, Math.PI / 2]} scale={[0.036, 0.14, 0.052]}>
+          <capsuleGeometry args={[1, 1.8, 8, 16]} />
+          <meshPhysicalMaterial color={partStyle('skull', null, boneIvory).color} map={boneAlbedoMap} roughness={boneRoughness} bumpMap={boneBumpMap} bumpScale={0.01} />
         </mesh>
 
-        {/* Sunken Eye Orbits (Bilateral Orbital Cavities) */}
-        {[-0.11, 0.11].map((x, i) => (
-          <group key={i} position={[x, 0.03, 0.28]}>
-            {/* Dark Orbital Recess */}
-            <mesh scale={[0.085, 0.095, 0.06]}>
-              <sphereGeometry args={[1, 16, 16]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.9} />
+        {/* Integrated Facial Plate & Recessed Orbital Sockets */}
+        <mesh position={[0, -0.03, 0.21]} scale={[0.22, 0.15, 0.14]}>
+          <sphereGeometry args={[1, 24, 20]} />
+          <meshPhysicalMaterial color={partStyle('skull', null, detailBone).color} roughness={boneRoughness} />
+        </mesh>
+        {[-0.105, 0.105].map((x, i) => (
+          <group key={i} position={[x, 0.02, 0.275]} rotation={[0.06, x > 0 ? 0.14 : -0.14, 0]}>
+            <mesh scale={[0.072, 0.070, 0.045]}>
+              <sphereGeometry args={[1, 20, 20]} />
+              <meshStandardMaterial color="#0b1220" roughness={0.95} />
             </mesh>
-            {/* Orbital Rim */}
-            <mesh rotation={[0, 0, 0]}>
-              <ringGeometry args={[0.075, 0.095, 20]} />
-              <meshStandardMaterial color={jointIvory} roughness={boneRoughness} side={THREE.DoubleSide} />
+            <mesh position={[0, 0, 0.025]} scale={[1.05, 0.92, 1]}>
+              <torusGeometry args={[0.068, 0.015, 10, 22]} />
+              <meshPhysicalMaterial color={partStyle('skull', null, boneIvory).color} map={boneAlbedoMap} roughness={boneRoughness} />
             </mesh>
           </group>
         ))}
 
-        {/* Zygomatic Arches (Cheekbones) */}
-        {[-0.20, 0.20].map((x, i) => (
-          <mesh key={i} position={[x, -0.04, 0.16]} scale={[0.07, 0.08, 0.18]} rotation={[0.15, x > 0 ? -0.25 : 0.25, 0]}>
-            <boxGeometry args={[1, 1, 1]} />
-            <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
-          </mesh>
+        {/* Cheekbone Maxillary Pillars & Zygomatic Arches */}
+        <mesh>
+          <tubeGeometry args={[boneGeoms.zygomaticLeft, 18, 0.022, 10, false]} />
+          <meshPhysicalMaterial color={partStyle('skull', null, boneIvory).color} map={boneAlbedoMap} roughness={boneRoughness} />
+        </mesh>
+        <mesh>
+          <tubeGeometry args={[boneGeoms.zygomaticRight, 18, 0.022, 10, false]} />
+          <meshPhysicalMaterial color={partStyle('skull', null, boneIvory).color} map={boneAlbedoMap} roughness={boneRoughness} />
+        </mesh>
+
+        {/* Nasal Bone Bridge & Pyriform Nasal Aperture */}
+        <mesh position={[0, 0.005, 0.33]} scale={[0.034, 0.068, 0.04]} rotation={[0.42, 0, 0]}>
+          <capsuleGeometry args={[0.65, 0.7, 6, 10]} />
+          <meshPhysicalMaterial color={partStyle('skull', null, boneIvory).color} roughness={boneRoughness} />
+        </mesh>
+        <mesh position={[0, -0.06, 0.32]} scale={[0.038, 0.065, 0.032]}>
+          <coneGeometry args={[1, 1, 8]} />
+          <meshStandardMaterial color="#0b1220" roughness={0.95} />
+        </mesh>
+
+        {/* Maxilla Upper Jaw + Upper & Lower Enamel Dental Arcades */}
+        <mesh position={[0, -0.14, 0.255]} scale={[0.138, 0.062, 0.12]}>
+          <sphereGeometry args={[1, 20, 16]} />
+          <meshPhysicalMaterial color={partStyle('skull', null, detailBone).color} map={boneAlbedoMap} roughness={boneRoughness} />
+        </mesh>
+        {[-0.088, -0.062, -0.038, -0.013, 0.013, 0.038, 0.062, 0.088].map((tx, tIdx) => (
+          <group key={`teeth_${tIdx}`}>
+            <mesh position={[tx, -0.188, 0.32 - Math.abs(tx) * 0.45]} scale={[0.011, 0.019, 0.011]}>
+              <capsuleGeometry args={[0.7, 0.5, 4, 8]} />
+              <meshPhysicalMaterial color="#fafaf5" roughness={0.16} clearcoat={0.65} />
+            </mesh>
+            <mesh position={[tx * 0.94, -0.222, 0.312 - Math.abs(tx) * 0.45]} scale={[0.010, 0.018, 0.010]}>
+              <capsuleGeometry args={[0.7, 0.5, 4, 8]} />
+              <meshPhysicalMaterial color="#f5f5ef" roughness={0.18} clearcoat={0.6} />
+            </mesh>
+          </group>
         ))}
 
-        {/* Nasal Aperture (Pyriform cavity) */}
-        <mesh position={[0, -0.06, 0.34]} scale={[0.05, 0.09, 0.04]}>
-          <coneGeometry args={[1, 1, 4]} />
-          <meshStandardMaterial color="#1e293b" roughness={0.9} />
-        </mesh>
-
-        {/* Maxilla (Upper Jaw with dental arcade) */}
-        <mesh position={[0, -0.15, 0.28]} scale={[0.18, 0.08, 0.14]}>
-          <boxGeometry args={[1, 1, 1]} />
-          <meshStandardMaterial color={detailBone} roughness={boneRoughness} />
-        </mesh>
-
-        {/* Mandible (Lower Jawbone with Chin & Ascending Ramus) */}
-        <group position={[0, -0.27, 0.22]}>
-          {/* Mental Protuberance (Chin) */}
-          <mesh position={[0, 0, 0.08]} scale={[0.15, 0.08, 0.12]}>
-            <boxGeometry args={[1, 1, 1]} />
-            <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
+        {/* Curved U-Shaped Mandible + Chin Eminence */}
+        <group position={[0, -0.25, 0.19]}>
+          <mesh>
+            <tubeGeometry args={[boneGeoms.mandibleCurve, 30, 0.034, 12, false]} />
+            <meshPhysicalMaterial
+              color={partStyle('skull').color}
+              map={boneAlbedoMap}
+              roughness={boneRoughness}
+              bumpMap={boneBumpMap}
+              bumpScale={0.01}
+              emissive={partStyle('skull').emissive}
+              emissiveIntensity={partStyle('skull').emissiveIntensity}
+            />
           </mesh>
-          {/* Mandibular Angle & Ramus (Upward to TMJ) */}
-          {[-0.14, 0.14].map((x, i) => (
-            <mesh key={i} position={[x, 0.10, -0.10]} scale={[0.035, 0.18, 0.10]} rotation={[0.2, 0, x > 0 ? -0.15 : 0.15]}>
-              <boxGeometry args={[1, 1, 1]} />
-              <meshStandardMaterial color={jointIvory} roughness={boneRoughness} />
-            </mesh>
-          ))}
         </group>
       </group>
 
-      {/* ---------------- SEGMENTED SPINAL COLUMN (VERTEBRAE & DISCS) ---------------- */}
-      <group position={[0, 0, 0]}>
-        {/* Cervical Vertebrae C1-C7 (Lordotic Forward Curve) */}
-        {[1.64, 1.58, 1.52, 1.46, 1.40].map((y, idx) => (
+      {/* ---------------- SEGMENTED SPINAL COLUMN (COMPLETE 24 ADULT VERTEBRAE + SACRUM) ---------------- */}
+      <group position={[0, 0, 0]} onClick={(e) => handleBoneClick(e, 'spine')}>
+        {/* 7 Cervical Vertebrae C1-C7 (Lordotic Forward Curve) */}
+        {[1.66, 1.615, 1.57, 1.525, 1.48, 1.435, 1.39].map((y, idx) => (
           <group key={`c_${idx}`} position={[0, y, -0.06 + Math.sin(idx * 0.4) * 0.02]}>
-            <mesh scale={[0.075, 0.024, 0.07]}>
+            <mesh scale={[0.072, 0.020, 0.068]}>
               <cylinderGeometry args={[1, 1, 1, 16]} />
-              <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
+              <meshPhysicalMaterial color={partStyle('spine').color} roughness={boneRoughness} bumpMap={boneBumpMap} bumpScale={0.008} emissive={partStyle('spine').emissive} emissiveIntensity={partStyle('spine').emissiveIntensity} />
             </mesh>
             {/* Posterior Spinous Process */}
-            <mesh position={[0, 0, -0.065]} scale={[0.02, 0.015, 0.05]} rotation={[-0.2, 0, 0]}>
-              <boxGeometry args={[1, 1, 1]} />
-              <meshStandardMaterial color={detailBone} roughness={boneRoughness} />
+            <mesh position={[0, 0, -0.062]} scale={[0.014, 0.012, 0.042]} rotation={[-0.2, 0, 0]}>
+              <capsuleGeometry args={[0.7, 0.8, 4, 8]} />
+              <meshStandardMaterial color={partStyle('spine', null, detailBone).color} roughness={boneRoughness} />
             </mesh>
           </group>
         ))}
-        {/* Cervical Intervertebral Discs */}
-        {[1.61, 1.55, 1.49, 1.43, 1.36].map((y, idx) => (
-          <mesh key={`cdisc_${idx}`} position={[0, y, -0.06 + Math.sin(idx * 0.4) * 0.02]} scale={[0.076, 0.016, 0.072]}>
+        {/* 7 Cervical Intervertebral Discs */}
+        {[1.637, 1.592, 1.547, 1.502, 1.457, 1.412, 1.365].map((y, idx) => (
+          <mesh key={`cdisc_${idx}`} position={[0, y, -0.06 + Math.sin(idx * 0.4) * 0.02]} scale={[0.074, 0.013, 0.070]}>
             <cylinderGeometry args={[1, 1, 1, 16]} />
             <meshStandardMaterial color={intervertebralDiscColor} roughness={0.55} transparent opacity={0.9} />
           </mesh>
         ))}
 
-        {/* Thoracic Vertebrae T1-T12 (Kyphotic Posterior Curve) */}
-        {[1.32, 1.24, 1.16, 1.08, 1.00, 0.92, 0.84, 0.76, 0.68, 0.60].map((y, idx) => (
-          <group key={`t_${idx}`} position={[0, y, -0.18 - Math.sin((idx / 9) * Math.PI) * 0.04]}>
-            <mesh scale={[0.09, 0.035, 0.085]}>
+        {/* 12 Thoracic Vertebrae T1-T12 (Kyphotic Posterior Curve) */}
+        {[1.33, 1.265, 1.20, 1.135, 1.07, 1.005, 0.94, 0.875, 0.81, 0.745, 0.68, 0.615].map((y, idx) => (
+          <group key={`t_${idx}`} position={[0, y, -0.18 - Math.sin((idx / 11) * Math.PI) * 0.042]}>
+            <mesh scale={[0.088 + idx * 0.002, 0.028, 0.082]}>
               <cylinderGeometry args={[1, 1, 1, 16]} />
-              <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
+              <meshPhysicalMaterial color={partStyle('spine').color} roughness={boneRoughness} bumpMap={boneBumpMap} bumpScale={0.008} emissive={partStyle('spine').emissive} emissiveIntensity={partStyle('spine').emissiveIntensity} />
             </mesh>
-            {/* Transverse Processes (Bilateral lateral bone spurs) */}
-            {[-0.10, 0.10].map((x, i) => (
-              <mesh key={i} position={[x, 0, 0]} scale={[0.06, 0.018, 0.03]}>
-                <boxGeometry args={[1, 1, 1]} />
-                <meshStandardMaterial color={detailBone} roughness={boneRoughness} />
+            {/* Transverse Processes (Bilateral costal facets) */}
+            {[-0.095, 0.095].map((x, i) => (
+              <mesh key={i} position={[x, 0, -0.01]} rotation={[0, 0, Math.PI / 2]} scale={[0.014, 0.036, 0.02]}>
+                <capsuleGeometry args={[0.8, 1.1, 4, 8]} />
+                <meshStandardMaterial color={partStyle('spine', null, detailBone).color} roughness={boneRoughness} />
               </mesh>
             ))}
             {/* Thoracic Spinous Process */}
-            <mesh position={[0, -0.02, -0.08]} scale={[0.022, 0.02, 0.065]} rotation={[-0.4, 0, 0]}>
-              <boxGeometry args={[1, 1, 1]} />
-              <meshStandardMaterial color={jointIvory} roughness={boneRoughness} />
+            <mesh position={[0, -0.016, -0.075]} scale={[0.016, 0.016, 0.052]} rotation={[-0.4, 0, 0]}>
+              <capsuleGeometry args={[0.7, 0.9, 4, 8]} />
+              <meshStandardMaterial color={partStyle('spine', null, jointIvory).color} roughness={boneRoughness} />
             </mesh>
           </group>
         ))}
-        {/* Thoracic Intervertebral Discs */}
-        {[1.28, 1.20, 1.12, 1.04, 0.96, 0.88, 0.80, 0.72, 0.64, 0.55].map((y, idx) => (
-          <mesh key={`tdisc_${idx}`} position={[0, y, -0.18 - Math.sin((idx / 9) * Math.PI) * 0.04]} scale={[0.092, 0.018, 0.088]}>
+        {/* 12 Thoracic Intervertebral Discs */}
+        {[1.297, 1.232, 1.167, 1.102, 1.037, 0.972, 0.907, 0.842, 0.777, 0.712, 0.647, 0.56].map((y, idx) => (
+          <mesh key={`tdisc_${idx}`} position={[0, y, -0.18 - Math.sin((idx / 11) * Math.PI) * 0.042]} scale={[0.092, 0.015, 0.088]}>
             <cylinderGeometry args={[1, 1, 1, 16]} />
             <meshStandardMaterial color={intervertebralDiscColor} roughness={0.55} transparent opacity={0.9} />
           </mesh>
         ))}
 
-        {/* Lumbar Vertebrae L1-L5 (Heavy, Broad Lordotic Vertebrae) */}
+        {/* 5 Lumbar Vertebrae L1-L5 (Heavy, Broad Lordotic Vertebrae) */}
         {[0.50, 0.40, 0.30, 0.20, 0.10].map((y, idx) => (
           <group key={`l_${idx}`} position={[0, y, -0.16 + Math.sin(idx * 0.4) * 0.03]}>
             <mesh scale={[0.13, 0.055, 0.11]}>
-              <cylinderGeometry args={[1, 1, 1, 16]} />
-              <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
+              <cylinderGeometry args={[1, 1, 1, 18]} />
+              <meshPhysicalMaterial
+                color={partStyle('spine').color}
+                roughness={boneRoughness}
+                bumpMap={boneBumpMap}
+                bumpScale={0.01}
+                emissive={partStyle('spine').emissive}
+                emissiveIntensity={partStyle('spine').emissiveIntensity}
+              />
             </mesh>
+            {isTargetPart('spine') && idx === 2 && (
+              <BoneFractureMarker position={[0, 0, -0.14]} label="Spine / Vertebral Issue" />
+            )}
             {/* Lumbar Transverse Wings */}
-            {[-0.15, 0.15].map((x, i) => (
-              <mesh key={i} position={[x, 0, 0]} scale={[0.07, 0.025, 0.035]}>
-                <boxGeometry args={[1, 1, 1]} />
-                <meshStandardMaterial color={detailBone} roughness={boneRoughness} />
+            {[-0.14, 0.14].map((x, i) => (
+              <mesh key={i} position={[x, 0, 0]} rotation={[0, 0, Math.PI / 2]} scale={[0.02, 0.05, 0.026]}>
+                <capsuleGeometry args={[0.8, 1.0, 4, 8]} />
+                <meshStandardMaterial color={partStyle('spine', null, detailBone).color} roughness={boneRoughness} />
               </mesh>
             ))}
           </group>
@@ -637,8 +1429,8 @@ function SkeletalMesh({ visible = true, isSelected, showPathology, onSelect }) {
         {/* Sacrum & Coccyx (Triangular fused bone basin) */}
         <group position={[0, -0.18, -0.14]}>
           <mesh scale={[0.22, 0.28, 0.12]} rotation={[-0.3, 0, 0]}>
-            <coneGeometry args={[1, 1, 5]} />
-            <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
+            <coneGeometry args={[1, 1, 6]} />
+            <meshPhysicalMaterial color={partStyle('spine').color} roughness={boneRoughness} bumpMap={boneBumpMap} bumpScale={0.01} />
           </mesh>
           {/* Coccyx tip */}
           <mesh position={[0, -0.22, -0.04]} scale={[0.04, 0.08, 0.04]}>
@@ -648,357 +1440,518 @@ function SkeletalMesh({ visible = true, isSelected, showPathology, onSelect }) {
         </group>
       </group>
 
-      {/* ---------------- ANATOMICAL STERNUM & THORACIC CAGE ---------------- */}
+      {/* ---------------- ANATOMICAL STERNUM & THORACIC CAGE (ALL 12 RIB PAIRS) ---------------- */}
       {/* Sternum (Breastbone) */}
-      <group position={[0, 0.88, 0.35]}>
-        {/* Manubrium Sterni (Top trapezoid) */}
-        <mesh position={[0, 0.26, 0]} scale={[0.16, 0.12, 0.035]}>
-          <boxGeometry args={[1, 1, 1]} />
-          <meshStandardMaterial color={jointIvory} roughness={boneRoughness} />
+      <group position={[0, 0.88, 0.35]} onClick={(e) => handleBoneClick(e, 'ribs')}>
+        {/* Manubrium Sterni */}
+        <mesh position={[0, 0.26, 0]} scale={[0.13, 0.085, 0.032]}>
+          <capsuleGeometry args={[0.8, 0.8, 6, 12]} />
+          <meshPhysicalMaterial
+            color={partStyle('ribs', null, jointIvory).color}
+            emissive={partStyle('ribs').emissive}
+            emissiveIntensity={partStyle('ribs').emissiveIntensity}
+            roughness={boneRoughness}
+            bumpMap={boneBumpMap}
+            bumpScale={0.008}
+            transparent
+            opacity={boneOpacity}
+            depthWrite={!xrayMode}
+          />
         </mesh>
         {/* Sternal Body (Gladiolus) */}
-        <mesh position={[0, 0.06, 0]} scale={[0.11, 0.26, 0.03]}>
-          <boxGeometry args={[1, 1, 1]} />
-          <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
+        <mesh position={[0, 0.05, 0]} scale={[0.072, 0.20, 0.026]}>
+          <capsuleGeometry args={[0.8, 1.5, 6, 12]} />
+          <meshPhysicalMaterial
+            color={partStyle('ribs').color}
+            emissive={partStyle('ribs').emissive}
+            emissiveIntensity={partStyle('ribs').emissiveIntensity}
+            roughness={boneRoughness}
+            bumpMap={boneBumpMap}
+            bumpScale={0.008}
+            transparent
+            opacity={boneOpacity}
+            depthWrite={!xrayMode}
+          />
         </mesh>
         {/* Xiphoid Process (Pointed cartilage tip) */}
         <mesh position={[0, -0.14, -0.01]} scale={[0.04, 0.08, 0.025]}>
-          <coneGeometry args={[1, 1, 3]} />
-          <meshStandardMaterial color={cartilageColor} roughness={0.35} transparent opacity={0.88} />
+          <coneGeometry args={[1, 1, 4]} />
+          <meshStandardMaterial color={cartilageColor} roughness={0.35} transparent opacity={xrayMode ? 0.18 : 0.88} depthWrite={!xrayMode} />
+        </mesh>
+        {isTargetPart('ribs') && (
+          <BoneFractureMarker position={[0.26, 0.06, 0.02]} label="Rib / Thoracic Fracture" />
+        )}
+      </group>
+
+      {/* Complete 12 Pairs of Anatomically Curved Elliptical Ribs */}
+      {boneGeoms.ribs.map((rib, i) => (
+        <group key={`rib_${i}`} onClick={(e) => handleBoneClick(e, 'ribs')}>
+          <mesh>
+            <tubeGeometry args={[rib.right, 28, rib.radius, 10, false]} />
+            <meshPhysicalMaterial
+              color={partStyle('ribs').color}
+              map={boneAlbedoMap}
+              emissive={partStyle('ribs').emissive}
+              emissiveIntensity={partStyle('ribs').emissiveIntensity}
+              roughness={boneRoughness}
+              metalness={boneMetalness}
+              bumpMap={boneBumpMap}
+              bumpScale={0.01}
+              transparent
+              opacity={boneOpacity}
+            />
+          </mesh>
+          <mesh>
+            <tubeGeometry args={[rib.left, 28, rib.radius, 10, false]} />
+            <meshPhysicalMaterial
+              color={partStyle('ribs').color}
+              map={boneAlbedoMap}
+              emissive={partStyle('ribs').emissive}
+              emissiveIntensity={partStyle('ribs').emissiveIntensity}
+              roughness={boneRoughness}
+              metalness={boneMetalness}
+              bumpMap={boneBumpMap}
+              bumpScale={0.01}
+              transparent
+              opacity={boneOpacity}
+            />
+          </mesh>
+          {/* Seamless Costal Cartilage connecting True Ribs 1-7 to Sternum & False Ribs 8-10 to Costal Margin */}
+          {i < 10 && [-1, 1].map((side) => {
+            const start = side === -1 ? rib.endRight : rib.endLeft;
+            const targetX = i < 7 ? side * 0.055 : side * 0.16;
+            const targetY = i < 7 ? rib.ySternum : 0.67 - (i - 7) * 0.05;
+            const targetZ = 0.34;
+            const dx = targetX - start.x;
+            const dy = targetY - start.y;
+            const dz = targetZ - start.z;
+            const len = Math.hypot(dx, dy, dz);
+            const curve = new THREE.LineCurve3(start, new THREE.Vector3(targetX, targetY, targetZ));
+            return len > 0.02 ? (
+              <mesh key={`cart_${i}_${side}`}>
+                <tubeGeometry args={[curve, 6, 0.013, 8, false]} />
+                <meshPhysicalMaterial color={cartilageColor} roughness={0.32} clearcoat={0.25} transparent opacity={xrayMode ? 0.16 : 0.88} />
+              </mesh>
+            ) : null;
+          })}
+        </group>
+      ))}
+
+      {/* ---------------- PECTORAL GIRDLE & UPPER LIMBS (SEAMLESS SHOULDER-CLAVICLE-ARM) ---------------- */}
+      {/* Clavicles (Anatomical S-Shaped Collarbones spanning Sternum to Acromion) */}
+      <group position={[0, 1.22, 0.16]} onClick={(e) => handleBoneClick(e, 'arm', false)}>
+        <mesh>
+          <tubeGeometry args={[boneGeoms.clavicleCurveLeft, 22, 0.024, 12, false]} />
+          <meshPhysicalMaterial color={partStyle('arm', false).color} map={boneAlbedoMap} roughness={boneRoughness} bumpMap={boneBumpMap} bumpScale={0.01} emissive={partStyle('arm', false).emissive} emissiveIntensity={partStyle('arm', false).emissiveIntensity} />
+        </mesh>
+        <mesh onClick={(e) => handleBoneClick(e, 'arm', true)}>
+          <tubeGeometry args={[boneGeoms.clavicleCurveRight, 22, 0.024, 12, false]} />
+          <meshPhysicalMaterial color={partStyle('arm', true).color} map={boneAlbedoMap} roughness={boneRoughness} bumpMap={boneBumpMap} bumpScale={0.01} emissive={partStyle('arm', true).emissive} emissiveIntensity={partStyle('arm', true).emissiveIntensity} />
         </mesh>
       </group>
 
-      {/* 10 Pairs of Anatomically Sculpted Ribs */}
-      {[
-        { y: 1.28, rX: 0.44, rZ: 0.32, slant: 0.04 },
-        { y: 1.18, rX: 0.54, rZ: 0.38, slant: 0.06 },
-        { y: 1.08, rX: 0.62, rZ: 0.43, slant: 0.08 },
-        { y: 0.98, rX: 0.68, rZ: 0.47, slant: 0.10 },
-        { y: 0.88, rX: 0.72, rZ: 0.49, slant: 0.12 },
-        { y: 0.78, rX: 0.74, rZ: 0.50, slant: 0.14 },
-        { y: 0.68, rX: 0.72, rZ: 0.48, slant: 0.16 },
-        { y: 0.58, rX: 0.68, rZ: 0.44, slant: 0.18 },
-        { y: 0.48, rX: 0.62, rZ: 0.40, slant: 0.20 },
-        { y: 0.38, rX: 0.52, rZ: 0.34, slant: 0.22 }
-      ].map((rib, i) => (
-        <group key={`rib_${i}`} position={[0, rib.y, 0]} rotation={[rib.slant, 0, 0]}>
-          {/* Right Rib Half */}
-          <mesh position={[0, 0, 0]} rotation={[0, 0, -0.06]}>
-            <torusGeometry args={[rib.rX, 0.022, 10, 28, Math.PI * 0.94]} />
-            <meshStandardMaterial
-              color={boneIvory}
-              roughness={boneRoughness}
-              metalness={boneMetalness}
-              transparent
-              opacity={boneOpacity}
-            />
-          </mesh>
-          {/* Left Rib Half */}
-          <mesh position={[0, 0, 0]} rotation={[0, Math.PI, 0.06]}>
-            <torusGeometry args={[rib.rX, 0.022, 10, 28, Math.PI * 0.94]} />
-            <meshStandardMaterial
-              color={boneIvory}
-              roughness={boneRoughness}
-              metalness={boneMetalness}
-              transparent
-              opacity={boneOpacity}
-            />
-          </mesh>
-        </group>
-      ))}
-
-      {/* Costal Cartilage Bridges connecting Ribs to Sternum */}
-      {[-1, 1].map((side) => (
-        <group key={`costal_group_${side}`}>
-          {/* True Ribs 1-7 connecting to Sternal Border */}
-          {[
-            { ribY: 1.28, sternumY: 1.14, startX: side * 0.22, endX: side * 0.08, z: 0.34 },
-            { ribY: 1.18, sternumY: 1.06, startX: side * 0.26, endX: side * 0.06, z: 0.35 },
-            { ribY: 1.08, sternumY: 0.98, startX: side * 0.28, endX: side * 0.06, z: 0.35 },
-            { ribY: 0.98, sternumY: 0.90, startX: side * 0.30, endX: side * 0.06, z: 0.35 },
-            { ribY: 0.88, sternumY: 0.82, startX: side * 0.31, endX: side * 0.06, z: 0.35 },
-            { ribY: 0.78, sternumY: 0.74, startX: side * 0.31, endX: side * 0.06, z: 0.35 },
-            { ribY: 0.68, sternumY: 0.68, startX: side * 0.29, endX: side * 0.06, z: 0.35 },
-          ].map((c, cIdx) => (
-            <mesh
-              key={`cbar_${cIdx}`}
-              position={[(c.startX + c.endX) / 2, (c.ribY + c.sternumY) / 2, c.z]}
-              rotation={[0, 0, Math.atan2(c.sternumY - c.ribY, c.endX - c.startX)]}
-              scale={[Math.hypot(c.endX - c.startX, c.sternumY - c.ribY), 0.02, 0.018]}
-            >
-              <capsuleGeometry args={[1, 1, 4, 8]} />
-              <meshStandardMaterial color={cartilageColor} roughness={0.35} transparent opacity={0.88} />
+      {/* Scapulae & Acromion Shoulder Bridges */}
+      {[-1, 1].map((side, i) => {
+        const isLeft = side > 0;
+        return (
+          <group key={`scap_${i}`} position={[side * 0.42, 1.02, -0.24]} rotation={[0.06, side * -0.22, side * -0.10]} onClick={(e) => handleBoneClick(e, 'arm', isLeft)}>
+            <mesh scale={[0.20, 0.25, 0.030]}>
+              <coneGeometry args={[1, 1.5, 4]} />
+              <meshPhysicalMaterial color={boneIvory} map={boneAlbedoMap} roughness={boneRoughness} bumpMap={boneBumpMap} bumpScale={0.01} />
             </mesh>
-          ))}
-          {/* False Ribs 8-10 connecting to the Costal Margin Arch */}
-          {[
-            { startY: 0.58, endY: 0.66, startX: side * 0.27, endX: side * 0.20, z: 0.34 },
-            { startY: 0.48, endY: 0.56, startX: side * 0.24, endX: side * 0.18, z: 0.33 },
-            { startY: 0.38, endY: 0.46, startX: side * 0.20, endX: side * 0.15, z: 0.31 },
-          ].map((f, fIdx) => (
-            <mesh
-              key={`fbar_${fIdx}`}
-              position={[(f.startX + f.endX) / 2, (f.startY + f.endY) / 2, f.z]}
-              rotation={[0, 0, Math.atan2(f.endY - f.startY, f.endX - f.startX)]}
-              scale={[Math.hypot(f.endX - f.startX, f.endY - f.startY), 0.018, 0.016]}
-            >
-              <capsuleGeometry args={[1, 1, 4, 8]} />
-              <meshStandardMaterial color={cartilageColor} roughness={0.35} transparent opacity={0.85} />
+            {/* Scapular Spine extending out to Acromion over Shoulder Socket */}
+            <mesh position={[side * 0.14, 0.12, 0.08]} rotation={[0, side * -0.35, Math.PI / 2 - side * 0.18]} scale={[0.020, 0.22, 0.024]}>
+              <capsuleGeometry args={[0.9, 1.5, 6, 10]} />
+              <meshPhysicalMaterial color={jointIvory} map={boneAlbedoMap} roughness={boneRoughness} />
             </mesh>
-          ))}
-        </group>
-      ))}
+          </group>
+        );
+      })}
 
-      {/* ---------------- PECTORAL GIRDLE & UPPER LIMBS ---------------- */}
-      {/* Clavicles (Collarbones with Anatomical S-Curvature) */}
-      {[-1, 1].map((dir, i) => (
-        <group key={`clav_${i}`} position={[dir * 0.26, 1.25, 0.20]} rotation={[0, dir * 0.25, dir * -0.08]}>
-          <mesh scale={[0.28, 0.032, 0.038]}>
-            <capsuleGeometry args={[1, 1, 8, 16]} />
-            <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
-          </mesh>
-        </group>
-      ))}
-
-      {/* Scapulae (Posterior Triangular Shoulder Blades) */}
-      {[-0.38, 0.38].map((x, i) => (
-        <group key={`scap_${i}`} position={[x, 0.98, -0.25]} rotation={[0.05, x > 0 ? -0.25 : 0.25, x > 0 ? -0.1 : 0.1]}>
-          {/* Triangular Blade Plate */}
-          <mesh scale={[0.22, 0.34, 0.03]}>
-            <boxGeometry args={[1, 1, 1]} />
-            <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
-          </mesh>
-          {/* Spine of Scapula */}
-          <mesh position={[0, 0.08, -0.02]} scale={[0.24, 0.03, 0.05]}>
-            <boxGeometry args={[1, 1, 1]} />
-            <meshStandardMaterial color={jointIvory} roughness={boneRoughness} />
-          </mesh>
-        </group>
-      ))}
-
-      {/* Bilateral Arms: Humerus, Forearm (Radius + Ulna), & Hand */}
-      {[-0.82, 0.82].map((x, i) => {
+      {/* Bilateral Arms: Sculpted Humerus, Dual-Bone Forearm (Radius + Ulna), 8-Carpal Wrist & 5-Ray Hand */}
+      {[-0.80, 0.80].map((x, i) => {
         const isLeft = x > 0;
+        const armStyle = partStyle('arm', isLeft);
+        const forearmStyle = partStyle('forearm', isLeft);
+        const handStyle = partStyle('hand', isLeft);
         return (
           <group key={`arm_${i}`} position={[x, 0.75, 0]}>
-            {/* Glenohumeral Ball Joint */}
-            <mesh position={[0, 0.42, 0]} scale={[0.07, 0.07, 0.07]}>
-              <sphereGeometry args={[1, 16, 16]} />
-              <meshStandardMaterial color={jointIvory} roughness={0.5} />
+            {/* Glenohumeral Humeral Head seated under Acromion */}
+            <mesh position={[0, 0.42, 0]} scale={[0.064, 0.064, 0.064]}>
+              <sphereGeometry args={[1, 20, 20]} />
+              <meshPhysicalMaterial color={armStyle.color} map={boneAlbedoMap} roughness={0.38} clearcoat={0.2} emissive={armStyle.emissive} emissiveIntensity={armStyle.emissiveIntensity * 0.4} />
             </mesh>
 
-            {/* Humerus (Upper Arm Bone) */}
-            <mesh position={[0, 0.12, 0]} scale={[0.052, 0.52, 0.052]} rotation={[0, 0, isLeft ? -0.06 : 0.06]}>
-              <cylinderGeometry args={[0.9, 1, 1, 16]} />
-              <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
+            {/* Humerus (Sculpted Upper Arm Bone with Epiphyseal Flares) */}
+            <mesh
+              geometry={boneGeoms.humerus}
+              position={[0, 0.12, 0]}
+              rotation={[0, 0, isLeft ? -0.05 : 0.05]}
+              onClick={(e) => handleBoneClick(e, 'arm', isLeft)}
+            >
+              <meshPhysicalMaterial
+                color={armStyle.color}
+                map={boneAlbedoMap}
+                roughness={boneRoughness}
+                bumpMap={boneBumpMap}
+                bumpScale={0.014}
+                clearcoat={0.14}
+                emissive={armStyle.emissive}
+                emissiveIntensity={armStyle.emissiveIntensity}
+              />
+            </mesh>
+            {isTargetPart('arm', isLeft) && (
+              <BoneFractureMarker position={[0, 0.12, 0.06]} label="Upper Arm / Humerus Fracture" />
+            )}
+
+            {/* Elbow Trochlea & Olecranon Articulation */}
+            <mesh position={[0, -0.17, 0]} rotation={[0, 0, Math.PI / 2]} scale={[0.040, 0.054, 0.044]}>
+              <capsuleGeometry args={[1, 1.3, 8, 14]} />
+              <meshPhysicalMaterial color={jointIvory} map={boneAlbedoMap} roughness={0.42} />
             </mesh>
 
-            {/* Elbow Articulation (Trochlea & Epicondyles) */}
-            <mesh position={[0, -0.16, 0]} scale={[0.075, 0.05, 0.065]}>
-              <boxGeometry args={[1, 1, 1]} />
-              <meshStandardMaterial color={jointIvory} roughness={0.5} />
-            </mesh>
-
-            {/* Forearm: Radius (Lateral) and Ulna (Medial) Dual Bones */}
-            <group position={[0, -0.46, 0]}>
-              {/* Radius */}
-              <mesh position={[isLeft ? 0.03 : -0.03, 0, 0]} scale={[0.026, 0.46, 0.026]}>
-                <cylinderGeometry args={[1, 1, 1, 12]} />
-                <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
+            {/* Forearm: Sculpted Radius (Lateral) and Ulna (Medial) Dual Bones */}
+            <group position={[0, -0.46, 0]} onClick={(e) => handleBoneClick(e, 'forearm', isLeft)}>
+              <mesh geometry={boneGeoms.radius} position={[isLeft ? 0.032 : -0.032, 0, 0]}>
+                <meshPhysicalMaterial
+                  color={forearmStyle.color}
+                  map={boneAlbedoMap}
+                  roughness={boneRoughness}
+                  bumpMap={boneBumpMap}
+                  bumpScale={0.012}
+                  clearcoat={0.14}
+                  emissive={forearmStyle.emissive}
+                  emissiveIntensity={forearmStyle.emissiveIntensity}
+                />
               </mesh>
-              {/* Ulna */}
-              <mesh position={[isLeft ? -0.03 : 0.03, 0, -0.01]} scale={[0.028, 0.48, 0.028]}>
-                <cylinderGeometry args={[1, 0.8, 1, 12]} />
-                <meshStandardMaterial color={detailBone} roughness={boneRoughness} />
+              <mesh geometry={boneGeoms.ulna} position={[isLeft ? -0.030 : 0.030, 0, -0.01]}>
+                <meshPhysicalMaterial
+                  color={isTargetPart('forearm', isLeft) ? '#ef4444' : detailBone}
+                  map={boneAlbedoMap}
+                  roughness={boneRoughness}
+                  bumpMap={boneBumpMap}
+                  bumpScale={0.012}
+                  clearcoat={0.14}
+                  emissive={forearmStyle.emissive}
+                  emissiveIntensity={forearmStyle.emissiveIntensity}
+                />
               </mesh>
+              {isTargetPart('forearm', isLeft) && (
+                <BoneFractureMarker position={[0, -0.10, 0.05]} label="Wrist / Forearm (Radius & Ulna) Fracture" />
+              )}
             </group>
 
-            {/* Wrist Carpals & Metacarpal Hand Cluster */}
-            <group position={[0, -0.74, 0]}>
-              {/* Carpal Cluster */}
-              <mesh scale={[0.065, 0.045, 0.03]}>
-                <boxGeometry args={[1, 1, 1]} />
-                <meshStandardMaterial color={jointIvory} roughness={0.6} />
-              </mesh>
-              {/* Metacarpals & Fingers */}
-              <mesh position={[0, -0.08, 0]} scale={[0.06, 0.12, 0.022]}>
-                <boxGeometry args={[1, 1, 1]} />
-                <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
-              </mesh>
+            {/* Wrist 8-Carpal Rows & 5-Ray Anatomical Hand */}
+            <group position={[0, -0.73, 0]} onClick={(e) => handleBoneClick(e, 'hand', isLeft)}>
+              {/* Proximal & Distal Carpal Bone Rows (8 Carpal Bones) */}
+              {[-0.025, -0.008, 0.009, 0.026].map((cx, cIdx) => (
+                <group key={`carpal_col_${cIdx}`}>
+                  <mesh position={[cx, 0.014, 0]} scale={[0.015, 0.013, 0.014]}>
+                    <sphereGeometry args={[1, 10, 10]} />
+                    <meshPhysicalMaterial color={isTargetPart('hand', isLeft) ? '#ef4444' : jointIvory} map={boneAlbedoMap} roughness={0.44} emissive={handStyle.emissive} emissiveIntensity={handStyle.emissiveIntensity} />
+                  </mesh>
+                  <mesh position={[cx * 1.05, -0.006, 0.002]} scale={[0.015, 0.013, 0.014]}>
+                    <sphereGeometry args={[1, 10, 10]} />
+                    <meshPhysicalMaterial color={isTargetPart('hand', isLeft) ? '#ef4444' : detailBone} map={boneAlbedoMap} roughness={0.44} emissive={handStyle.emissive} emissiveIntensity={handStyle.emissiveIntensity} />
+                  </mesh>
+                </group>
+              ))}
+              {/* 4 Metacarpal Rays + Proximal/Distal Phalanges + Knuckle Spheres */}
+              {[-0.036, -0.012, 0.012, 0.036].map((mx, fIdx) => {
+                const fanAngle = mx * -2.2;
+                const fingerLen = fIdx === 1 || fIdx === 2 ? 0.095 : 0.08;
+                return (
+                  <group key={`ray_${fIdx}`} position={[mx * 0.9, -0.032, 0]} rotation={[0, 0, fanAngle]}>
+                    {/* Metacarpal shaft */}
+                    <mesh position={[0, -0.025, 0]} scale={[0.009, 0.038, 0.009]}>
+                      <capsuleGeometry args={[0.9, 1.8, 6, 10]} />
+                      <meshPhysicalMaterial
+                        color={handStyle.color}
+                        roughness={boneRoughness}
+                        bumpMap={boneBumpMap}
+                        bumpScale={0.008}
+                        emissive={handStyle.emissive}
+                        emissiveIntensity={handStyle.emissiveIntensity}
+                      />
+                    </mesh>
+                    {/* MCP Knuckle */}
+                    <mesh position={[0, -0.052, 0]} scale={[0.012, 0.012, 0.012]}>
+                      <sphereGeometry args={[1, 10, 10]} />
+                      <meshStandardMaterial color={isTargetPart('hand', isLeft) ? '#f87171' : jointIvory} roughness={0.42} />
+                    </mesh>
+                    {/* Proximal & Distal Finger Phalanges */}
+                    <mesh position={[0, -0.052 - fingerLen * 0.45, 0.004]} scale={[0.008, fingerLen * 0.48, 0.008]}>
+                      <capsuleGeometry args={[0.85, 1.5, 6, 10]} />
+                      <meshPhysicalMaterial
+                        color={handStyle.color}
+                        roughness={boneRoughness}
+                        emissive={handStyle.emissive}
+                        emissiveIntensity={handStyle.emissiveIntensity}
+                      />
+                    </mesh>
+                    <mesh position={[0, -0.052 - fingerLen * 0.95, 0.008]} scale={[0.0068, fingerLen * 0.36, 0.0068]}>
+                      <capsuleGeometry args={[0.8, 1.3, 6, 8]} />
+                      <meshPhysicalMaterial
+                        color={handStyle.color}
+                        roughness={boneRoughness}
+                        emissive={handStyle.emissive}
+                        emissiveIntensity={handStyle.emissiveIntensity}
+                      />
+                    </mesh>
+                  </group>
+                );
+              })}
+              {/* Articulated Opposable Thumb */}
+              <group position={[isLeft ? 0.044 : -0.044, -0.022, 0.012]} rotation={[0.1, 0, isLeft ? 0.58 : -0.58]}>
+                <mesh position={[0, -0.025, 0]} scale={[0.010, 0.032, 0.010]}>
+                  <capsuleGeometry args={[0.85, 1.4, 6, 10]} />
+                  <meshPhysicalMaterial
+                    color={handStyle.color}
+                    roughness={boneRoughness}
+                    emissive={handStyle.emissive}
+                    emissiveIntensity={handStyle.emissiveIntensity}
+                  />
+                </mesh>
+                <mesh position={[0, -0.062, 0.003]} scale={[0.0085, 0.025, 0.0085]}>
+                  <capsuleGeometry args={[0.8, 1.3, 6, 8]} />
+                  <meshPhysicalMaterial
+                    color={handStyle.color}
+                    roughness={boneRoughness}
+                    emissive={handStyle.emissive}
+                    emissiveIntensity={handStyle.emissiveIntensity}
+                  />
+                </mesh>
+              </group>
+              {isTargetPart('hand', isLeft) && (
+                <BoneFractureMarker position={[0, -0.075, 0.05]} label="Hand Bone Fracture" />
+              )}
             </group>
           </group>
         );
       })}
 
-      {/* ---------------- PELVIC GIRDLE (PELVIS) ---------------- */}
+      {/* ---------------- PELVIC GIRDLE (COHESIVE SACROILIAC & PUBIC ARCH BASIN) ---------------- */}
       <group position={[0, -0.28, 0]}>
-        {/* Iliac Crest Wings (Bilateral curved pelvic plates) */}
-        {[-0.28, 0.28].map((x, i) => (
-          <group key={`iliac_${i}`} position={[x, 0.04, 0]} rotation={[0.1, x > 0 ? -0.35 : 0.35, x > 0 ? -0.15 : 0.15]}>
-            <mesh scale={[0.34, 0.26, 0.04]}>
-              <boxGeometry args={[1, 1, 1]} />
-              <meshStandardMaterial
+        {[-0.22, 0.22].map((x, i) => (
+          <group
+            key={`iliac_${i}`}
+            position={[x, 0.04, -0.05]}
+            rotation={[0.14, x > 0 ? -0.48 : 0.48, x > 0 ? -0.16 : 0.16]}
+            scale={[x > 0 ? 1.28 : -1.28, 1.18, 1]}
+          >
+            <mesh geometry={boneGeoms.iliac} position={[0, 0, -0.014]}>
+              <meshPhysicalMaterial
                 color={boneIvory}
+                map={boneAlbedoMap}
                 roughness={boneRoughness}
-                emissive={emissiveColor}
-                emissiveIntensity={emissiveIntensity * 0.5}
-              />
-            </mesh>
-            {/* Iliac Crest Rim */}
-            <mesh position={[0, 0.14, 0]} scale={[0.36, 0.04, 0.06]}>
-              <capsuleGeometry args={[1, 1, 8, 12]} />
-              <meshStandardMaterial color={detailBone} roughness={boneRoughness} />
-            </mesh>
-          </group>
-        ))}
-
-        {/* Pubic Arch & Ischial Basin */}
-        <mesh position={[0, -0.18, 0.10]} scale={[0.36, 0.16, 0.24]}>
-          <torusGeometry args={[0.22, 0.055, 12, 24]} />
-          <meshStandardMaterial color={jointIvory} roughness={boneRoughness} />
-        </mesh>
-
-        {/* Pubic Symphysis Cartilage Joint */}
-        <mesh position={[0, -0.22, 0.16]} scale={[0.035, 0.07, 0.045]}>
-          <boxGeometry args={[1, 1, 1]} />
-          <meshStandardMaterial color={cartilageColor} roughness={0.4} transparent opacity={0.88} />
-        </mesh>
-
-        {/* Acetabula (Hip Sockets) */}
-        {[-0.24, 0.24].map((x, i) => (
-          <mesh key={`acet_${i}`} position={[x, -0.16, 0]} scale={[0.08, 0.08, 0.08]}>
-            <sphereGeometry args={[1, 16, 16]} />
-            <meshStandardMaterial color={detailBone} roughness={0.4} />
-          </mesh>
-        ))}
-      </group>
-
-      {/* ---------------- LOWER EXTREMITIES (LEGS & FEET) ---------------- */}
-      {[-0.26, 0.26].map((x, i) => {
-        const isLeft = x > 0;
-        return (
-          <group key={`leg_${i}`} position={[x, -0.46, 0]}>
-            {/* Spherical Femoral Head (Fits into Acetabulum) */}
-            <mesh position={[isLeft ? -0.06 : 0.06, -0.04, 0]} scale={[0.065, 0.065, 0.065]}>
-              <sphereGeometry args={[1, 16, 16]} />
-              <meshStandardMaterial color={jointIvory} roughness={0.4} />
-            </mesh>
-
-            {/* Femoral Neck & Greater Trochanter */}
-            <mesh position={[0, -0.08, 0]} scale={[0.10, 0.05, 0.07]} rotation={[0, 0, isLeft ? 0.35 : -0.35]}>
-              <boxGeometry args={[1, 1, 1]} />
-              <meshStandardMaterial color={detailBone} roughness={boneRoughness} />
-            </mesh>
-
-            {/* Femur (Thigh Bone Shaft - Medially Converging) */}
-            <group position={[0, -0.42, 0]} rotation={[0, 0, isLeft ? -0.04 : 0.04]}>
-              <mesh scale={[0.068, 0.62, 0.068]}>
-                <cylinderGeometry args={[0.9, 1, 1, 20]} />
-                <meshStandardMaterial
-                  color={showPathology && isSelected ? '#ef4444' : boneIvory}
-                  roughness={boneRoughness}
-                  metalness={boneMetalness}
-                  transparent
-                  opacity={boneOpacity}
-                  emissive={showPathology && isSelected ? '#b91c1c' : emissiveColor}
-                  emissiveIntensity={showPathology && isSelected ? 0.8 : emissiveIntensity}
-                />
-              </mesh>
-
-              {/* Fracture Callout Line & Cortical Stress Zone (Pathology active on bones) */}
-              {showPathology && isSelected && (
-                <group position={[0, 0, 0.04]}>
-                  {/* Glowing Fracture Callout Ring */}
-                  <mesh>
-                    <torusGeometry args={[0.11, 0.02, 12, 24]} />
-                    <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={1.2} />
-                  </mesh>
-                  {/* Jagged Fracture Line */}
-                  <mesh rotation={[0, 0, 0.4]} scale={[0.12, 0.015, 0.02]}>
-                    <boxGeometry args={[1, 1, 1]} />
-                    <meshBasicMaterial color="#ffffff" />
-                  </mesh>
-                </group>
-              )}
-            </group>
-
-            {/* Distal Femoral Epiphysis & Dual Condyles (Medial & Lateral Knuckles) */}
-            <group position={[0, -0.74, 0]}>
-              {/* Medial Condyle */}
-              <mesh position={[-0.036, 0, -0.01]} scale={[0.044, 0.056, 0.055]}>
-                <sphereGeometry args={[1, 16, 16]} />
-                <meshStandardMaterial color={jointIvory} roughness={0.42} />
-              </mesh>
-              {/* Lateral Condyle */}
-              <mesh position={[0.036, 0, -0.01]} scale={[0.044, 0.056, 0.055]}>
-                <sphereGeometry args={[1, 16, 16]} />
-                <meshStandardMaterial color={jointIvory} roughness={0.42} />
-              </mesh>
-              {/* Articular Cartilage on Distal Condyles */}
-              <mesh position={[0, -0.025, -0.01]} scale={[0.088, 0.014, 0.055]}>
-                <boxGeometry args={[1, 1, 1]} />
-                <meshStandardMaterial color={cartilageColor} roughness={0.3} transparent opacity={0.85} />
-              </mesh>
-              {/* Patellar Groove Bridge */}
-              <mesh position={[0, 0.01, 0.02]} scale={[0.055, 0.048, 0.035]}>
-                <boxGeometry args={[1, 1, 1]} />
-                <meshStandardMaterial color={detailBone} roughness={boneRoughness} />
-              </mesh>
-            </group>
-
-            {/* Patella (Floating Kneecap Bone) */}
-            <mesh position={[0, -0.74, 0.09]} scale={[0.065, 0.075, 0.045]}>
-              <sphereGeometry args={[1, 16, 16]} />
-              <meshStandardMaterial
-                color={detailBone}
-                roughness={boneRoughness}
+                bumpMap={boneBumpMap}
+                bumpScale={0.012}
+                clearcoat={0.14}
                 emissive={emissiveColor}
                 emissiveIntensity={emissiveIntensity * 0.4}
               />
             </mesh>
+          </group>
+        ))}
 
-            {/* Lower Leg: Sturdy Tibia (Shin bone) & Slender Fibula */}
-            <group position={[0, -1.14, 0]}>
-              {/* Tibial Plateau (Medial and Lateral Plateau Condyles) */}
-              <mesh position={[isLeft ? -0.015 : 0.015, 0.35, 0]} scale={[0.10, 0.028, 0.075]}>
-                <cylinderGeometry args={[1, 0.9, 1, 16]} />
-                <meshStandardMaterial color={jointIvory} roughness={0.45} />
+        {/* Continuous Superior Pubic Arch & Bilateral Ischial Loops */}
+        <mesh>
+          <tubeGeometry args={[boneGeoms.pubicArchCurve, 26, 0.032, 12, false]} />
+          <meshPhysicalMaterial color={jointIvory} map={boneAlbedoMap} roughness={boneRoughness} bumpMap={boneBumpMap} bumpScale={0.01} />
+        </mesh>
+        <mesh>
+          <tubeGeometry args={[boneGeoms.ischialLoopLeft, 18, 0.025, 10, false]} />
+          <meshPhysicalMaterial color={detailBone} map={boneAlbedoMap} roughness={boneRoughness} />
+        </mesh>
+        <mesh>
+          <tubeGeometry args={[boneGeoms.ischialLoopRight, 18, 0.025, 10, false]} />
+          <meshPhysicalMaterial color={detailBone} map={boneAlbedoMap} roughness={boneRoughness} />
+        </mesh>
+
+        {/* Pubic Symphysis Fibrocartilage Pad */}
+        <mesh position={[0, -0.24, 0.125]} scale={[0.028, 0.046, 0.036]}>
+          <capsuleGeometry args={[0.8, 0.8, 6, 12]} />
+          <meshStandardMaterial color={cartilageColor} roughness={0.4} transparent opacity={0.9} />
+        </mesh>
+
+        {/* Acetabular Hip Sockets cradling Femoral Heads */}
+        {[-0.23, 0.23].map((x, i) => (
+          <mesh key={`acet_${i}`} position={[x, -0.18, -0.01]} scale={[0.072, 0.072, 0.072]}>
+            <sphereGeometry args={[1, 18, 18]} />
+            <meshPhysicalMaterial color={detailBone} roughness={0.4} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* ---------------- LOWER EXTREMITIES (FEMUR, PATELLA, TIBIA/FIBULA & FOOT) ---------------- */}
+      {[-0.26, 0.26].map((x, i) => {
+        const isLeft = x > 0;
+        return (
+          <group key={`leg_${i}`} position={[x, -0.46, 0]}>
+            {/* Femoral Head Seated in Acetabulum */}
+            <mesh position={[isLeft ? -0.035 : 0.035, -0.01, -0.01]} scale={[0.060, 0.060, 0.060]}>
+              <sphereGeometry args={[1, 18, 18]} />
+              <meshPhysicalMaterial color={jointIvory} map={boneAlbedoMap} roughness={0.38} />
+            </mesh>
+
+            {/* Femoral Neck & Greater Trochanter */}
+            <mesh position={[isLeft ? -0.005 : 0.005, -0.055, -0.005]} scale={[0.032, 0.072, 0.032]} rotation={[0, 0, isLeft ? 0.62 : -0.62]}>
+              <capsuleGeometry args={[0.85, 1.1, 8, 14]} />
+              <meshPhysicalMaterial color={detailBone} map={boneAlbedoMap} roughness={boneRoughness} />
+            </mesh>
+            <mesh position={[isLeft ? 0.035 : -0.035, -0.085, 0]} scale={[0.046, 0.056, 0.044]}>
+              <sphereGeometry args={[1, 14, 14]} />
+              <meshPhysicalMaterial color={boneIvory} map={boneAlbedoMap} roughness={boneRoughness} />
+            </mesh>
+
+            {/* Femur (Sculpted Thigh Bone Shaft via LatheGeometry) */}
+            <group position={[0, -0.42, 0]} rotation={[0, 0, isLeft ? -0.04 : 0.04]} onClick={(e) => handleBoneClick(e, 'femur', isLeft)}>
+              {(() => {
+                const femurStyle = partStyle('femur', isLeft);
+                return (
+                  <mesh geometry={boneGeoms.femur}>
+                    <meshPhysicalMaterial
+                      color={femurStyle.color}
+                      map={boneAlbedoMap}
+                      roughness={boneRoughness}
+                      metalness={boneMetalness}
+                      bumpMap={boneBumpMap}
+                      bumpScale={0.014}
+                      clearcoat={0.15}
+                      transparent
+                      opacity={boneOpacity}
+                      emissive={femurStyle.emissive}
+                      emissiveIntensity={femurStyle.emissiveIntensity}
+                    />
+                  </mesh>
+                );
+              })()}
+
+              {/* Fracture Callout Line & Cortical Stress Zone (ONLY when Femur is the target bone) */}
+              {isTargetPart('femur', isLeft) && (
+                <BoneFractureMarker position={[0, 0, 0.05]} label="Femur / Thigh Fracture" />
+              )}
+            </group>
+
+            {/* Distal Femoral Condyles & Smooth Meniscus Cartilage (No Box Primitives) */}
+            <group position={[0, -0.74, 0]}>
+              <mesh position={[-0.036, 0, -0.01]} scale={[0.046, 0.056, 0.056]}>
+                <sphereGeometry args={[1, 18, 18]} />
+                <meshPhysicalMaterial color={jointIvory} map={boneAlbedoMap} roughness={0.4} />
               </mesh>
-              {/* Tibial Tuberosity (Anterior ridge) */}
-              <mesh position={[isLeft ? -0.015 : 0.015, 0.28, 0.04]} scale={[0.03, 0.055, 0.025]}>
-                <boxGeometry args={[1, 1, 1]} />
-                <meshStandardMaterial color={detailBone} roughness={boneRoughness} />
+              <mesh position={[0.036, 0, -0.01]} scale={[0.046, 0.056, 0.056]}>
+                <sphereGeometry args={[1, 18, 18]} />
+                <meshPhysicalMaterial color={jointIvory} map={boneAlbedoMap} roughness={0.4} />
               </mesh>
-              {/* Tibia Shaft */}
-              <mesh position={[isLeft ? -0.015 : 0.015, 0, 0]} scale={[0.06, 0.68, 0.06]}>
-                <cylinderGeometry args={[1.1, 0.85, 1, 18]} />
-                <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
+              {/* Articular Meniscus Pad */}
+              <mesh position={[0, -0.034, -0.008]} scale={[0.088, 0.014, 0.062]}>
+                <cylinderGeometry args={[1, 1, 1, 18]} />
+                <meshPhysicalMaterial color={cartilageColor} roughness={0.28} clearcoat={0.3} transparent opacity={0.88} />
               </mesh>
-              {/* Fibula (Lateral slender strut) */}
-              <mesh position={[isLeft ? 0.065 : -0.065, -0.02, -0.01]} scale={[0.024, 0.64, 0.024]}>
-                <cylinderGeometry args={[0.9, 0.8, 1, 12]} />
-                <meshStandardMaterial color={detailBone} roughness={boneRoughness} />
+              {/* Trochlear Groove Saddle */}
+              <mesh position={[0, 0.01, 0.02]} rotation={[0, 0, Math.PI / 2]} scale={[0.032, 0.044, 0.03]}>
+                <capsuleGeometry args={[0.9, 0.9, 6, 12]} />
+                <meshPhysicalMaterial color={detailBone} roughness={boneRoughness} />
               </mesh>
             </group>
 
-            {/* Ankle Mortise & Malleoli */}
-            <mesh position={[0, -1.50, 0]} scale={[0.095, 0.05, 0.07]}>
-              <boxGeometry args={[1, 1, 1]} />
-              <meshStandardMaterial color={jointIvory} roughness={0.5} />
+            {/* Patella (Floating Kneecap Bone) */}
+            <mesh position={[0, -0.74, 0.09]} scale={[0.065, 0.075, 0.045]} onClick={(e) => handleBoneClick(e, 'knee', isLeft)}>
+              <sphereGeometry args={[1, 16, 16]} />
+              <meshStandardMaterial
+                color={partStyle('knee', isLeft, detailBone).color}
+                roughness={boneRoughness}
+                emissive={partStyle('knee', isLeft, detailBone).emissive}
+                emissiveIntensity={partStyle('knee', isLeft, detailBone).emissiveIntensity}
+              />
             </mesh>
+            {isTargetPart('knee', isLeft) && (
+              <BoneFractureMarker position={[0, -0.74, 0.12]} label="Knee Joint Issue" />
+            )}
 
-            {/* Foot: Calcaneus Heel, Tarsal Arch, & Metatarsals */}
-            <group position={[0, -1.56, 0.04]}>
-              {/* Calcaneus (Heel bone extending backward) */}
-              <mesh position={[0, 0, -0.08]} scale={[0.065, 0.065, 0.12]}>
-                <boxGeometry args={[1, 1, 1]} />
+            {/* Lower Leg: Sculpted Tibia (Shin bone) & Slender Fibula */}
+            <group position={[0, -1.14, 0]} onClick={(e) => handleBoneClick(e, 'lower_leg', isLeft)}>
+              {/* Tibial Plateau (Medial and Lateral Plateau Condyles) */}
+              <mesh position={[isLeft ? -0.015 : 0.015, 0.35, 0]} scale={[0.095, 0.026, 0.075]}>
+                <cylinderGeometry args={[1, 0.9, 1, 18]} />
+                <meshStandardMaterial color={jointIvory} roughness={0.45} />
+              </mesh>
+              {/* Tibial Tuberosity */}
+              <mesh position={[isLeft ? -0.015 : 0.015, 0.28, 0.04]} scale={[0.024, 0.04, 0.022]}>
+                <sphereGeometry args={[1, 12, 12]} />
                 <meshStandardMaterial color={detailBone} roughness={boneRoughness} />
               </mesh>
-              {/* Metatarsal Arch (Forward foot rays) */}
-              <mesh position={[0, -0.02, 0.10]} scale={[0.085, 0.045, 0.18]} rotation={[-0.1, 0, 0]}>
-                <boxGeometry args={[1, 1, 1]} />
-                <meshStandardMaterial color={boneIvory} roughness={boneRoughness} />
+              {/* Sculpted Tibia Shaft */}
+              <mesh geometry={boneGeoms.tibia} position={[isLeft ? -0.015 : 0.015, 0, 0]}>
+                <meshPhysicalMaterial
+                  color={partStyle('lower_leg', isLeft).color}
+                  map={boneAlbedoMap}
+                  roughness={boneRoughness}
+                  bumpMap={boneBumpMap}
+                  bumpScale={0.014}
+                  clearcoat={0.14}
+                  emissive={partStyle('lower_leg', isLeft).emissive}
+                  emissiveIntensity={partStyle('lower_leg', isLeft).emissiveIntensity}
+                />
               </mesh>
+              {/* Sculpted Fibula */}
+              <mesh geometry={boneGeoms.fibula} position={[isLeft ? 0.062 : -0.062, -0.02, -0.01]}>
+                <meshPhysicalMaterial
+                  color={partStyle('lower_leg', isLeft, detailBone).color}
+                  map={boneAlbedoMap}
+                  roughness={boneRoughness}
+                  bumpMap={boneBumpMap}
+                  bumpScale={0.010}
+                  emissive={partStyle('lower_leg', isLeft, detailBone).emissive}
+                  emissiveIntensity={partStyle('lower_leg', isLeft, detailBone).emissiveIntensity}
+                />
+              </mesh>
+              {isTargetPart('lower_leg', isLeft) && (
+                <BoneFractureMarker position={[0, 0, 0.07]} label="Lower Leg / Tibia Fracture" />
+              )}
+            </group>
+
+            {/* Ankle Talus & Malleoli */}
+            <mesh position={[0, -1.50, 0]} rotation={[0, 0, Math.PI / 2]} scale={[0.036, 0.045, 0.048]}>
+              <capsuleGeometry args={[1, 1.2, 8, 12]} />
+              <meshStandardMaterial
+                color={partStyle('foot', isLeft, jointIvory).color}
+                roughness={0.48}
+                emissive={partStyle('foot', isLeft, jointIvory).emissive}
+                emissiveIntensity={partStyle('foot', isLeft, jointIvory).emissiveIntensity}
+              />
+            </mesh>
+
+            {/* Anatomical 5-Ray Foot: Calcaneus Heel & Metatarsal Rays */}
+            <group position={[0, -1.56, 0.04]} onClick={(e) => handleBoneClick(e, 'foot', isLeft)}>
+              <mesh position={[0, -0.01, -0.07]} rotation={[Math.PI / 2, 0, 0]} scale={[0.042, 0.055, 0.042]}>
+                <capsuleGeometry args={[0.9, 1.2, 8, 12]} />
+                <meshPhysicalMaterial
+                  color={partStyle('foot', isLeft, detailBone).color}
+                  roughness={boneRoughness}
+                  emissive={partStyle('foot', isLeft, detailBone).emissive}
+                  emissiveIntensity={partStyle('foot', isLeft, detailBone).emissiveIntensity}
+                />
+              </mesh>
+              {[-0.034, -0.016, 0.002, 0.020, 0.036].map((tx, tIdx) => (
+                <mesh
+                  key={`mray_${tIdx}`}
+                  position={[tx, -0.028, 0.095]}
+                  rotation={[Math.PI / 2 - 0.12, 0, -tx * 1.4]}
+                  scale={[0.0085, 0.085, 0.0085]}
+                >
+                  <capsuleGeometry args={[0.85, 1.7, 6, 8]} />
+                  <meshPhysicalMaterial
+                    color={partStyle('foot', isLeft).color}
+                    roughness={boneRoughness}
+                    emissive={partStyle('foot', isLeft).emissive}
+                    emissiveIntensity={partStyle('foot', isLeft).emissiveIntensity}
+                  />
+                </mesh>
+              ))}
+              {isTargetPart('foot', isLeft) && (
+                <BoneFractureMarker position={[0, 0.02, 0.10]} label="Foot / Ankle Fracture" />
+              )}
             </group>
           </group>
         );
@@ -1008,72 +1961,264 @@ function SkeletalMesh({ visible = true, isSelected, showPathology, onSelect }) {
 }
 
 // ==============================================================================
-// 10. PROCEDURAL 3D MESHES: MUSCULAR SYSTEM
+// 10. PROCEDURAL 3D MESHES: FULL-BODY STRIATED MUSCULAR SYSTEM
 // ==============================================================================
 function MusclesMesh({ visible = true }) {
+  const { albedo: muscleAlbedo, bump: muscleBump } = React.useMemo(() => getMuscleTextures(), []);
+  const mGeoms = React.useMemo(() => ({
+    pec: (() => {
+      const s = new THREE.Shape();
+      s.moveTo(0.02, 0.12);
+      s.bezierCurveTo(0.16, 0.16, 0.34, 0.14, 0.42, 0.04);
+      s.bezierCurveTo(0.32, -0.06, 0.22, -0.15, 0.03, -0.13);
+      s.bezierCurveTo(0.0, -0.05, 0.0, 0.05, 0.02, 0.12);
+      return new THREE.ExtrudeGeometry(s, { depth: 0.055, bevelEnabled: true, bevelThickness: 0.022, bevelSize: 0.018, bevelSegments: 4 });
+    })(),
+    bicep: createMuscleBellyGeometry(0.46, 0.072, 0.032, 0.026, 0.55),
+    forearmFlexor: createMuscleBellyGeometry(0.44, 0.064, 0.048, 0.024, 0.68),
+    quad: createMuscleBellyGeometry(0.64, 0.115, 0.075, 0.052, 0.62),
+    calf: createMuscleBellyGeometry(0.58, 0.084, 0.052, 0.022, 0.66),
+    scm: createMuscleBellyGeometry(0.34, 0.028, 0.018, 0.014, 0.55)
+  }), []);
+
   if (!visible) return null;
+
+  const muscleProps = {
+    map: muscleAlbedo,
+    bumpMap: muscleBump,
+    bumpScale: 0.016,
+    roughness: 0.40,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.45,
+    transparent: true,
+    opacity: 0.72
+  };
+
   return (
     <group position={[0, 0, 0]} raycast={() => null}>
-      {/* Pectoralis Major (Bilateral Chest Muscles) */}
-      {[-0.28, 0.28].map((x, i) => (
-        <mesh key={i} position={[x, 0.82, 0.26]} scale={[0.26, 0.22, 0.08]} rotation={[0, x > 0 ? -0.2 : 0.2, 0]} raycast={() => null}>
-          <boxGeometry args={[1, 1, 1]} />
-          <meshStandardMaterial color="#991b1b" roughness={0.6} transparent opacity={0.35} />
+      {/* Sternocleidomastoid Neck Muscles */}
+      {[-1, 1].map((side) => (
+        <mesh
+          key={`scm_${side}`}
+          geometry={mGeoms.scm}
+          position={[side * 0.065, 1.44, 0.08]}
+          rotation={[0.25, 0, side * -0.26]}
+        >
+          <meshPhysicalMaterial color="#dc2626" {...muscleProps} />
         </mesh>
       ))}
 
-      {/* Rectus Abdominis (Abdominal Core Plates) */}
-      {[-0.1, 0.1].map((x, i) => (
-        <group key={i} position={[x, 0.28, 0.26]} raycast={() => null}>
-          {[0.12, 0, -0.12].map((y, j) => (
-            <mesh key={j} position={[0, y, 0]} scale={[0.14, 0.1, 0.04]} raycast={() => null}>
-              <boxGeometry args={[1, 1, 1]} />
-              <meshStandardMaterial color="#7f1d1d" roughness={0.6} transparent opacity={0.3} />
+      {/* Trapezius Upper Back Hood */}
+      {[-1, 1].map((side) => (
+        <mesh
+          key={`trap_${side}`}
+          position={[side * 0.28, 1.24, -0.18]}
+          rotation={[0.15, side * -0.22, side * -0.45]}
+          scale={[0.22, 0.11, 0.08]}
+        >
+          <capsuleGeometry args={[0.8, 1.4, 8, 14]} />
+          <meshPhysicalMaterial color="#b91c1c" {...muscleProps} />
+        </mesh>
+      ))}
+
+      {/* Fan-Shaped Pectoralis Major Muscles + Clavicular Fascicles */}
+      {[-1, 1].map((side) => (
+        <group
+          key={`pec_${side}`}
+          position={[side * 0.02, 0.96, 0.29]}
+          rotation={[-0.14, side * -0.24, 0]}
+          scale={[side, 1.05, 1]}
+        >
+          <mesh geometry={mGeoms.pec} position={[0, 0, -0.02]}>
+            <meshPhysicalMaterial color="#dc2626" {...muscleProps} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* Rectus Abdominis (Sculpted 6-Pack Core + Linea Alba Tendon Band) */}
+      <mesh position={[0, 0.36, 0.29]} scale={[0.014, 0.30, 0.016]}>
+        <capsuleGeometry args={[0.8, 1.4, 6, 10]} />
+        <meshStandardMaterial color="#e7dfd0" roughness={0.5} transparent opacity={0.62} />
+      </mesh>
+      {[-0.085, 0.085].map((x, i) => (
+        <group key={`abs_${i}`} position={[x, 0.36, 0.275]}>
+          {[0.16, 0.02, -0.12, -0.25].map((y, j) => (
+            <mesh key={j} position={[0, y, 0]} scale={[0.072, 0.056, 0.036]}>
+              <sphereGeometry args={[1, 14, 14]} />
+              <meshPhysicalMaterial color="#b91c1c" {...muscleProps} />
             </mesh>
           ))}
         </group>
       ))}
 
-      {/* Shoulder Deltoid Caps */}
-      {[-0.68, 0.68].map((x, i) => (
-        <mesh key={i} position={[x, 1.15, 0.08]} scale={[0.18, 0.24, 0.18]} raycast={() => null}>
-          <sphereGeometry args={[1, 16, 16]} />
-          <meshStandardMaterial color="#991b1b" roughness={0.6} transparent opacity={0.35} />
+      {/* External Obliques (Lateral Core Wrap) */}
+      {[-1, 1].map((side) => (
+        <mesh
+          key={`oblique_${side}`}
+          position={[side * 0.32, 0.34, 0.08]}
+          rotation={[0.08, side * 0.4, side * -0.14]}
+          scale={[0.085, 0.28, 0.16]}
+        >
+          <capsuleGeometry args={[0.9, 1.2, 8, 14]} />
+          <meshPhysicalMaterial color="#991b1b" {...muscleProps} opacity={0.64} />
         </mesh>
       ))}
+
+      {/* Upper Limbs: Deltoids, Biceps, Triceps & Forearm Flexors/Extensors */}
+      {[-0.80, 0.80].map((x, i) => {
+        const isLeft = x > 0;
+        return (
+          <group key={`m_arm_${i}`} position={[x, 0.75, 0]}>
+            {/* Multi-Head Deltoid Shoulder Cap */}
+            <mesh position={[isLeft ? 0.02 : -0.02, 0.40, 0]} scale={[0.105, 0.145, 0.105]} rotation={[0, 0, isLeft ? -0.18 : 0.18]}>
+              <sphereGeometry args={[1, 20, 20]} />
+              <meshPhysicalMaterial color="#dc2626" {...muscleProps} />
+            </mesh>
+            {/* Biceps Brachii (Anterior) */}
+            <mesh geometry={mGeoms.bicep} position={[0, 0.13, 0.032]} rotation={[0, 0, isLeft ? -0.05 : 0.05]}>
+              <meshPhysicalMaterial color="#dc2626" {...muscleProps} />
+            </mesh>
+            {/* Triceps Brachii (Posterior) */}
+            <mesh geometry={mGeoms.bicep} position={[0, 0.14, -0.032]} rotation={[0, 0, isLeft ? -0.05 : 0.05]}>
+              <meshPhysicalMaterial color="#991b1b" {...muscleProps} />
+            </mesh>
+            {/* Forearm Brachioradialis & Flexor Belly tapering to wrist tendons */}
+            <mesh geometry={mGeoms.forearmFlexor} position={[0, -0.44, 0.01]}>
+              <meshPhysicalMaterial color="#b91c1c" {...muscleProps} />
+            </mesh>
+          </group>
+        );
+      })}
+
+      {/* Lower Limbs & Gluteals: Gluteus Maximus, Quadriceps, Hamstrings, Patellar Tendon & Calves */}
+      {[-0.26, 0.26].map((x, i) => {
+        const isLeft = x > 0;
+        return (
+          <group key={`m_leg_${i}`} position={[x, -0.46, 0]}>
+            {/* Gluteus Maximus (Posterior Pelvic Wrap) */}
+            <mesh position={[isLeft ? 0.02 : -0.02, 0.06, -0.14]} scale={[0.15, 0.16, 0.12]}>
+              <sphereGeometry args={[1, 18, 18]} />
+              <meshPhysicalMaterial color="#b91c1c" {...muscleProps} opacity={0.68} />
+            </mesh>
+            {/* Quadriceps Femoris Belly */}
+            <mesh geometry={mGeoms.quad} position={[0, -0.39, 0.032]} rotation={[0, 0, isLeft ? -0.04 : 0.04]}>
+              <meshPhysicalMaterial color="#dc2626" {...muscleProps} />
+            </mesh>
+            {/* Hamstrings (Posterior Thigh) */}
+            <mesh geometry={mGeoms.quad} position={[0, -0.40, -0.042]} rotation={[0, 0, isLeft ? -0.04 : 0.04]} scale={[0.92, 0.96, 0.85]}>
+              <meshPhysicalMaterial color="#991b1b" {...muscleProps} />
+            </mesh>
+            {/* Patellar Quadriceps Tendon Strap */}
+            <mesh position={[0, -0.74, 0.095]} scale={[0.042, 0.11, 0.022]}>
+              <capsuleGeometry args={[0.8, 1.2, 6, 10]} />
+              <meshStandardMaterial color="#ebe3d2" roughness={0.45} transparent opacity={0.75} />
+            </mesh>
+            {/* Gastrocnemius Calf Belly & Tibialis Anterior */}
+            <mesh geometry={mGeoms.calf} position={[0, -1.10, -0.045]}>
+              <meshPhysicalMaterial color="#b91c1c" {...muscleProps} />
+            </mesh>
+            <mesh geometry={mGeoms.calf} position={[isLeft ? -0.02 : 0.02, -1.12, 0.025]} scale={[0.68, 0.92, 0.65]}>
+              <meshPhysicalMaterial color="#dc2626" {...muscleProps} opacity={0.62} />
+            </mesh>
+            {/* Achilles Tendon */}
+            <mesh position={[0, -1.42, -0.062]} scale={[0.020, 0.14, 0.018]}>
+              <capsuleGeometry args={[0.8, 1.4, 6, 10]} />
+              <meshStandardMaterial color="#e7dfd0" roughness={0.4} transparent opacity={0.78} />
+            </mesh>
+          </group>
+        );
+      })}
     </group>
   );
 }
 
 // ==============================================================================
-// 11. PROCEDURAL 3D MESHES: SKIN LAYER (OUTER FORM - HOLOGRAPHIC CAGE)
+// 11. PROCEDURAL 3D MESHES: FULL-BODY REALISTIC TRANSLUCENT DERMAL SKIN
 // ==============================================================================
-function SkinMesh({ visible = false, opacity = 0.15 }) {
+function SkinMesh({ visible = false, opacity = 0.24 }) {
+  const sGeoms = React.useMemo(() => ({
+    torso: createTorsoSkinGeometry(),
+    upperArm: createLimbSkinGeometry(0.58, 0.105, 0.092, 0.075),
+    forearm: createLimbSkinGeometry(0.50, 0.078, 0.064, 0.048),
+    thigh: createLimbSkinGeometry(0.76, 0.165, 0.135, 0.105),
+    calf: createLimbSkinGeometry(0.76, 0.102, 0.092, 0.062)
+  }), []);
+
   if (!visible) return null;
+
+  const skinOpacity = Math.max(0.18, opacity);
+  const skinMatProps = {
+    color: '#efc4a8',
+    roughness: 0.42,
+    metalness: 0.02,
+    sheen: 0.45,
+    sheenColor: '#fde8d8',
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.55,
+    transparent: true,
+    opacity: skinOpacity,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  };
+
   return (
     <group raycast={() => null}>
-      {/* Head Silhouette */}
-      <mesh position={[0, 1.86, 0]} scale={[0.42, 0.52, 0.46]} raycast={() => null}>
-        <sphereGeometry args={[1, 24, 24]} />
-        <meshStandardMaterial
-          color="#38bdf8"
-          transparent
-          opacity={opacity}
-          roughness={0.6}
-          wireframe
-        />
+      {/* Anatomical Head, Jaw & Cranium Silhouette */}
+      <mesh position={[0, 1.90, 0.01]} scale={[0.37, 0.44, 0.43]}>
+        <sphereGeometry args={[1, 32, 32]} />
+        <meshPhysicalMaterial {...skinMatProps} />
       </mesh>
-      {/* Torso Silhouette */}
-      <mesh position={[0, 0.5, 0]} scale={[0.62, 0.95, 0.4]} raycast={() => null}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial
-          color="#0284c7"
-          transparent
-          opacity={opacity * 0.7}
-          roughness={0.6}
-          wireframe
-        />
+      <mesh position={[0, 1.66, 0.12]} scale={[0.21, 0.20, 0.23]}>
+        <sphereGeometry args={[1, 20, 20]} />
+        <meshPhysicalMaterial {...skinMatProps} />
       </mesh>
+
+      {/* Sculpted Anatomical Torso & Neck Sleeve */}
+      <mesh geometry={sGeoms.torso} position={[0, 0.46, 0]} scale={[1.38, 1, 0.86]}>
+        <meshPhysicalMaterial {...skinMatProps} />
+      </mesh>
+
+      {/* Bilateral Upper Limb Skin Sleeves (Shoulders, Arms, Forearms & Hands) */}
+      {[-0.80, 0.80].map((x, i) => {
+        const isLeft = x > 0;
+        return (
+          <group key={`s_arm_${i}`} position={[x, 0.75, 0]}>
+            <mesh position={[isLeft ? -0.02 : 0.02, 0.41, 0]} scale={[0.13, 0.13, 0.12]}>
+              <sphereGeometry args={[1, 20, 20]} />
+              <meshPhysicalMaterial {...skinMatProps} />
+            </mesh>
+            <mesh geometry={sGeoms.upperArm} position={[0, 0.12, 0]} rotation={[0, 0, isLeft ? -0.05 : 0.05]}>
+              <meshPhysicalMaterial {...skinMatProps} />
+            </mesh>
+            <mesh geometry={sGeoms.forearm} position={[0, -0.45, 0]}>
+              <meshPhysicalMaterial {...skinMatProps} />
+            </mesh>
+            <mesh position={[0, -0.80, 0]} scale={[0.068, 0.105, 0.032]}>
+              <sphereGeometry args={[1, 16, 16]} />
+              <meshPhysicalMaterial {...skinMatProps} />
+            </mesh>
+          </group>
+        );
+      })}
+
+      {/* Bilateral Lower Limb Skin Sleeves (Hips, Thighs, Knees, Calves & Feet) */}
+      {[-0.26, 0.26].map((x, i) => {
+        const isLeft = x > 0;
+        return (
+          <group key={`s_leg_${i}`} position={[x, -0.46, 0]}>
+            <mesh geometry={sGeoms.thigh} position={[0, -0.40, 0]} rotation={[0, 0, isLeft ? -0.04 : 0.04]}>
+              <meshPhysicalMaterial {...skinMatProps} />
+            </mesh>
+            <mesh geometry={sGeoms.calf} position={[0, -1.14, 0]}>
+              <meshPhysicalMaterial {...skinMatProps} />
+            </mesh>
+            <mesh position={[0, -1.58, 0.08]} rotation={[Math.PI / 2 - 0.08, 0, 0]} scale={[0.075, 0.16, 0.055]}>
+              <capsuleGeometry args={[0.9, 1.2, 8, 12]} />
+              <meshPhysicalMaterial {...skinMatProps} />
+            </mesh>
+          </group>
+        );
+      })}
     </group>
   );
 }
@@ -1084,6 +2229,7 @@ function SkinMesh({ visible = false, opacity = 0.15 }) {
 export default function Anatomy3DCanvas({
   selectedOrgan = 'heart',
   onSelectOrgan,
+  onSelectBonePart = null,
   pathologyData = null,
   highlightedOrgan = null,
   onFindDoctor = null
@@ -1094,10 +2240,12 @@ export default function Anatomy3DCanvas({
     skin: false,
     muscles: false,
     bones: true,
+    vessels: true,
     organs: true
   });
   const [skinOpacity, setSkinOpacity] = useState(0.18);
   const [showPathology, setShowPathology] = useState(true);
+  const [manualBoneSelection, setManualBoneSelection] = useState({ part: null, isLeft: false });
   const [audioPlaying, setAudioPlaying] = useState(false);
   const audioContextRef = useRef(null);
   const audioIntervalRef = useRef(null);
@@ -1107,6 +2255,15 @@ export default function Anatomy3DCanvas({
 
   // Active target organ: either from report highlight or user selection
   const effectiveOrgan = highlightedOrgan || selectedOrgan;
+  const hasActiveProblem = Boolean(
+    pathologyData && (
+      (pathologyData.severity && pathologyData.severity.toLowerCase() !== 'normal') ||
+      (Array.isArray(pathologyData.parameters) && pathologyData.parameters.some(p => p.status !== 'Normal'))
+    )
+  );
+  const xrayRibcage = Boolean(
+    layers.organs && effectiveOrgan && effectiveOrgan !== 'bones' && (pathologyData || hasActiveProblem)
+  );
 
   // Stethoscope Heartbeat Synthesizer
   const toggleStethoscopeAudio = () => {
@@ -1161,25 +2318,26 @@ export default function Anatomy3DCanvas({
     };
   }, []);
 
-  // Center camera on organ if highlighted
   useEffect(() => {
-    if (effectiveOrgan && controlsRef.current) {
-      const targets = {
-        brain: [0, 1.85, 0],
-        heart: [0.08, 0.75, 0.12],
-        lungs: [0, 0.72, 0],
-        liver: [0.24, 0.38, 0.14],
-        stomach: [-0.18, 0.36, 0.16],
-        pancreas: [0.02, 0.24, 0.08],
-        kidneys: [0, 0.22, -0.14],
-        intestines: [0, -0.14, 0.12],
-        bones: [0, 0.0, 0]
-      };
-      const t = targets[effectiveOrgan] || [0, 0.6, 0];
-      controlsRef.current.target.set(t[0], t[1], t[2]);
-      controlsRef.current.update();
+    setManualBoneSelection({ part: null, isLeft: false });
+  }, [pathologyData?.bone_part, pathologyData?.condition_name, pathologyData?.organ_display]);
+
+  const detectedBonePart = effectiveOrgan === 'bones' ? detectTargetBonePart(pathologyData) : null;
+  const targetBonePart = effectiveOrgan === 'bones' ? (manualBoneSelection.part || detectedBonePart) : null;
+  const boneContextText = `${pathologyData?.condition_name || ''} ${pathologyData?.primary_finding || ''} ${pathologyData?.organ_display || ''}`.toLowerCase();
+  const isLeftSide = manualBoneSelection.part ? manualBoneSelection.isLeft : /\bleft\b/.test(boneContextText);
+
+  const handleBonePartSelect = (partId, limbIsLeft = false) => {
+    setManualBoneSelection({ part: partId, isLeft: limbIsLeft });
+    if (onSelectBonePart) {
+      const opt = BONE_REGION_OPTIONS.find(o => o.id === partId);
+      onSelectBonePart(partId, opt?.display || partId, limbIsLeft);
     }
-  }, [effectiveOrgan]);
+  };
+
+  const initialPreset = effectiveOrgan === 'bones' && targetBonePart
+    ? getBoneCameraPreset(targetBonePart, isLeftSide)
+    : (ORGAN_CAMERA_PRESETS[effectiveOrgan] || { target: [0, 0.6, 0], pos: [0, 0.8, 4.4] });
 
   const handleView = (x, y, z) => {
     if (controlsRef.current) {
@@ -1203,16 +2361,30 @@ export default function Anatomy3DCanvas({
   return (
     <div className="relative w-full h-[620px] bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 rounded-3xl overflow-hidden shadow-2xl border border-slate-800">
       {/* 3D Scene Viewport */}
-      <Canvas
-        camera={{ position: [0, 0.8, 4.4], fov: 42 }}
-        className="cursor-grab active:cursor-grabbing"
-      >
-        <ambientLight intensity={0.9} />
-        <directionalLight position={[5, 8, 5]} intensity={1.3} />
-        <directionalLight position={[-5, -4, -4]} intensity={0.7} color="#38bdf8" />
-        <directionalLight position={[0, -2, 3]} intensity={0.45} color="#fef3c7" />
-        <directionalLight position={[-3, 4, -3]} intensity={0.5} color="#e0f2fe" />
-        <pointLight position={[0, 1.2, 2]} intensity={0.9} />
+      <CanvasErrorBoundary>
+        <Canvas
+          camera={{ position: initialPreset.pos, fov: 42 }}
+          className="cursor-grab active:cursor-grabbing"
+        >
+        <CameraFocusController
+          organ={effectiveOrgan}
+          bonePart={targetBonePart}
+          isLeftSide={isLeftSide}
+          focusKey={pathologyData?.condition_name || effectiveOrgan}
+          controlsRef={controlsRef}
+        />
+        <hemisphereLight args={['#e0f2fe', '#0f172a', 0.65]} />
+        <ambientLight intensity={0.45} />
+        <directionalLight position={[4.5, 8, 5.5]} intensity={1.55} color="#fff7ed" />
+        <directionalLight position={[-5, 3, -4]} intensity={0.85} color="#38bdf8" />
+        <directionalLight position={[0, -3, 4]} intensity={0.45} color="#fef3c7" />
+        <pointLight position={[0, 1.4, 2.6]} intensity={0.7} color="#ffffff" />
+
+        {/* Medical Scanner Floor Pedestal Ring */}
+        <mesh position={[0, -2.36, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.92, 1.18, 48]} />
+          <meshBasicMaterial color="#0ea5e9" transparent opacity={0.22} side={THREE.DoubleSide} />
+        </mesh>
 
         <group position={[0, -0.2, 0]}>
           {/* Layer 1: Skin Outer Contour */}
@@ -1227,7 +2399,14 @@ export default function Anatomy3DCanvas({
             isSelected={effectiveOrgan === 'bones'}
             showPathology={showPathology}
             onSelect={onSelectOrgan}
+            onSelectBonePart={handleBonePartSelect}
+            xrayMode={xrayRibcage}
+            targetBonePart={targetBonePart || 'general'}
+            isLeftSide={isLeftSide}
           />
+
+          {/* Layer 3B: Systemic Arteries & Veins */}
+          <VascularNetworkMesh visible={layers.vessels} />
 
           {/* Layer 4: Internal Organs */}
           {layers.organs && (
@@ -1245,8 +2424,9 @@ export default function Anatomy3DCanvas({
                 isHovered={hoveredOrgan === 'heart'}
                 onSelect={onSelectOrgan}
                 onHover={setHoveredOrgan}
-                showPathology={showPathology && effectiveOrgan === 'heart'}
+                showPathology={showPathology && effectiveOrgan === 'heart' && hasActiveProblem}
                 language={language}
+                pathologyData={pathologyData}
               />
               <LungsMesh
                 isSelected={effectiveOrgan === 'lungs'}
@@ -1305,13 +2485,13 @@ export default function Anatomy3DCanvas({
           enablePan={true}
           autoRotate={autoRotate}
           autoRotateSpeed={1.8}
-          minDistance={1.4}
+          minDistance={1.1}
           maxDistance={8}
           maxPolarAngle={Math.PI * 0.95}
           minPolarAngle={0.05}
-          target={[0, 0.6, 0]}
         />
-      </Canvas>
+        </Canvas>
+      </CanvasErrorBoundary>
 
       {/* Top Left: 360 Rotation & Camera Controls */}
       <div className="absolute top-4 left-4 flex flex-wrap items-center gap-1.5 bg-slate-900/90 backdrop-blur-md p-1.5 rounded-2xl border border-slate-700/80 shadow-lg text-xs text-white z-10">
@@ -1423,6 +2603,15 @@ export default function Anatomy3DCanvas({
         </button>
         <button
           type="button"
+          onClick={() => toggleLayer('vessels')}
+          className={`px-3 py-1.5 rounded-xl font-bold transition-all ${
+            layers.vessels ? 'bg-red-500 text-white shadow-xs' : 'bg-slate-900 text-slate-400 hover:text-white'
+          }`}
+        >
+          🩸 Vessels
+        </button>
+        <button
+          type="button"
           onClick={() => toggleLayer('organs')}
           className={`px-3 py-1.5 rounded-xl font-bold transition-all ${
             layers.organs ? 'bg-emerald-500 text-slate-950 shadow-xs' : 'bg-slate-900 text-slate-400 hover:text-white'
@@ -1430,24 +2619,53 @@ export default function Anatomy3DCanvas({
         >
           🫀 Internal Organs
         </button>
+        {layers.skin && (
+          <div className="flex items-center gap-1.5 pl-2 pr-1 text-[11px] text-amber-300 font-bold border-l border-slate-700">
+            <span>Skin:</span>
+            <input
+              type="range"
+              min="0.18"
+              max="0.85"
+              step="0.05"
+              value={skinOpacity}
+              onChange={(e) => setSkinOpacity(parseFloat(e.target.value))}
+              className="w-16 accent-amber-400 cursor-pointer"
+              title="Adjust Skin Layer Opacity"
+            />
+          </div>
+        )}
       </div>
+
+      {/* Active Target Callout Pill (React DOM overlay for zero portal unmount bugs) */}
+      {showPathology && ((effectiveOrgan === 'bones' && targetBonePart && targetBonePart !== 'general') || (effectiveOrgan === 'heart' && hasActiveProblem)) && (
+        <div className="absolute top-28 left-4 z-10 pointer-events-none select-none bg-rose-950/95 border border-rose-400/80 text-white px-3 py-1.5 rounded-xl shadow-xl text-xs font-black flex items-center gap-2">
+          <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" />
+          <span>
+            {effectiveOrgan === 'bones'
+              ? `🦴 Fracture Localized: ${(BONE_REGION_OPTIONS.find(o => o.id === targetBonePart)?.display || targetBonePart)}${isLeftSide ? ' (Left)' : ''}`
+              : `❤️ Heart Issue Localized (${pathologyData?.condition_name || 'Abnormal Finding'})`}
+          </span>
+        </div>
+      )}
 
       {/* Pathology Report Overlay Card (when report finding is active) */}
       {pathologyData && (
-        <div className="absolute top-28 right-4 w-80 max-w-[calc(100%-2rem)] bg-slate-900/95 backdrop-blur-md p-4 rounded-2xl border-2 border-amber-500/80 shadow-2xl z-20 text-white animate-fade-in">
+        <div className="absolute top-28 right-4 w-84 max-w-[calc(100%-2rem)] max-h-[395px] overflow-y-auto bg-slate-900/95 backdrop-blur-md p-4 rounded-2xl border-2 border-amber-500/80 shadow-2xl z-20 text-white animate-fade-in">
           <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-2.5">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
                 <AlertTriangle className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-[10px] uppercase font-black text-amber-400 tracking-wider">Report Finding</p>
-                <h4 className="font-extrabold text-sm text-white line-clamp-1">
+                <p className="text-[10px] uppercase font-black text-amber-400 tracking-wider">
+                  {effectiveOrgan ? `${effectiveOrgan.toUpperCase()} 3D Issues` : 'Report Finding'}
+                </p>
+                <h4 className="font-extrabold text-sm text-white line-clamp-2">
                   {pathologyData.condition_name || pathologyData.condition || pathologyData.title || 'Identified Finding'}
                 </h4>
               </div>
             </div>
-            <span className={`text-[10px] px-2 py-0.5 rounded-full font-black uppercase ${
+            <span className={`text-[10px] px-2 py-0.5 rounded-full font-black uppercase shrink-0 ${
               pathologyData.severity === 'Critical' ? 'bg-rose-600 text-white animate-pulse' :
               pathologyData.severity === 'Severe' ? 'bg-orange-600 text-white' :
               pathologyData.severity === 'Moderate' ? 'bg-amber-500 text-slate-950' : 'bg-sky-600 text-white'
@@ -1456,42 +2674,63 @@ export default function Anatomy3DCanvas({
             </span>
           </div>
 
-          <p className="text-xs text-slate-300 mt-2.5 leading-relaxed">
-            {typeof pathologyData.simple_explanation === 'object' && pathologyData.simple_explanation !== null
-              ? (pathologyData.simple_explanation[language] || pathologyData.simple_explanation.en || Object.values(pathologyData.simple_explanation)[0])
-              : (pathologyData.simple_explanation || pathologyData.primary_finding || pathologyData.guidance || 'Identified pathological area from clinical investigation.')}
-          </p>
-
-          {/* Biomarker Variance Pills: Exact measured value, unit, and status */}
-          {Array.isArray(pathologyData.parameters) && pathologyData.parameters.length > 0 && (
-            <div className="mt-2.5 space-y-1 bg-slate-950/70 p-2.5 rounded-xl border border-slate-800">
-              <p className="text-[10px] text-amber-400 font-black uppercase tracking-wider flex items-center gap-1">
-                <Activity className="w-3 h-3 text-amber-400" />
-                <span>Problem Biomarkers:</span>
+          {/* Biomarker Variance List for Selected Organ: What issues are here */}
+          {Array.isArray(pathologyData.parameters) && pathologyData.parameters.length > 0 ? (
+            <div className="mt-2.5 space-y-1.5 bg-slate-950/80 p-2.5 rounded-xl border border-rose-500/40">
+              <p className="text-[10px] text-rose-400 font-black uppercase tracking-wider flex items-center gap-1">
+                <Activity className="w-3 h-3 text-rose-400" />
+                <span>Issues Detected in {effectiveOrgan?.toUpperCase()}:</span>
               </p>
-              <div className="flex flex-wrap gap-1 pt-1">
+              <div className="space-y-1.5 pt-0.5">
                 {pathologyData.parameters.map((p, idx) => (
-                  <span
+                  <div
                     key={idx}
-                    className={`text-[10px] px-2 py-0.5 rounded-md font-semibold flex items-center gap-1 ${
-                      p.status === 'High' ? 'bg-rose-950/80 text-rose-300 border border-rose-800/80' :
-                      p.status === 'Low' ? 'bg-amber-950/80 text-amber-300 border border-amber-800/80' :
+                    className={`text-[11px] px-2.5 py-1.5 rounded-lg font-semibold flex items-center justify-between gap-2 ${
+                      p.status === 'High' ? 'bg-rose-950/90 text-rose-200 border border-rose-800/80' :
+                      p.status === 'Low' ? 'bg-amber-950/90 text-amber-200 border border-amber-800/80' :
                       'bg-slate-800 text-slate-300 border border-slate-700'
                     }`}
                   >
-                    <span>{p.name}:</span>
-                    <strong className="text-white">{p.value} {p.unit}</strong>
-                    <span className="text-[9px] uppercase font-black">({p.status})</span>
-                  </span>
+                    <div>
+                      <span className="text-white font-bold">{p.name}</span>
+                      {p.reference_range && (
+                        <span className="block text-[9px] text-slate-400">Safe: {p.reference_range}</span>
+                      )}
+                    </div>
+                    <div className="text-right shrink-0">
+                      <strong className="text-white">{p.value} {p.unit}</strong>
+                      <span className={`block text-[9px] uppercase font-black ${p.status === 'High' ? 'text-rose-400' : 'text-amber-400'}`}>
+                        {p.status}
+                      </span>
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
-          )}
+          ) : Array.isArray(pathologyData.pathological_details) && pathologyData.pathological_details.length > 0 ? (
+            <div className="mt-2.5 space-y-1 bg-slate-950/80 p-2.5 rounded-xl border border-amber-500/40">
+              <p className="text-[10px] text-amber-400 font-black uppercase tracking-wider">Key Clinical Findings:</p>
+              {pathologyData.pathological_details.map((obs, idx) => (
+                <div key={idx} className="text-[11px] text-slate-200 flex items-start gap-1.5 pt-0.5">
+                  <span className="text-amber-400 font-bold">&bull;</span>
+                  <span><strong>{obs.region}:</strong> {obs.finding}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
 
-          <div className="mt-3 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] text-slate-400 uppercase font-semibold">Recommended Specialist</p>
-              <p className="text-xs font-bold text-sky-400">{pathologyData.specialist_recommended || 'General Physician'}</p>
+          <p className="text-[11px] text-slate-300 mt-2.5 leading-relaxed line-clamp-4">
+            {pathologyData.primary_finding || (
+              typeof pathologyData.simple_explanation === 'object' && pathologyData.simple_explanation !== null
+                ? (pathologyData.simple_explanation[language] || pathologyData.simple_explanation.en || Object.values(pathologyData.simple_explanation)[0])
+                : (pathologyData.simple_explanation || pathologyData.guidance || 'Identified pathological area from clinical investigation.')
+            )}
+          </p>
+
+          <div className="mt-3 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] text-slate-400 uppercase font-semibold">Suggested Doctor</p>
+              <p className="text-xs font-bold text-sky-400 truncate">{pathologyData.specialist_recommended || 'General Physician'}</p>
             </div>
             <button
               type="button"
@@ -1502,11 +2741,41 @@ export default function Anatomy3DCanvas({
                   navigate(`/doctors?specialization=${encodeURIComponent(pathologyData.specialist_recommended || '')}&affected_organ=${effectiveOrgan}&severity=${pathologyData.severity || ''}`);
                 }
               }}
-              className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1 shadow-md transition-all hover:scale-105"
+              className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1 shadow-md transition-all hover:scale-105 shrink-0"
             >
-              <span>Find Doctor</span>
+              <span>Doctors</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Interactive Bone Fracture Site Selector (shown whenever Bones are active) */}
+      {effectiveOrgan === 'bones' && (
+        <div className="absolute bottom-14 left-4 right-4 flex flex-col items-center gap-1.5 z-10 pointer-events-none">
+          <div className="pointer-events-auto bg-slate-950/90 backdrop-blur-md px-3 py-2 rounded-2xl border border-rose-500/40 shadow-2xl max-w-full flex flex-wrap items-center justify-center gap-1.5">
+            <span className="text-[10px] uppercase font-black tracking-wider text-rose-300 px-1.5">
+              {targetBonePart && targetBonePart !== 'general'
+                ? 'Fractured Bone:'
+                : 'Select Injured Bone to Highlight:'}
+            </span>
+            {BONE_REGION_OPTIONS.map(opt => {
+              const active = targetBonePart === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleBonePartSelect(opt.id, isLeftSide)}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold transition-all ${
+                    active
+                      ? 'bg-rose-600 text-white ring-2 ring-rose-300 shadow-md scale-105'
+                      : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white border border-slate-700'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

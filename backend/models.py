@@ -259,7 +259,14 @@ class MedicalReport(db.Model):
         }
         # Merge top-level analysis properties for convenience if present
         if full_analysis:
-            for key in ['primary_finding', 'simple_explanation', 'pathological_details', 'specialist_qualification', 'specialist_reason', 'urgency', 'recommended_organ_3d', 'modality_display']:
+            for key in [
+                'primary_finding', 'simple_explanation', 'comprehensive_explanation',
+                'ocr_status', 'pathological_details', 'specialist_qualification',
+                'specialist_reason', 'urgency', 'recommended_organ_3d', 'modality_display',
+                'care_level', 'consultation_window', 'severity_tier',
+                'severity_triage', 'emergency_notice', 'suggested_doctors',
+                'bone_part', 'organ_display'
+            ]:
                 if key in full_analysis and key not in data:
                     data[key] = full_analysis[key]
         return data

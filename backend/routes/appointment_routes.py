@@ -61,92 +61,29 @@ def get_doctor_detail(doctor_id):
 def recommend_doctors():
     """
     Recommends verified specialists in Sangli, Tasgaon, and Budhgaon
-    dynamically based on report findings, affected organ, and severity.
+    dynamically based on report findings, affected organ, and disease severity.
     """
-    spec_query = request.args.get('specialization', '').strip()
+    from services.doctor_recommendation_service import get_severity_based_doctor_recommendations
+
+    spec_query = (
+        request.args.get('specialization', '').strip()
+        or request.args.get('specialist_recommended', '').strip()
+    )
     organ_query = request.args.get('affected_organ', '').strip().lower()
     severity = request.args.get('severity', '').strip()
     location_pref = request.args.get('location', '').strip().lower()
     condition = request.args.get('condition', '').strip()
+    limit = request.args.get('limit', type=int)
 
-    # Organ to primary specialization mapping
-    organ_spec_map = {
-        'bones': ['Orthopedic Surgeon', 'General Physician'],
-        'heart': ['Cardiologist', 'General Physician'],
-        'lungs': ['Pulmonologist', 'General Physician'],
-        'brain': ['Neurologist', 'General Physician'],
-        'liver': ['Gastroenterologist', 'General Surgeon', 'General Physician'],
-        'intestines': ['General Surgeon', 'Gastroenterologist', 'General Physician'],
-        'kidneys': ['Nephrologist', 'General Physician'],
-        'pancreas': ['Diabetologist', 'General Physician']
-    }
-
-    target_specs = []
-    if spec_query:
-        target_specs.append(spec_query)
-    if organ_query and organ_query in organ_spec_map:
-        for s in organ_spec_map[organ_query]:
-            if s not in target_specs:
-                target_specs.append(s)
-    if not target_specs:
-        target_specs = ['General Physician']
-
-    # Fetch all doctors in Sangli district
-    all_doctors = Doctor.query.all()
-    recommended = []
-
-    for doc in all_doctors:
-        doc_dict = doc.to_dict()
-        doc_spec = doc_dict.get('specialization', '')
-        doc_loc = doc_dict.get('location', '').lower()
-
-        # Check specialization match
-        is_primary_spec = any(ts.lower() in doc_spec.lower() or doc_spec.lower() in ts.lower() for ts in target_specs[:1])
-        is_secondary_spec = any(ts.lower() in doc_spec.lower() for ts in target_specs[1:])
-
-        if not (is_primary_spec or is_secondary_spec):
-            continue
-
-        # Location scoring
-        matches_loc = location_pref and (location_pref in doc_loc or doc_loc in location_pref)
-
-        # Formulate clinical match reason
-        if is_primary_spec:
-            reason = f"Specialized in {doc_spec} for treating {condition or organ_query.capitalize()} conditions."
-            badge = "Direct Specialist Match"
-            priority = 1 if matches_loc else 2
-        else:
-            reason = f"Qualified {doc_spec} for clinical evaluation and initial care in the {doc_dict.get('location')} area."
-            badge = "Initial Triage & Primary Care"
-            priority = 3 if matches_loc else 4
-
-        doc_dict['match_badge'] = badge
-        doc_dict['match_reason'] = reason
-        doc_dict['priority_score'] = priority
-        recommended.append(doc_dict)
-
-    # Sort by priority score (local primary specialist first) then by rating
-    recommended.sort(key=lambda x: (x['priority_score'], -x['rating']))
-
-    is_critical = severity.lower() == 'critical'
-    emergency_notice = None
-    if is_critical:
-        emergency_notice = {
-            'level': 'Critical Alert',
-            'message': 'This finding requires immediate emergency hospital evaluation! Do not wait for a scheduled OPD appointment. Call 108 for an ambulance or reach the nearest Emergency/ICU Centre in Sangli immediately.',
-            'helpline': '108 / 112',
-            'emergency_hospital': 'Civil Hospital Sangli / Bharati Hospital Trauma Center'
-        }
-
-    return jsonify({
-        'count': len(recommended),
-        'target_specializations': target_specs,
-        'affected_organ': organ_query or 'General',
-        'severity': severity or 'Moderate',
-        'preferred_location': location_pref or 'All Sangli District',
-        'emergency_notice': emergency_notice,
-        'doctors': recommended
-    }), 200
+    payload = get_severity_based_doctor_recommendations(
+        severity=severity or 'Moderate',
+        affected_organ=organ_query,
+        specialization=spec_query,
+        condition=condition,
+        location=location_pref,
+        limit=limit,
+    )
+    return jsonify(payload), 200
 
 
 @appointment_bp.route('/appointments', methods=['POST'])

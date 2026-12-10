@@ -19,10 +19,13 @@ logger = logging.getLogger(__name__)
 # ==============================================================================
 MODALITY_PATTERNS = {
     'xray': [
-        r'\bx-?ray\b', r'\bradiograph\b', r'\bpa view\b', r'\bap view\b', r'\blateral view\b',
+        r'\bx-?ray\b', r'x-?ray', r'\bradiograph\b', r'\bpa view\b', r'\bap view\b', r'\blateral view\b',
         r'\bchest pa\b', r'\blung fields\b', r'\bcardiothoracic ratio\b', r'\bcostophrenic\b',
-        r'\bcortical break\b', r'\bfracture\b', r'\btrabecular\b', r'\bbony thorax\b',
-        r'\bjoint space\b', r'\bosteophyte\b'
+        r'\bcortical break\b', r'\bfracture\b', r'fractur', r'\btrabecular\b', r'\bbony thorax\b',
+        r'\bjoint space\b', r'\bosteophyte\b', r'\bbone break\b', r'\bbroken bone\b', r'bone\s*fract',
+        r'\bmetacarpal\b', r'\bphalanx\b', r'\bphalanges\b', r'\bscaphoid\b', r'\bcarpal\b',
+        r'\bradius\b', r'\bulna\b', r'\bhumerus\b', r'\bclavicle\b', r'\bfemur\b',
+        r'\btibia\b', r'\bfibula\b', r'\bhairline\b'
     ],
     'mri': [
         r'\bmri\b', r'\bmagnetic resonance\b', r'\bt1-?weighted\b', r'\bt2-?weighted\b',
@@ -56,10 +59,10 @@ MODALITY_PATTERNS = {
 }
 
 
-def detect_report_modality(text: str, filename: str = "") -> str:
+def detect_report_modality(text: str, filename: str = "", is_radiograph: bool = False) -> str:
     """
     Detects whether a medical file is an X-ray, MRI, CT scan, Ultrasound,
-    Blood test, or ECG using textual and filename heuristics.
+    Blood test, or ECG using textual, filename, and visual radiograph heuristics.
     """
     combined = f"{filename.lower()} {text.lower()}"
 
@@ -70,9 +73,16 @@ def detect_report_modality(text: str, filename: str = "") -> str:
             if matches > 0:
                 scores[modality] += matches
 
+    if is_radiograph:
+        scores['xray'] += 8
+
     # Check filename specifically as high-confidence hint
     fname_lower = filename.lower()
-    if any(k in fname_lower for k in ['xray', 'x-ray', 'cxr', 'radiograph', 'pa_view', 'ap_view', 'fracture']):
+    if any(k in fname_lower for k in [
+        'xray', 'x-ray', 'cxr', 'radiograph', 'pa_view', 'ap_view', 'fracture',
+        'hand', 'wrist', 'finger', 'humerus', 'radius', 'ulna', 'femur', 'tibia',
+        'fibula', 'ankle', 'knee', 'bone', 'break', 'broken'
+    ]):
         scores['xray'] += 5
     if any(k in fname_lower for k in ['mri', 'magnetic_resonance', 'brain_mri', 'spine_mri']):
         scores['mri'] += 5
@@ -101,12 +111,32 @@ def detect_report_modality(text: str, filename: str = "") -> str:
 # 2. RADIOLOGICAL & IMAGING ANALYSIS ENGINES
 # ==============================================================================
 
-def analyze_xray(text: str, filename: str = "") -> Dict[str, Any]:
+def analyze_xray(
+    text: str,
+    filename: str = "",
+    bone_part_hint: Optional[str] = None,
+    is_radiograph: bool = False,
+    visual_bone_part: Optional[str] = None
+) -> Dict[str, Any]:
     """Analyzes Chest & Musculoskeletal X-Ray documents/images."""
-    txt = text.lower()
+    txt = f"{text}\n{filename}".lower()
+
+    bone_part_labels = {
+        'hand': 'Hand (Metacarpals / Phalanges)',
+        'forearm': 'Wrist / Forearm (Radius & Ulna)',
+        'arm': 'Upper Arm / Shoulder (Humerus / Clavicle)',
+        'femur': 'Femur (Thigh Bone)',
+        'knee': 'Knee Joint (Patella)',
+        'lower_leg': 'Tibia / Fibula (Lower Leg)',
+        'foot': 'Foot / Ankle Bones',
+        'spine': 'Spinal Column (Vertebrae)',
+        'ribs': 'Thoracic Ribcage / Sternum',
+        'skull': 'Cranium / Facial Bones',
+    }
+    valid_hint = bone_part_hint.strip().lower() if isinstance(bone_part_hint, str) and bone_part_hint.strip().lower() in bone_part_labels else None
 
     # Check for Pneumonia / Lung Consolidation
-    if any(k in txt for k in ['pneumonia', 'consolidation', 'infiltrate', 'opacit', 'haziness', 'air bronchogram']):
+    if not valid_hint and any(k in txt for k in ['pneumonia', 'consolidation', 'infiltrate', 'opacit', 'haziness', 'air bronchogram']):
         return {
             'modality': 'xray',
             'modality_display': 'Chest X-Ray (CXR)',
@@ -133,19 +163,61 @@ def analyze_xray(text: str, filename: str = "") -> Dict[str, Any]:
             'recommended_organ_3d': 'lungs'
         }
 
-    # Check for Bone Fracture / Musculoskeletal Trauma
-    if any(k in txt for k in ['fracture', 'cortical break', 'discontinuity', 'displaced', 'comminuted', 'trauma', 'callus']):
-        bone_name = 'Bone'
-        organ_3d = 'bones'
-        if 'femur' in txt or 'thigh' in txt:
+    # Check for Bone Fracture / Break / Musculoskeletal Trauma
+    fracture_triggers = [
+        'fracture', 'fractur', 'cortical break', 'discontinuity', 'displaced', 'comminuted',
+        'trauma', 'callus', 'broken', 'bone break', 'breakage', 'hairline',
+        'crack', 'fissure', 'avulsion', 'greenstick', 'colles', 'boxer', 'thebone'
+    ]
+    bone_region_pat = r'\b(hand|finger|fingers|thumb|palm|metacarpal|metacarpals|phalanx|phalanges|carpal|carpals|scaphoid|wrist|radius|ulna|forearm|humerus|upper arm|elbow|shoulder|clavicle|collarbone|femur|thigh|hip|tibia|fibula|shin|lower leg|knee|patella|ankle|foot|heel|calcaneus|metatarsal|toe|spine|vertebra|rib|ribs|skull|mandible|jaw)\b'
+    has_fracture_cue = (
+        bool(valid_hint)
+        or any(k in txt for k in fracture_triggers)
+        or ('bone' in txt and any(k in txt for k in ['x-ray', 'xray', 'radiograph', 'picture', 'break', 'pain', 'ortho']) or is_radiograph)
+        or (
+            bool(re.search(bone_region_pat, txt))
+            and (is_radiograph or any(k in txt for k in ['x-ray', 'xray', 'radiograph', 'ap', 'pa', 'oblique', 'lateral', 'break', 'pain', 'ortho', 'swelling']))
+        )
+    )
+    if has_fracture_cue:
+        bone_name = 'Unspecified Bone (Select Injured Bone in 3D)'
+        bone_part = 'general'
+        if valid_hint:
+            bone_part = valid_hint
+            bone_name = bone_part_labels[valid_hint]
+        elif re.search(r'\b(hand|finger|fingers|thumb|palm|metacarpal|metacarpals|phalanx|phalanges|carpal|carpals|scaphoid|lunate|knuckle|boxer)\b', txt):
+            bone_name = 'Hand (Metacarpals / Phalanges)'
+            bone_part = 'hand'
+        elif re.search(r'\b(wrist|radius|ulna|forearm|colles|distal radius)\b', txt):
+            bone_name = 'Wrist / Forearm (Radius & Ulna)'
+            bone_part = 'forearm'
+        elif re.search(r'\b(humerus|upper arm|arm|elbow|shoulder|clavicle|collarbone|scapula)\b', txt):
+            bone_name = 'Upper Arm / Shoulder (Humerus / Clavicle)'
+            bone_part = 'arm'
+        elif re.search(r'\b(femur|thigh|hip|femoral)\b', txt):
             bone_name = 'Femur (Thigh Bone)'
-        elif 'tibia' in txt or 'fibula' in txt or 'leg' in txt:
+            bone_part = 'femur'
+        elif re.search(r'\b(knee|patella|kneecap)\b', txt):
+            bone_name = 'Knee Joint (Patella)'
+            bone_part = 'knee'
+        elif re.search(r'\b(tibia|fibula|shin|lower leg|leg)\b', txt):
             bone_name = 'Tibia / Fibula (Lower Leg)'
-        elif 'radius' in txt or 'ulna' in txt or 'wrist' in txt:
-            bone_name = 'Radius / Wrist'
-        elif 'knee' in txt:
-            bone_name = 'Knee Joint'
-            organ_3d = 'bones'
+            bone_part = 'lower_leg'
+        elif re.search(r'\b(foot|ankle|heel|calcaneus|metatarsal|metatarsals|toe|toes|tarsal)\b', txt):
+            bone_name = 'Foot / Ankle Bones'
+            bone_part = 'foot'
+        elif re.search(r'\b(spine|spinal|vertebra|vertebrae|lumbar|cervical|thoracic)\b', txt):
+            bone_name = 'Spinal Column (Vertebrae)'
+            bone_part = 'spine'
+        elif re.search(r'\b(rib|ribs|ribcage|sternum)\b', txt):
+            bone_name = 'Thoracic Ribcage / Sternum'
+            bone_part = 'ribs'
+        elif re.search(r'\b(skull|cranium|mandible|jaw|zygomatic|nasal bone)\b', txt):
+            bone_name = 'Cranium / Facial Bones'
+            bone_part = 'skull'
+        elif isinstance(visual_bone_part, str) and visual_bone_part.strip().lower() in bone_part_labels:
+            bone_part = visual_bone_part.strip().lower()
+            bone_name = bone_part_labels[bone_part]
 
         return {
             'modality': 'xray',
@@ -153,6 +225,7 @@ def analyze_xray(text: str, filename: str = "") -> Dict[str, Any]:
             'condition_name': f'Bone Fracture ({bone_name})',
             'affected_organ': 'bones',
             'organ_display': bone_name,
+            'bone_part': bone_part,
             'severity': 'Severe',
             'urgency': 'Urgent orthopedic evaluation and immobilization required',
             'primary_finding': f'Cortical discontinuity and fracture line visualized in the {bone_name}.',
@@ -162,9 +235,9 @@ def analyze_xray(text: str, filename: str = "") -> Dict[str, Any]:
                 'mr': f'एक्स-रे मध्ये {bone_name} चे हाड फ्रॅक्चर (तुकडा/तडा) झाल्याचे स्पष्ट दिसत असून तात्काळ ऑर्थोपेडिक उपचारांची गरज आहे.'
             },
             'pathological_details': [
-                {'region': bone_name, 'finding': 'Transverse cortical discontinuity with mild displacement', 'status': 'Abnormal'},
+                {'region': bone_name, 'finding': 'Cortical discontinuity / fracture line localized', 'status': 'Abnormal'},
                 {'region': 'Adjacent Soft Tissue', 'finding': 'Localized soft tissue swelling evident', 'status': 'Abnormal'},
-                {'region': 'Adjacent Articulation', 'finding': 'Joint spaces preserved without dislocation', 'status': 'Normal'}
+                {'region': 'Adjacent Articulation', 'finding': 'Surrounding bone alignment evaluated', 'status': 'Normal'}
             ],
             'specialist_recommended': 'Orthopedic Surgeon',
             'specialist_qualification': 'MBBS + MS (Orthopaedics) or DNB (Orthopaedics)',
@@ -294,6 +367,7 @@ def analyze_mri(text: str, filename: str = "") -> Dict[str, Any]:
             'condition_name': 'Lumbar Intervertebral Disc Herniation (Slip Disc)',
             'affected_organ': 'bones',
             'organ_display': 'Spinal Column (L4-L5 / L5-S1)',
+            'bone_part': 'spine',
             'severity': 'Moderate',
             'urgency': 'Consult spine specialist / orthopedist for targeted therapy',
             'primary_finding': 'Posterocentral/paracentral disc extrusion causing indentation on the thecal sac and exiting nerve root.',
@@ -322,6 +396,7 @@ def analyze_mri(text: str, filename: str = "") -> Dict[str, Any]:
             'condition_name': 'Anterior Cruciate Ligament (ACL) / Meniscal Tear',
             'affected_organ': 'bones',
             'organ_display': 'Knee Articulation & Ligaments',
+            'bone_part': 'knee',
             'severity': 'Moderate',
             'urgency': 'Orthopedic sports medicine consultation advised',
             'primary_finding': 'Hyperintense signal disruption along the fibers of the anterior cruciate ligament with joint effusion.',
@@ -1697,6 +1772,22 @@ def analyze_blood_test(text: str, filename: str = "", manual_data: Optional[Dict
         qualification = 'MBBS + MD (General Medicine) / DM (Cardiology)'
         reason = 'Lipid profile management, cardiovascular risk score calculation, and blood pressure control.'
 
+    # Refine specialist & reasoning according to disease severity
+    from services.doctor_recommendation_service import resolve_severity_specialist_text
+    sev_specialist = resolve_severity_specialist_text(
+        affected_organ=affected_organ,
+        severity=severity,
+        default_specialist=specialist,
+        default_qualification=qualification,
+        default_reason=reason,
+    )
+    specialist = sev_specialist['specialist_recommended']
+    qualification = sev_specialist['specialist_qualification']
+    reason = sev_specialist['specialist_reason']
+    care_level = sev_specialist['care_level']
+    consultation_window = sev_specialist['consultation_window']
+    severity_tier = sev_specialist['severity_tier']
+
     organ_names_display = {
         'bones': {'en': 'Skeletal System (Bones & Joints)', 'hi': 'कंकाल तंत्र (हड्डियां व जोड़)', 'mr': 'हाडे व सांगाडा (अस्थी संस्था)'},
         'kidneys': {'en': 'Kidneys (Renal Filtration)', 'hi': 'गुर्दे (किडनी)', 'mr': 'मूत्रपिंड (किडनी)'},
@@ -1741,6 +1832,9 @@ def analyze_blood_test(text: str, filename: str = "", manual_data: Optional[Dict
         'specialist_recommended': specialist,
         'specialist_qualification': qualification,
         'specialist_reason': reason,
+        'care_level': care_level,
+        'consultation_window': consultation_window,
+        'severity_tier': severity_tier,
         'recommended_organ_3d': affected_organ,
         'ocr_status': ocr_status
     }
@@ -1750,7 +1844,15 @@ def analyze_blood_test(text: str, filename: str = "", manual_data: Optional[Dict
 # 3. UNIFIED REPORT ANALYSIS DISPATCHER
 # ==============================================================================
 
-def process_medical_report(text: str, filename: str = "", user_specified_modality: Optional[str] = None, manual_data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def process_medical_report(
+    text: str,
+    filename: str = "",
+    user_specified_modality: Optional[str] = None,
+    manual_data: Optional[Dict[str, Any]] = None,
+    is_radiograph: bool = False,
+    bone_part_hint: Optional[str] = None,
+    visual_bone_part: Optional[str] = None
+) -> Dict[str, Any]:
     """
     Unified entry point for medical report analysis:
     1. Identifies modality (X-Ray, MRI, CT, USG, ECG, Blood test).
@@ -1758,17 +1860,31 @@ def process_medical_report(text: str, filename: str = "", user_specified_modalit
     3. Guarantees NEVER applying an X-ray model to an MRI or blood test.
     4. Formulates severity, 3D anatomical organ mapping, and doctor recommendation.
     """
-    if manual_data and any(v is not None and str(v).strip() != '' for v in manual_data.values()):
-        modality = 'blood_test'
-    elif user_specified_modality and user_specified_modality in MODALITY_PATTERNS:
-        modality = user_specified_modality
-    else:
-        modality = detect_report_modality(text, filename)
+    has_manual_values = bool(manual_data and any(v is not None and str(v).strip() != '' for v in manual_data.values()))
+    explicit_mod = user_specified_modality.strip().lower() if isinstance(user_specified_modality, str) and user_specified_modality.strip().lower() in MODALITY_PATTERNS else None
+    auto_detected = detect_report_modality(text, filename, is_radiograph=is_radiograph)
 
-    logger.info(f"Processing medical report: filename='{filename}', detected_modality='{modality}'")
+    if bone_part_hint and str(bone_part_hint).strip().lower() not in ('', 'auto', 'general') and explicit_mod is None:
+        modality = 'xray'
+    elif explicit_mod:
+        modality = explicit_mod
+    elif is_radiograph or auto_detected in ('xray', 'mri', 'ct_scan', 'ultrasound', 'ecg'):
+        modality = 'xray' if (is_radiograph and auto_detected == 'blood_test') else auto_detected
+    elif has_manual_values:
+        modality = 'blood_test'
+    else:
+        modality = auto_detected
+
+    logger.info(f"Processing medical report: filename='{filename}', detected_modality='{modality}', is_radiograph={is_radiograph}, bone_part_hint='{bone_part_hint}'")
 
     if modality == 'xray':
-        result = analyze_xray(text, filename)
+        result = analyze_xray(
+            text,
+            filename,
+            bone_part_hint=bone_part_hint,
+            is_radiograph=is_radiograph,
+            visual_bone_part=visual_bone_part
+        )
     elif modality == 'mri':
         result = analyze_mri(text, filename)
     elif modality == 'ct_scan':
@@ -1779,6 +1895,33 @@ def process_medical_report(text: str, filename: str = "", user_specified_modalit
         result = analyze_ecg(text, filename)
     else:
         result = analyze_blood_test(text, filename, manual_data=manual_data)
+
+    # Attach severity-calibrated specialist guidance & live verified doctor suggestions
+    from services.doctor_recommendation_service import (
+        resolve_severity_specialist_text,
+        get_severity_based_doctor_recommendations,
+    )
+
+    if 'severity_tier' not in result:
+        sev_tuned = resolve_severity_specialist_text(
+            affected_organ=result.get('affected_organ', 'heart'),
+            severity=result.get('severity', 'Moderate'),
+            default_specialist=result.get('specialist_recommended', 'General Physician'),
+            default_qualification=result.get('specialist_qualification', 'MBBS / MD (General Medicine)'),
+            default_reason=result.get('specialist_reason', 'Clinical consultation advised.'),
+        )
+        result.update(sev_tuned)
+
+    rec_payload = get_severity_based_doctor_recommendations(
+        severity=result.get('severity', 'Moderate'),
+        affected_organ=result.get('affected_organ', 'heart'),
+        specialization=result.get('specialist_recommended', ''),
+        condition=result.get('condition_name', ''),
+        limit=4,
+    )
+    result['severity_triage'] = rec_payload.get('severity_triage')
+    result['emergency_notice'] = rec_payload.get('emergency_notice')
+    result['suggested_doctors'] = rec_payload.get('doctors', [])
 
     # Attach common clinical metadata & safety disclaimer
     result['analysis_timestamp'] = datetime.utcnow().isoformat()

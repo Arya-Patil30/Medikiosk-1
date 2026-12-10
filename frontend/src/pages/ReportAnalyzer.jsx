@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { useLocation, useParams, Link, useNavigate } from 'react-router-dom';
 import {
   Upload, FileText, CheckCircle2, AlertTriangle, AlertCircle,
   FileCheck, ShieldAlert, Sparkles, RefreshCw, Info, ArrowUpRight,
   ArrowDownRight, Eye, Volume2, VolumeX, Printer, Sliders,
-  Stethoscope, HeartPulse, Clipboard, ChevronRight, Activity, X
+  Stethoscope, HeartPulse, Clipboard, ChevronRight, Activity, X,
+  MapPin, Star, Calendar, Clock, Phone, Award, Navigation
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
@@ -13,10 +14,32 @@ import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import MedicalRecord3DVisualizer, { getRecommendedProcedure } from '../components/MedicalRecord3DVisualizer';
 import Anatomy3DCanvas from '../components/Anatomy3DCanvas';
 
+const EMPTY_MANUAL_FORM = {
+  hemoglobin: '',
+  glucose_fasting: '',
+  glucose_pp: '',
+  cholesterol: '',
+  triglycerides: '',
+  ldl: '',
+  hdl: '',
+  creatinine: '',
+  blood_urea: '',
+  sgpt: '',
+  sgot: '',
+  calcium: '',
+  alkaline_phosphatase: '',
+  vitamin_d: '',
+  tsh: '',
+  platelets: '',
+  wbc: ''
+};
+
 export default function ReportAnalyzer() {
   const [activeTab, setActiveTab] = useState('upload'); // 'upload', 'manual', 'paste'
   const [selectedFile, setSelectedFile] = useState(null);
   const [reportTitle, setReportTitle] = useState('');
+  const [uploadModality, setUploadModality] = useState('');
+  const [uploadBonePart, setUploadBonePart] = useState('');
   const [pastedText, setPastedText] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [uploadStatusText, setUploadStatusText] = useState('');
@@ -32,31 +55,32 @@ export default function ReportAnalyzer() {
   const [errorMsg, setErrorMsg] = useState('');
 
   // Structured manual entry fields for realistic, natural patient reporting
-  const [manualForm, setManualForm] = useState({
-    hemoglobin: '',
-    glucose_fasting: '',
-    glucose_pp: '',
-    cholesterol: '',
-    triglycerides: '',
-    ldl: '',
-    hdl: '',
-    creatinine: '',
-    blood_urea: '',
-    sgpt: '',
-    sgot: '',
-    calcium: '',
-    alkaline_phosphatase: '',
-    vitamin_d: '',
-    tsh: '',
-    platelets: '',
-    wbc: ''
-  });
+  const [manualForm, setManualForm] = useState(EMPTY_MANUAL_FORM);
 
   const [imagePreviewUrl, setImagePreviewUrl] = useState(null);
   const [showQuickEntryWithFile, setShowQuickEntryWithFile] = useState(false);
 
+  // Severity-based doctor suggestion & inline booking state
+  const [suggestedDoctors, setSuggestedDoctors] = useState([]);
+  const [severityTriage, setSeverityTriage] = useState(null);
+  const [emergencyNotice, setEmergencyNotice] = useState(null);
+  const [doctorLocationFilter, setDoctorLocationFilter] = useState('');
+  const [loadingDoctors, setLoadingDoctors] = useState(false);
+  const [bookingDoctor, setBookingDoctor] = useState(null);
+  const [bookingDate, setBookingDate] = useState(() => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return tomorrow.toISOString().split('T')[0];
+  });
+  const [selectedSlot, setSelectedSlot] = useState('');
+  const [bookingSymptoms, setBookingSymptoms] = useState('');
+  const [bookingSuccess, setBookingSuccess] = useState(null);
+  const [bookingError, setBookingError] = useState('');
+  const [isSubmittingBooking, setIsSubmittingBooking] = useState(false);
+
   const { language, t } = useLanguage();
-  const { token } = useAuth();
+  const { token, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
 
   // Strip '#' symbols and raw markdown tags for clean plain text display
   const stripMarkdownMarkers = (txt) => {
@@ -69,13 +93,13 @@ export default function ReportAnalyzer() {
       const file = e.target.files[0];
       setSelectedFile(file);
       setErrorMsg('');
-      if (!reportTitle) {
-        setReportTitle(file.name.replace(/\.[^/.]+$/, ''));
-      }
+      // Clear stale lab values when choosing a new document so imaging scans aren't overridden
+      setManualForm(EMPTY_MANUAL_FORM);
+      setReportTitle(file.name.replace(/\.[^/.]+$/, ''));
       if (file.type && file.type.startsWith('image/')) {
         const previewUrl = URL.createObjectURL(file);
         setImagePreviewUrl(previewUrl);
-        setShowQuickEntryWithFile(true);
+        setShowQuickEntryWithFile(false);
       } else {
         setImagePreviewUrl(null);
         setShowQuickEntryWithFile(false);
@@ -83,15 +107,21 @@ export default function ReportAnalyzer() {
     }
   };
 
-  // Helper to trigger 3D anatomy view on the primary affected organ
+  // Helper to trigger 3D anatomy view on the primary affected organ and auto-open issues view
   const syncAnatomyWithResult = (reportData) => {
     if (!reportData) return;
     const organ = reportData.affected_organ || reportData.recommended_organ_3d || 'heart';
     setHighlightedOrgan(organ);
     setShow3DVisualizer(true);
+    setVisualizerType('organs');
+    const hasProblem = Boolean(
+      (reportData.severity && !['normal', 'verification needed'].includes(reportData.severity.toLowerCase())) ||
+      (Array.isArray(reportData.parameters) && reportData.parameters.some(p => p.status !== 'Normal'))
+    );
     setTimeout(() => {
-      document.getElementById('analysis-results-section')?.scrollIntoView({ behavior: 'smooth' });
-    }, 150);
+      const targetId = hasProblem ? 'anatomy-3d-section' : 'analysis-results-section';
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 180);
   };
 
   const location = useLocation();
@@ -130,11 +160,99 @@ export default function ReportAnalyzer() {
     }
   }, [location.state, reportId]);
 
+  // Fetch or sync severity-matched doctors whenever analysisResult or regional filter changes
+  useEffect(() => {
+    if (!analysisResult) {
+      setSuggestedDoctors([]);
+      setSeverityTriage(null);
+      setEmergencyNotice(null);
+      return;
+    }
+
+    if (!doctorLocationFilter && Array.isArray(analysisResult.suggested_doctors) && analysisResult.suggested_doctors.length > 0) {
+      setSuggestedDoctors(analysisResult.suggested_doctors);
+      setSeverityTriage(analysisResult.severity_triage || null);
+      setEmergencyNotice(analysisResult.emergency_notice || null);
+      return;
+    }
+
+    const params = new URLSearchParams();
+    if (analysisResult.severity) params.set('severity', analysisResult.severity);
+    if (analysisResult.affected_organ) params.set('affected_organ', analysisResult.affected_organ);
+    if (analysisResult.specialist_recommended) params.set('specialization', analysisResult.specialist_recommended);
+    if (analysisResult.condition_name) params.set('condition', analysisResult.condition_name);
+    if (doctorLocationFilter) params.set('location', doctorLocationFilter);
+    params.set('limit', '4');
+
+    setLoadingDoctors(true);
+    fetch(`/api/doctors/recommend?${params.toString()}`)
+      .then(res => res.json())
+      .then(data => {
+        setSuggestedDoctors(data.doctors || []);
+        setSeverityTriage(data.severity_triage || analysisResult.severity_triage || null);
+        setEmergencyNotice(data.emergency_notice || analysisResult.emergency_notice || null);
+      })
+      .catch(err => console.error('Doctor recommendation fetch error:', err))
+      .finally(() => setLoadingDoctors(false));
+  }, [analysisResult, doctorLocationFilter]);
+
+  const handleOpenQuickBook = (doctor) => {
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    setBookingDoctor(doctor);
+    setSelectedSlot(doctor.available_time_slots?.[0] || '10:00 AM');
+    const sevText = analysisResult?.severity ? `[Severity: ${analysisResult.severity}] ` : '';
+    const condText = analysisResult?.condition_name || 'Medical report review';
+    setBookingSymptoms(`${sevText}${condText}`);
+    setBookingSuccess(null);
+    setBookingError('');
+  };
+
+  const handleConfirmQuickBook = async (e) => {
+    e.preventDefault();
+    if (!bookingDoctor || !bookingDate || !selectedSlot) return;
+
+    setIsSubmittingBooking(true);
+    setBookingError('');
+    try {
+      const res = await fetch('/api/appointments', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          doctor_id: bookingDoctor.id,
+          appointment_date: bookingDate,
+          time_slot: selectedSlot,
+          symptoms_description: bookingSymptoms
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to book appointment');
+      }
+      setBookingSuccess(data.appointment);
+    } catch (err) {
+      setBookingError(err.message);
+    } finally {
+      setIsSubmittingBooking(false);
+    }
+  };
+
   const handleClearAnalysis = () => {
     setAnalysisResult(null);
+    setSuggestedDoctors([]);
+    setSeverityTriage(null);
+    setEmergencyNotice(null);
+    setDoctorLocationFilter('');
     sessionStorage.removeItem('current_analyzed_report');
     setSelectedFile(null);
     setImagePreviewUrl(null);
+    setUploadModality('');
+    setUploadBonePart('');
     setPastedText('');
     setErrorMsg('');
   };
@@ -147,67 +265,67 @@ export default function ReportAnalyzer() {
       return;
     }
 
+    const startTime = performance.now();
     setIsAnalyzing(true);
     setErrorMsg('');
-    setUploadStatusText('Uploading document securely...');
+    setUploadStatusText('Extracting biomarkers & analyzing reference ranges with fast OCR...');
     setFirebaseUploadInfo(null);
     setFirestoreDocInfo(null);
     setFirebaseNotice('');
 
-    let fbData = null;
-    try {
-      fbData = await uploadFileToStorage(selectedFile);
-      setFirebaseUploadInfo(fbData);
-    } catch (fbErr) {
-      console.warn('Firebase Storage notice:', fbErr.message);
-      try {
-        setUploadStatusText('Storing in Cloud Firestore database...');
-        const reader = new FileReader();
-        const base64Promise = new Promise((resolve) => {
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () => resolve(null);
-          reader.readAsDataURL(selectedFile);
-        });
-        const base64Data = await base64Promise;
-
-        const docRef = await addDoc(collection(db, 'patient_reports_data'), {
-          title: reportTitle || selectedFile.name,
-          fileName: selectedFile.name,
-          fileSize: selectedFile.size,
-          fileType: selectedFile.type,
-          imageData: (selectedFile.size < 800 * 1024 && base64Data) ? base64Data : null,
-          createdAt: serverTimestamp()
-        });
-
-        setFirestoreDocInfo({
-          id: docRef.id,
-          collection: 'patient_reports_data',
-          fileName: selectedFile.name
-        });
-      } catch (fsErr) {
-        console.warn('Firestore fallback note:', fsErr.message);
-        setFirebaseNotice(`Firebase Notice: ${fsErr.message}`);
-      }
-    }
-
-    setUploadStatusText('Extracting biomarkers & analyzing reference ranges with OCR...');
-
+    // Prepare upload payload immediately - 0ms delay
     const formData = new FormData();
     formData.append('file', selectedFile);
     formData.append('title', reportTitle || selectedFile.name);
-    formData.append('report_type', 'Medical Report');
-    if (fbData && fbData.downloadUrl) {
-      formData.append('firebase_url', fbData.downloadUrl);
-      formData.append('firebase_storage_path', fbData.fullPath);
+    formData.append('report_type', uploadModality || 'Medical Report');
+    if (uploadModality) {
+      formData.append('modality', uploadModality);
+    }
+    if (uploadBonePart) {
+      formData.append('bone_part', uploadBonePart);
     }
 
-    // Pass manual data if entered so image + confirmed values analyze with 100% precision
+    // Only pass manual blood biomarkers if user did not specify an imaging scan (X-ray/MRI/CT/USG/ECG)
+    const isImagingSelection = ['xray', 'mri', 'ct_scan', 'ultrasound', 'ecg'].includes(uploadModality);
     const activeValues = Object.fromEntries(
       Object.entries(manualForm).filter(([_, v]) => v !== '' && v !== null)
     );
-    if (Object.keys(activeValues).length > 0) {
+    if (!isImagingSelection && Object.keys(activeValues).length > 0) {
       formData.append('manual_data', JSON.stringify(activeValues));
     }
+
+    // Fire-and-forget Firebase Cloud backup in the background without blocking OCR analysis
+    (async () => {
+      try {
+        const fbData = await uploadFileToStorage(selectedFile);
+        setFirebaseUploadInfo(fbData);
+      } catch (fbErr) {
+        console.warn('Firebase Storage background notice:', fbErr.message);
+        try {
+          if (selectedFile.size < 800 * 1024) {
+            const reader = new FileReader();
+            reader.onload = async () => {
+              try {
+                const docRef = await addDoc(collection(db, 'patient_reports_data'), {
+                  title: reportTitle || selectedFile.name,
+                  fileName: selectedFile.name,
+                  fileSize: selectedFile.size,
+                  fileType: selectedFile.type,
+                  imageData: reader.result,
+                  createdAt: serverTimestamp()
+                });
+                setFirestoreDocInfo({
+                  id: docRef.id,
+                  collection: 'patient_reports_data',
+                  fileName: selectedFile.name
+                });
+              } catch (_) {}
+            };
+            reader.readAsDataURL(selectedFile);
+          }
+        } catch (_) {}
+      }
+    })();
 
     try {
       const headers = {};
@@ -227,6 +345,10 @@ export default function ReportAnalyzer() {
       }
 
       const data = await res.json();
+      const elapsedSec = ((performance.now() - startTime) / 1000).toFixed(1);
+      if (data.report) {
+        data.report.upload_elapsed_sec = elapsedSec;
+      }
       setAnalysisResult(data.report);
       try { sessionStorage.setItem('current_analyzed_report', JSON.stringify(data.report)); } catch (e) {}
       syncAnatomyWithResult(data.report);
@@ -417,11 +539,14 @@ export default function ReportAnalyzer() {
   const activePathologyData = {
     condition_name: analysisResult?.condition_name || (organAbnormalParams.length > 0 ? `${organAbnormalParams[0].name} Variance` : 'Clinical Finding'),
     affected_organ: primaryOrgan,
+    organ_display: analysisResult?.organ_display,
+    bone_part: analysisResult?.bone_part,
     severity: analysisResult?.severity || (organAbnormalParams.length > 0 ? 'Moderate' : 'Normal'),
     simple_explanation: analysisResult?.simple_explanation || analysisResult?.multilingual_summary,
     specialist_recommended: analysisResult?.specialist_recommended || 'General Physician',
     primary_finding: analysisResult?.primary_finding,
-    parameters: organAbnormalParams
+    parameters: organAbnormalParams,
+    pathological_details: analysisResult?.pathological_details || []
   };
 
   // Find all distinct organs with abnormalities in the current report
@@ -547,6 +672,52 @@ export default function ReportAnalyzer() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Report / Scan Type (Optional)
+                  </label>
+                  <select
+                    value={uploadModality}
+                    onChange={(e) => setUploadModality(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 text-slate-800"
+                  >
+                    <option value="">Auto-Detect (Smart AI)</option>
+                    <option value="xray">X-Ray / Bone Fracture Scan</option>
+                    <option value="blood_test">Blood Test / Lab Biomarker Report</option>
+                    <option value="mri">MRI Scan</option>
+                    <option value="ct_scan">CT Scan</option>
+                    <option value="ultrasound">Ultrasound (USG)</option>
+                    <option value="ecg">ECG / Heart Tracing</option>
+                  </select>
+                </div>
+
+                {(!uploadModality || uploadModality === 'xray' || uploadModality === 'mri') && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Body Part / Bone Region (For X-Ray / Fracture Scans)
+                    </label>
+                    <select
+                      value={uploadBonePart}
+                      onChange={(e) => setUploadBonePart(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 text-slate-800"
+                    >
+                      <option value="">Auto-Detect from Scan Text / Caption</option>
+                      <option value="hand">Hand / Fingers (Metacarpals & Phalanges)</option>
+                      <option value="forearm">Wrist / Forearm (Radius & Ulna)</option>
+                      <option value="arm">Upper Arm / Shoulder (Humerus & Clavicle)</option>
+                      <option value="femur">Femur / Thigh Bone</option>
+                      <option value="knee">Knee Joint (Patella)</option>
+                      <option value="lower_leg">Lower Leg / Shin (Tibia & Fibula)</option>
+                      <option value="foot">Foot / Ankle Bones</option>
+                      <option value="spine">Spine / Vertebrae</option>
+                      <option value="ribs">Ribs / Chest Cage</option>
+                      <option value="skull">Skull / Jaw</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
               {selectedFile && (
                 <div className="p-3 bg-teal-50/70 border border-teal-200 rounded-xl flex items-center justify-between text-xs text-teal-900 font-medium">
                   <div className="flex items-center gap-2">
@@ -584,6 +755,45 @@ export default function ReportAnalyzer() {
                         className="max-h-44 w-auto object-contain rounded-lg"
                       />
                     </div>
+
+                    {!showQuickEntryWithFile && (
+                      <div className="w-full sm:w-2/3 space-y-2">
+                        <p className="text-[11px] font-bold text-slate-700">
+                          Is this an X-Ray / Fracture photo? Tap the injured bone below (optional — auto-detected when possible):
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {[
+                            { id: '', label: 'Auto-Detect' },
+                            { id: 'hand', label: 'Hand / Fingers' },
+                            { id: 'forearm', label: 'Wrist / Forearm' },
+                            { id: 'arm', label: 'Upper Arm / Shoulder' },
+                            { id: 'femur', label: 'Femur / Thigh' },
+                            { id: 'knee', label: 'Knee' },
+                            { id: 'lower_leg', label: 'Lower Leg' },
+                            { id: 'foot', label: 'Foot / Ankle' },
+                            { id: 'spine', label: 'Spine' },
+                            { id: 'ribs', label: 'Ribs' },
+                            { id: 'skull', label: 'Skull' }
+                          ].map(item => (
+                            <button
+                              key={item.id || 'auto'}
+                              type="button"
+                              onClick={() => {
+                                setUploadBonePart(item.id);
+                                if (item.id && !uploadModality) setUploadModality('xray');
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
+                                uploadBonePart === item.id
+                                  ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:border-teal-400'
+                              }`}
+                            >
+                              {item.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     {showQuickEntryWithFile && (
                       <div className="w-full sm:w-2/3 space-y-2">
@@ -916,12 +1126,103 @@ export default function ReportAnalyzer() {
                       : `Successfully extracted ${analysisResult.parameters.length} clinical biomarkers directly from your uploaded report!`}
                   </span>
                 </div>
-                <span className="text-[11px] bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full font-bold">
-                  {analysisResult.modality_display || 'Automated OCR & Clinical Interpretation'}
-                </span>
+                <div className="flex items-center gap-2">
+                  {analysisResult.upload_elapsed_sec && (
+                    <span className="text-[11px] bg-teal-100 text-teal-800 px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1">
+                      ⚡ {analysisResult.upload_elapsed_sec}s
+                    </span>
+                  )}
+                  <span className="text-[11px] bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full font-bold">
+                    {analysisResult.modality_display || 'High-Speed Neural OCR'}
+                  </span>
+                </div>
               </div>
             )}
             
+            {/* Severity & Clinical Care Triage Banner */}
+            {(() => {
+              const sevLower = (analysisResult.severity || 'Normal').toLowerCase();
+              const isCrit = sevLower.includes('critical');
+              const isSev = sevLower.includes('severe');
+              const isMod = sevLower.includes('moderate');
+              const isMild = sevLower.includes('mild');
+              const bannerStyles = isCrit
+                ? 'bg-rose-50 border-rose-300 text-rose-950'
+                : isSev
+                ? 'bg-orange-50 border-orange-300 text-orange-950'
+                : isMod
+                ? 'bg-amber-50 border-amber-300 text-amber-950'
+                : isMild
+                ? 'bg-sky-50 border-sky-200 text-sky-950'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-950';
+              const badgeStyles = isCrit
+                ? 'bg-rose-600 text-white'
+                : isSev
+                ? 'bg-orange-600 text-white'
+                : isMod
+                ? 'bg-amber-500 text-white'
+                : isMild
+                ? 'bg-sky-600 text-white'
+                : 'bg-emerald-600 text-white';
+              const careLevel = analysisResult.care_level || severityTriage?.care_level || (isCrit ? 'Immediate Emergency & ICU Care' : isSev ? 'Urgent Senior Specialist Care' : isMod ? 'Scheduled Specialist Evaluation' : isMild ? 'Primary Care & Lifestyle Management' : 'Preventive Wellness & Routine Check-up');
+              const consultWindow = analysisResult.consultation_window || severityTriage?.consultation_window || analysisResult.urgency;
+
+              return (
+                <div className={`rounded-3xl p-5 border shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 ${bannerStyles}`}>
+                  <div className="flex items-start gap-3.5">
+                    <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-xs ${badgeStyles}`}>
+                      {isCrit || isSev ? <ShieldAlert className="w-5 h-5" /> : <Stethoscope className="w-5 h-5" />}
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full ${badgeStyles}`}>
+                          Disease Severity: {analysisResult.severity || 'Normal'}
+                        </span>
+                        <span className="text-xs font-extrabold opacity-85">
+                          {careLevel}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm font-bold">
+                        Suggested Doctor: {analysisResult.specialist_recommended || 'General Physician'}
+                      </p>
+                      {consultWindow && (
+                        <p className="text-xs opacity-85 font-medium">
+                          {consultWindow}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {isCrit && (
+                      <a
+                        href="tel:108"
+                        className="px-4 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs flex items-center gap-1.5 shadow-md"
+                      >
+                        <Phone className="w-4 h-4" />
+                        <span>Call 108 Emergency</span>
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById('anatomy-3d-section')?.scrollIntoView({ behavior: 'smooth' })}
+                      className="px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all"
+                    >
+                      <span>{activeOrganInfo.icon}</span>
+                      <span>Inspect {activeOrganInfo.en.split(' ')[0]} Issues in 3D</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById('suggested-doctors-section')?.scrollIntoView({ behavior: 'smooth' })}
+                      className="px-4 py-2.5 rounded-2xl bg-white/90 hover:bg-white text-slate-900 border border-slate-200 font-bold text-xs flex items-center gap-1.5 shadow-xs transition-all"
+                    >
+                      <Stethoscope className="w-3.5 h-3.5 text-teal-600" />
+                      <span>View Suggested Doctors ({suggestedDoctors.length || 'Match'})</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Executive Health Index & Plain Language Summary */}
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
               <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
@@ -1051,7 +1352,9 @@ export default function ReportAnalyzer() {
                   <div className="flex items-center gap-2 pt-1">
                     <span className="text-2xl">{activeOrganInfo.icon}</span>
                     <h3 className="text-lg font-black text-white">
-                      {activeOrganInfo[language] || activeOrganInfo.en}
+                      {primaryOrgan === 'bones' && analysisResult.organ_display
+                        ? `${activeOrganInfo[language] || activeOrganInfo.en} — ${analysisResult.organ_display}`
+                        : (activeOrganInfo[language] || activeOrganInfo.en)}
                     </h3>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-black uppercase ${
                       analysisResult.severity === 'Critical' ? 'bg-rose-600 text-white animate-pulse' :
@@ -1062,19 +1365,54 @@ export default function ReportAnalyzer() {
                     </span>
                   </div>
 
-                  {/* Exactly WHAT problem happened */}
-                  <p className="text-xs text-amber-300 font-medium pt-1 max-w-2xl leading-relaxed">
-                    <strong>What Happened: </strong>
-                    {organAbnormalParams.length > 0
-                      ? `Detected ${organAbnormalParams.map(p => `${p.name} (${p.value} ${p.unit}, Ref: ${p.reference_range})`).join('; ')} indicating physiological variance in ${activeOrganInfo.en}.`
-                      : (analysisResult.condition_name || 'All parameters in this region are within normal limits.')}
-                  </p>
+                  {/* Exactly WHAT issues happened in this organ */}
+                  {organAbnormalParams.length > 0 ? (
+                    <div className="pt-2 space-y-2">
+                      <p className="text-[11px] uppercase tracking-wider text-rose-300 font-black">
+                        Issues Detected in {activeOrganInfo[language] || activeOrganInfo.en}:
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-w-3xl">
+                        {organAbnormalParams.map((p, i) => (
+                          <div key={i} className="bg-slate-950/80 border border-rose-500/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-white truncate">{p.name}</p>
+                              <p className="text-[10px] text-slate-400">Safe Range: {p.reference_range}</p>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span className="text-xs font-black text-amber-300">{p.value} {p.unit}</span>
+                              <span className={`block text-[10px] font-black uppercase ${p.status === 'High' ? 'text-rose-400' : 'text-amber-400'}`}>
+                                {p.status}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : Array.isArray(analysisResult.pathological_details) && analysisResult.pathological_details.length > 0 ? (
+                    <div className="pt-2 space-y-1.5 max-w-2xl">
+                      <p className="text-[11px] uppercase tracking-wider text-amber-300 font-black">
+                        Clinical Findings in {activeOrganInfo[language] || activeOrganInfo.en}:
+                      </p>
+                      {analysisResult.pathological_details.map((d, i) => (
+                        <p key={i} className="text-xs text-slate-200 leading-relaxed">
+                          &bull; <strong className="text-amber-300">{d.region}:</strong> {d.finding}
+                        </p>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-emerald-300 font-medium pt-1 max-w-2xl leading-relaxed">
+                      <strong>Status: </strong>
+                      {analysisResult.condition_name || 'All evaluated parameters in this organ are within normal reference limits.'}
+                    </p>
+                  )}
                 </div>
 
                 {/* Multiple Affected Organs Switcher */}
-                {distinctAffectedOrgans.length > 1 && (
-                  <div className="shrink-0 space-y-1">
-                    <p className="text-[10px] uppercase font-bold text-slate-400">Other Affected Organs:</p>
+                {distinctAffectedOrgans.length > 0 && (
+                  <div className="shrink-0 space-y-1.5">
+                    <p className="text-[10px] uppercase font-bold text-slate-400">
+                      {distinctAffectedOrgans.length > 1 ? 'Switch Affected Organ in 3D:' : 'Affected Organ Focused in 3D:'}
+                    </p>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {distinctAffectedOrgans.map(org => {
                         const info = organNamesMap[org] || { icon: '🫀', en: org };
@@ -1084,7 +1422,7 @@ export default function ReportAnalyzer() {
                             type="button"
                             onClick={() => handleInspectOrganIn3D(org)}
                             className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1 ${
-                              primaryOrgan === org ? 'bg-sky-500 text-slate-950 shadow-md' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                              primaryOrgan === org ? 'bg-rose-500 text-white ring-2 ring-rose-300 shadow-md' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                             }`}
                           >
                             <span>{info.icon}</span>
@@ -1130,7 +1468,17 @@ export default function ReportAnalyzer() {
                 <Anatomy3DCanvas
                   selectedOrgan={highlightedOrgan}
                   onSelectOrgan={(organ) => setHighlightedOrgan(organ)}
+                  onSelectBonePart={(bonePartId, boneDisplay) => {
+                    setHighlightedOrgan('bones');
+                    setAnalysisResult((prev) => prev ? ({
+                      ...prev,
+                      bone_part: bonePartId,
+                      organ_display: boneDisplay,
+                      condition_name: `Bone Fracture (${boneDisplay})`
+                    }) : prev);
+                  }}
                   pathologyData={activePathologyData}
+                  onFindDoctor={() => document.getElementById('suggested-doctors-section')?.scrollIntoView({ behavior: 'smooth' })}
                 />
               ) : (
                 <MedicalRecord3DVisualizer
@@ -1402,61 +1750,261 @@ export default function ReportAnalyzer() {
                     </div>
                   )}
 
-                  {/* 4. DOCTOR SPECIALIST & CONSULTATION CHECKLIST */}
-                  <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-                    <h3 className="font-black text-base text-slate-900 flex items-center gap-2">
-                      <Stethoscope className="w-5 h-5 text-teal-600" />
-                      <span>{language === 'mr' ? 'तज्ज्ञ डॉक्टर सल्ला व विचारण्याचे प्रश्न' : language === 'hi' ? 'विशेषज्ञ डॉक्टर परामर्श एवं पूछने योग्य प्रश्न' : 'Doctor Consultation & Empowered Questions to Ask'}</span>
-                    </h3>
+                  {/* 4. SEVERITY-BASED SUGGESTED DOCTORS & CONSULTATION CHECKLIST */}
+                  <div id="suggested-doctors-section" className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-5">
+                    {(() => {
+                      const sevLower = (analysisResult.severity || 'Normal').toLowerCase();
+                      const isCrit = sevLower.includes('critical');
+                      const isSev = sevLower.includes('severe');
+                      const isMod = sevLower.includes('moderate');
+                      const isMild = sevLower.includes('mild');
+                      const tierBadgeClass = isCrit
+                        ? 'bg-rose-100 text-rose-800 border-rose-200'
+                        : isSev
+                        ? 'bg-orange-100 text-orange-800 border-orange-200'
+                        : isMod
+                        ? 'bg-amber-100 text-amber-800 border-amber-200'
+                        : isMild
+                        ? 'bg-sky-100 text-sky-800 border-sky-200'
+                        : 'bg-emerald-100 text-emerald-800 border-emerald-200';
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Doctor Info */}
-                      <div className="bg-sky-50/70 p-4.5 rounded-2xl border border-sky-100 space-y-2">
-                        <h4 className="font-extrabold text-xs uppercase tracking-wider text-sky-950">
-                          Recommended Specialist
-                        </h4>
-                        <p className="text-sm font-black text-sky-900">
-                          {analysisResult.specialist_recommended || 'General Physician'}
-                        </p>
-                        {analysisResult.specialist_qualification && (
-                          <p className="text-[11px] font-bold text-sky-700">
-                            {analysisResult.specialist_qualification}
-                          </p>
-                        )}
-                        <p className="text-xs text-sky-800 leading-relaxed pt-1">
-                          {analysisResult.specialist_reason || 'Schedule a clinical consultation to evaluate biomarker trends and discuss preventative management.'}
-                        </p>
-                      </div>
+                      const consultAllUrl = `/doctors?specialization=${encodeURIComponent(analysisResult.specialist_recommended || '')}&affected_organ=${encodeURIComponent(analysisResult.affected_organ || '')}&severity=${encodeURIComponent(analysisResult.severity || 'Moderate')}&condition=${encodeURIComponent(analysisResult.condition_name || '')}`;
 
-                      {/* Doctor Questions Checklist */}
-                      <div className="bg-slate-50 p-4.5 rounded-2xl border border-slate-200 space-y-2">
-                        <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-900">
-                          {language === 'mr' ? 'डॉक्टरांना विचारण्यासाठी ४ महत्त्वाचे प्रश्न' : language === 'hi' ? 'डॉक्टर से पूछने के लिए 4 जरूरी सवाल' : '4 Empowered Questions to Ask Your Doctor'}
-                        </h4>
-                        {comp?.doctor_questions && comp.doctor_questions.length > 0 ? (
-                          <ul className="space-y-1.5 text-xs text-slate-700 font-medium list-disc list-inside">
-                            {comp.doctor_questions.map((q, idx) => (
-                              <li key={idx} className="leading-relaxed">{q}</li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <ul className="space-y-1.5 text-xs text-slate-700 font-medium list-disc list-inside">
-                            <li>What is the primary underlying cause of these biomarker variances?</li>
-                            <li>Do I require prescription therapy or structured lifestyle intervention?</li>
-                            <li>Are there any imaging or secondary confirmatory tests advised?</li>
-                            <li>When should we repeat this lab panel to verify recovery?</li>
-                          </ul>
-                        )}
-                      </div>
-                    </div>
+                      return (
+                        <>
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2 mb-1">
+                                <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${tierBadgeClass}`}>
+                                  Severity: {analysisResult.severity || 'Normal'}
+                                </span>
+                                <span className="text-[11px] font-bold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full">
+                                  {analysisResult.care_level || severityTriage?.care_level || 'Clinical Care Match'}
+                                </span>
+                              </div>
+                              <h3 className="font-black text-base sm:text-lg text-slate-900 flex items-center gap-2">
+                                <Stethoscope className="w-5 h-5 text-teal-600" />
+                                <span>
+                                  {language === 'mr'
+                                    ? 'आजाराच्या तीव्रतेनुसार सुचवलेले तज्ज्ञ डॉक्टर'
+                                    : language === 'hi'
+                                    ? 'रोग की गंभीरता के अनुसार अनुशंसित डॉक्टर्स'
+                                    : 'Suggested Doctors Based on Disease Severity'}
+                                </span>
+                              </h3>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                {severityTriage?.action_summary || analysisResult.consultation_window || 'Verified doctors ranked by clinical severity tier, organ specialty, and hospital capability.'}
+                              </p>
+                            </div>
 
-                    {/* Mandatory Medical Disclaimer Banner */}
-                    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-start gap-3">
-                      <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                      <p className="text-xs text-amber-900 leading-relaxed font-medium">
-                        {analysisResult.disclaimer || t('report_disclaimer_banner')}
-                      </p>
-                    </div>
+                            <Link
+                              to={consultAllUrl}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-xs transition-all shrink-0"
+                            >
+                              <span>Browse All Matched Doctors</span>
+                              <ChevronRight className="w-4 h-4" />
+                            </Link>
+                          </div>
+
+                          {/* Critical Emergency Triage Alert */}
+                          {isCrit && (
+                            <div className="bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div className="flex items-start gap-3">
+                                <ShieldAlert className="w-6 h-6 text-rose-600 shrink-0 mt-0.5 animate-pulse" />
+                                <div>
+                                  <p className="text-xs font-black uppercase tracking-wider text-rose-800">
+                                    {emergencyNotice?.level || 'Critical Emergency Alert'}
+                                  </p>
+                                  <p className="text-xs sm:text-sm text-rose-950 font-semibold mt-0.5">
+                                    {emergencyNotice?.message || 'Immediate emergency hospital / ICU evaluation required. Do not wait for a routine appointment.'}
+                                  </p>
+                                  <p className="text-[11px] text-rose-800 font-bold mt-1">
+                                    Nearest Emergency Center: {emergencyNotice?.emergency_hospital || 'Civil Hospital Sangli / Bharati Hospital Trauma Center'}
+                                  </p>
+                                </div>
+                              </div>
+                              <a
+                                href="tel:108"
+                                className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs flex items-center gap-2 shrink-0 shadow-md"
+                              >
+                                <Phone className="w-4 h-4" />
+                                <span>Call 108 Ambulance</span>
+                              </a>
+                            </div>
+                          )}
+
+                          {/* Specialist Summary + Regional Filter */}
+                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-sky-50/70 p-4 rounded-2xl border border-sky-100">
+                            <div className="space-y-1">
+                              <span className="text-[10px] font-black uppercase tracking-wider text-sky-900">
+                                Recommended Specialist Role ({analysisResult.consultation_window || analysisResult.urgency || 'OPD Review'})
+                              </span>
+                              <p className="text-sm font-black text-sky-950">
+                                {analysisResult.specialist_recommended || 'General Physician'}
+                              </p>
+                              {analysisResult.specialist_qualification && (
+                                <p className="text-[11px] font-bold text-sky-700">
+                                  {analysisResult.specialist_qualification}
+                                </p>
+                              )}
+                              <p className="text-xs text-sky-800 leading-relaxed">
+                                {analysisResult.specialist_reason || 'Schedule a clinical consultation to evaluate biomarker trends and discuss preventative management.'}
+                              </p>
+                            </div>
+
+                            {/* Quick Regional Location Filter */}
+                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                              <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1 mr-1">
+                                <MapPin className="w-3.5 h-3.5 text-teal-600" /> Location:
+                              </span>
+                              {[
+                                { id: '', label: 'All' },
+                                { id: 'Sangli', label: 'Sangli' },
+                                { id: 'Tasgaon', label: 'Tasgaon' },
+                                { id: 'Budhgaon', label: 'Budhgaon' }
+                              ].map(loc => (
+                                <button
+                                  key={loc.id || 'all'}
+                                  type="button"
+                                  onClick={() => setDoctorLocationFilter(loc.id)}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all ${
+                                    doctorLocationFilter === loc.id
+                                      ? 'bg-teal-600 text-white shadow-xs'
+                                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  {loc.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Matched Doctor Cards */}
+                          {loadingDoctors ? (
+                            <div className="p-6 text-center text-xs font-semibold text-slate-500 flex items-center justify-center gap-2">
+                              <RefreshCw className="w-4 h-4 animate-spin text-teal-600" />
+                              <span>Matching verified specialists for {analysisResult.severity || 'your'} severity tier...</span>
+                            </div>
+                          ) : suggestedDoctors.length > 0 ? (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              {suggestedDoctors.map((doc) => (
+                                <div
+                                  key={doc.id}
+                                  className={`rounded-2xl p-4 border transition-all flex flex-col justify-between gap-3 ${
+                                    isCrit
+                                      ? 'bg-rose-50/40 border-rose-200 hover:border-rose-300'
+                                      : isSev
+                                      ? 'bg-orange-50/30 border-orange-200 hover:border-orange-300'
+                                      : 'bg-slate-50/70 border-slate-200 hover:border-teal-300'
+                                  }`}
+                                >
+                                  <div className="space-y-2">
+                                    <div className="flex items-start justify-between gap-2">
+                                      <div>
+                                        <span className={`inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border mb-1 ${tierBadgeClass}`}>
+                                          {doc.match_badge || severityTriage?.badge_label || 'Verified Match'}
+                                        </span>
+                                        <h4 className="text-sm font-black text-slate-900">{doc.name}</h4>
+                                        <p className="text-xs font-bold text-teal-700">{doc.specialization}</p>
+                                      </div>
+                                      <div className="text-right shrink-0">
+                                        <span className="inline-flex items-center gap-1 text-xs font-black text-amber-600 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">
+                                          <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                                          {doc.rating}
+                                        </span>
+                                        <p className="text-xs font-black text-slate-900 mt-1">₹{doc.consultation_fee}</p>
+                                      </div>
+                                    </div>
+
+                                    <p className="text-[11px] font-semibold text-slate-600">{doc.qualification} &bull; {doc.experience_years} yrs exp.</p>
+
+                                    <div className="text-[11px] text-slate-600 flex items-start gap-1.5">
+                                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                                      <span>{doc.hospital_affiliation} ({doc.location})</span>
+                                    </div>
+
+                                    {doc.match_reason && (
+                                      <p className="text-[11px] text-slate-700 bg-white/80 p-2.5 rounded-xl border border-slate-200/80 leading-relaxed font-medium">
+                                        {doc.match_reason}
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+                                    {doc.google_maps_url ? (
+                                      <a
+                                        href={doc.google_maps_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="text-[11px] font-bold text-slate-600 hover:text-sky-700 flex items-center gap-1"
+                                      >
+                                        <Navigation className="w-3.5 h-3.5" />
+                                        <span>Clinic Map</span>
+                                      </a>
+                                    ) : <span />}
+
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenQuickBook(doc)}
+                                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold text-white shadow-xs transition-all flex items-center gap-1.5 ${
+                                        isCrit
+                                          ? 'bg-rose-600 hover:bg-rose-700'
+                                          : isSev
+                                          ? 'bg-orange-600 hover:bg-orange-700'
+                                          : 'bg-teal-600 hover:bg-teal-700'
+                                      }`}
+                                    >
+                                      <Calendar className="w-3.5 h-3.5" />
+                                      <span>{isCrit || isSev ? 'Priority Book' : 'Book Consultation'}</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between">
+                              <span>No doctors listed for this specific location filter. Try switching location to "All".</span>
+                              <button
+                                type="button"
+                                onClick={() => setDoctorLocationFilter('')}
+                                className="text-teal-700 font-bold underline"
+                              >
+                                Show All Locations
+                              </button>
+                            </div>
+                          )}
+
+                          {/* Doctor Questions Checklist */}
+                          <div className="bg-slate-50 p-4.5 rounded-2xl border border-slate-200 space-y-2">
+                            <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-900">
+                              {language === 'mr' ? 'डॉक्टरांना विचारण्यासाठी ४ महत्त्वाचे प्रश्न' : language === 'hi' ? 'डॉक्टर से पूछने के लिए 4 जरूरी सवाल' : '4 Empowered Questions to Ask Your Doctor'}
+                            </h4>
+                            {comp?.doctor_questions && comp.doctor_questions.length > 0 ? (
+                              <ul className="space-y-1.5 text-xs text-slate-700 font-medium list-disc list-inside">
+                                {comp.doctor_questions.map((q, idx) => (
+                                  <li key={idx} className="leading-relaxed">{q}</li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <ul className="space-y-1.5 text-xs text-slate-700 font-medium list-disc list-inside">
+                                <li>What is the primary underlying cause of these biomarker variances?</li>
+                                <li>Do I require prescription therapy or structured lifestyle intervention?</li>
+                                <li>Are there any imaging or secondary confirmatory tests advised?</li>
+                                <li>When should we repeat this lab panel to verify recovery?</li>
+                              </ul>
+                            )}
+                          </div>
+
+                          {/* Mandatory Medical Disclaimer Banner */}
+                          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-start gap-3">
+                            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                            <p className="text-xs text-amber-900 leading-relaxed font-medium">
+                              {analysisResult.disclaimer || t('report_disclaimer_banner')}
+                            </p>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
 
                 </div>
@@ -1467,6 +2015,124 @@ export default function ReportAnalyzer() {
         )}
 
       </div>
+
+      {/* Inline Quick Appointment Booking Modal */}
+      {bookingDoctor && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full">
+                  {bookingDoctor.match_badge || 'Priority Consultation'}
+                </span>
+                <h3 className="text-lg font-black text-slate-900 mt-1">{bookingDoctor.name}</h3>
+                <p className="text-xs font-bold text-slate-600">{bookingDoctor.specialization} &bull; {bookingDoctor.location}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBookingDoctor(null)}
+                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {bookingSuccess ? (
+              <div className="space-y-4 text-center py-2">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-7 h-7" />
+                </div>
+                <div>
+                  <h4 className="text-base font-black text-slate-900">Appointment Confirmed!</h4>
+                  <p className="text-xs text-slate-600 mt-1">
+                    Booked with <strong>{bookingDoctor.name}</strong> on <strong>{bookingDate}</strong> at <strong>{selectedSlot}</strong>.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 justify-center">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/dashboard')}
+                    className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold"
+                  >
+                    View My Appointments
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBookingDoctor(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleConfirmQuickBook} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Consultation Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={bookingDate}
+                    min={new Date().toISOString().split('T')[0]}
+                    onChange={(e) => setBookingDate(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Available Time Slot</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(bookingDoctor.available_time_slots || ['09:30 AM', '11:30 AM', '04:00 PM']).map(slot => (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => setSelectedSlot(slot)}
+                        className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition-all ${
+                          selectedSlot === slot
+                            ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {slot}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Report Context & Symptoms</label>
+                  <textarea
+                    rows={2}
+                    value={bookingSymptoms}
+                    onChange={(e) => setBookingSymptoms(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+
+                {bookingError && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+                    {bookingError}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between pt-2">
+                  <span className="text-xs font-bold text-slate-600">
+                    Consultation Fee: <strong className="text-slate-900">₹{bookingDoctor.consultation_fee}</strong>
+                  </span>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingBooking}
+                    className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm"
+                  >
+                    {isSubmittingBooking ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Calendar className="w-3.5 h-3.5" />}
+                    <span>Confirm Slot</span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

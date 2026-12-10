@@ -298,6 +298,42 @@ def seed_database():
             bio='Consultant Dermatologist treating skin allergies, dermatitis, eczema, fungal infections, and autoimmune dermatological conditions.',
             verified=True
         ),
+        Doctor(
+            name='Dr. Kavita S. Kulkarni',
+            specialization_id=spec_map['Diabetologist'],
+            qualification='MBBS, MD (Medicine), Fellowship in Diabetology',
+            experience_years=14,
+            hospital_affiliation='Kulkarni Diabetes & Endocrine Care Hospital, Sangli',
+            consultation_fee=450,
+            available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['09:00 AM', '11:00 AM', '04:00 PM', '06:30 PM']),
+            rating=4.9,
+            review_count=230,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Senior Diabetologist and Metabolic Physician specializing in Type 2 Diabetes, HbA1c optimization, diabetic ketoacidosis prevention, and insulin therapy.',
+            verified=True
+        ),
+        Doctor(
+            name='Dr. Siddharth Patwardhan',
+            specialization_id=spec_map['Neurologist'],
+            qualification='MBBS, MD (Medicine), DM (Neurology)',
+            experience_years=15,
+            hospital_affiliation='Apex Super Speciality Hospital & Stroke Center, Sangli',
+            consultation_fee=650,
+            available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['10:00 AM', '12:00 PM', '03:30 PM', '06:00 PM']),
+            rating=4.9,
+            review_count=184,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Consultant Neurologist and Acute Stroke Specialist in Sangli. Treats ischemic stroke, peripheral neuropathy, thyroid-neurological disorders, and epilepsy.',
+            verified=True
+        ),
 
         # --- TASGAON REGION ---
         Doctor(
@@ -1190,6 +1226,49 @@ def ensure_doctor_and_enrolled_data():
             )
             db.session.add(doc)
         db.session.commit()
+
+    # Ensure specialized doctors (Diabetologist & Neurologist) exist for organ-severity matching
+    diab_spec = DoctorSpecialization.query.filter_by(name='Diabetologist').first()
+    if diab_spec and not Doctor.query.filter_by(specialization_id=diab_spec.id).first():
+        db.session.add(Doctor(
+            name='Dr. Kavita S. Kulkarni',
+            specialization_id=diab_spec.id,
+            qualification='MBBS, MD (Medicine), Fellowship in Diabetology',
+            experience_years=14,
+            hospital_affiliation='Kulkarni Diabetes & Endocrine Care Hospital, Sangli',
+            consultation_fee=450,
+            available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['09:00 AM', '11:00 AM', '04:00 PM', '06:30 PM']),
+            rating=4.9,
+            review_count=230,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Senior Diabetologist and Metabolic Physician specializing in Type 2 Diabetes, HbA1c optimization, diabetic ketoacidosis prevention, and insulin therapy.',
+            verified=True
+        ))
+    neuro_spec = DoctorSpecialization.query.filter_by(name='Neurologist').first()
+    if neuro_spec and not Doctor.query.filter_by(specialization_id=neuro_spec.id).first():
+        db.session.add(Doctor(
+            name='Dr. Siddharth Patwardhan',
+            specialization_id=neuro_spec.id,
+            qualification='MBBS, MD (Medicine), DM (Neurology)',
+            experience_years=15,
+            hospital_affiliation='Apex Super Speciality Hospital & Stroke Center, Sangli',
+            consultation_fee=650,
+            available_days='Mon, Tue, Wed, Thu, Fri, Sat',
+            available_time_slots=json.dumps(['10:00 AM', '12:00 PM', '03:30 PM', '06:00 PM']),
+            rating=4.9,
+            review_count=184,
+            location='Sangli',
+            district='Sangli',
+            pin_code='416416',
+            languages_spoken='Marathi, Hindi, English',
+            bio='Consultant Neurologist and Acute Stroke Specialist in Sangli. Treats ischemic stroke, peripheral neuropathy, thyroid-neurological disorders, and epilepsy.',
+            verified=True
+        ))
+    db.session.commit()
 
     # 2. Ensure Appointments for Enrolled Patients
     patient1 = User.query.filter_by(email='patient@medikiosk.com').first()

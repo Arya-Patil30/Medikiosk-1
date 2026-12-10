@@ -17,6 +17,7 @@ export default function Doctors() {
   const [viewMode, setViewMode] = useState('list'); // 'list' vs 'map'
   const [selectedMapHub, setSelectedMapHub] = useState('all'); // 'all', 'Tasgaon', 'Budhgaon', 'Sangli'
   const [recommendationInfo, setRecommendationInfo] = useState(null);
+  const [emergencyNotice, setEmergencyNotice] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // Booking Modal State
@@ -70,24 +71,36 @@ export default function Doctors() {
     const urlOrgan = searchParams.get('affected_organ');
     const urlSeverity = searchParams.get('severity');
     const urlSpecName = searchParams.get('specialization');
+    const urlCondition = searchParams.get('condition');
 
     // If report recommendation parameters exist and no manual search overrides, use recommend endpoint
     if ((urlOrgan || urlSeverity || urlSpecName) && !selectedSpecialization && !searchQuery) {
       let recUrl = `/api/doctors/recommend?`;
       if (urlOrgan) recUrl += `affected_organ=${encodeURIComponent(urlOrgan)}&`;
       if (urlSeverity) recUrl += `severity=${encodeURIComponent(urlSeverity)}&`;
-      if (urlSpecName) recUrl += `specialist_recommended=${encodeURIComponent(urlSpecName)}&`;
+      if (urlSpecName) recUrl += `specialization=${encodeURIComponent(urlSpecName)}&`;
+      if (urlCondition) recUrl += `condition=${encodeURIComponent(urlCondition)}&`;
       if (locationFilter) recUrl += `location=${encodeURIComponent(locationFilter)}&`;
 
       fetch(recUrl)
         .then(res => res.json())
         .then(data => {
           setDoctors(data.doctors || []);
+          setEmergencyNotice(data.emergency_notice || null);
+          if (data.severity_triage) {
+            setRecommendationInfo(prev => ({
+              ...(prev || {}),
+              careLevel: data.severity_triage.care_level,
+              window: data.severity_triage.consultation_window,
+            }));
+          }
         })
         .catch(err => console.error(err))
         .finally(() => setLoading(false));
       return;
     }
+
+    setEmergencyNotice(null);
 
     let url = `/api/doctors?`;
     if (selectedSpecialization) url += `specialization_id=${selectedSpecialization}&`;
@@ -315,8 +328,8 @@ export default function Doctors() {
                   Showing top specialists for {recommendationInfo.specialist}
                   {recommendationInfo.organ && ` (${recommendationInfo.organ.toUpperCase()} finding)`}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  Ranked by Sangli regional proximity, hospital affiliation, and clinical severity tier ({recommendationInfo.severity || 'Moderate'}).
+                <p className="text-xs text-slate-600">
+                  {recommendationInfo.careLevel ? `${recommendationInfo.careLevel} — ${recommendationInfo.window}` : `Ranked by Sangli regional proximity, hospital affiliation, and clinical severity tier (${recommendationInfo.severity || 'Moderate'}).`}
                 </p>
               </div>
             </div>
@@ -324,12 +337,35 @@ export default function Doctors() {
             <button
               onClick={() => {
                 setRecommendationInfo(null);
-                fetchDoctors();
+                setEmergencyNotice(null);
+                navigate('/doctors');
               }}
               className="text-xs font-bold text-slate-500 hover:text-slate-800 underline shrink-0"
             >
               Show all doctors
             </button>
+          </div>
+        )}
+
+        {/* Emergency Notice if Severity is Critical */}
+        {emergencyNotice && (
+          <div className="bg-rose-50 border-2 border-rose-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-600 text-white">
+                {emergencyNotice.level}
+              </span>
+              <p className="text-xs sm:text-sm font-bold text-rose-950 mt-1">{emergencyNotice.message}</p>
+              <p className="text-xs text-rose-800 font-semibold mt-0.5">
+                Nearest Emergency Center: {emergencyNotice.emergency_hospital}
+              </p>
+            </div>
+            <a
+              href="tel:108"
+              className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs flex items-center gap-2 shrink-0 shadow-md"
+            >
+              <Phone className="w-4 h-4" />
+              <span>Call {emergencyNotice.helpline}</span>
+            </a>
           </div>
         )}
 
