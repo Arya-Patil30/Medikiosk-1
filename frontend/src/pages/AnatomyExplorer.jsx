@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { translateTerm } from '../utils/localizeContent';
+import { apiUrl } from '../utils/api';
 
 export default function AnatomyExplorer() {
   const [searchParams] = useSearchParams();
@@ -44,7 +45,7 @@ export default function AnatomyExplorer() {
       });
     }
 
-    fetch('/api/anatomy/organs')
+    fetch(apiUrl('/api/anatomy/organs'))
       .then(res => res.json())
       .then(data => {
         setOrgans(data.organs || []);

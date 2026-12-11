@@ -8,6 +8,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { translateTerm } from '../utils/localizeContent';
+import { apiUrl } from '../utils/api';
 import { PatientPortalLogo, UrgencyBadge } from '../components/RoleBadges';
 
 export default function MyReports() {
@@ -28,7 +29,7 @@ export default function MyReports() {
         setReports([]);
         return;
       }
-      const res = await fetch('/api/reports', {
+      const res = await fetch(apiUrl('/api/reports'), {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
@@ -56,7 +57,7 @@ export default function MyReports() {
 
     try {
       if (token) {
-        await fetch(`/api/reports/${reportId}`, {
+        await fetch(apiUrl(`/api/reports/${reportId}`), {
           method: 'DELETE',
           headers: { Authorization: `Bearer ${token}` }
         });

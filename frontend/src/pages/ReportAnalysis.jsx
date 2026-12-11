@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { apiUrl } from '../utils/api';
 
 export default function ReportAnalysis() {
   const location = useLocation();
@@ -58,7 +59,7 @@ export default function ReportAnalysis() {
     try {
       const headers = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
-      const res = await fetch(`/api/reports/${id}`, { headers });
+      const res = await fetch(apiUrl(`/api/reports/${id}`), { headers });
       if (!res.ok) throw new Error('Report not found');
       const data = await res.json();
       setReport(data.report);
@@ -73,7 +74,7 @@ export default function ReportAnalysis() {
   const loadDefaultDemo = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/reports/analyze-scenario/xray_pneumonia', { method: 'POST' });
+      const res = await fetch(apiUrl('/api/reports/analyze-scenario/xray_pneumonia'), { method: 'POST' });
       if (res.ok) {
         const data = await res.json();
         setReport(data.report);

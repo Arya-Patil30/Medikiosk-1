@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { apiUrl } from '../utils/api';
 
 // ABO / Rh compatibility donor rules
 const COMPATIBILITY_RULES = {
@@ -102,7 +103,7 @@ export default function BloodFinder() {
       if (stockBloodGroup) url += `blood_group=${encodeURIComponent(stockBloodGroup)}&`;
       if (stockComponent) url += `component=${encodeURIComponent(stockComponent)}&`;
 
-      const res = await fetch(url);
+      const res = await fetch(apiUrl(url));
       const data = await res.json();
       if (data.success) {
         setStockData(data.banks || []);
@@ -123,7 +124,7 @@ export default function BloodFinder() {
       if (donorLocation) url += `location=${encodeURIComponent(donorLocation)}&`;
       if (donorBloodGroup) url += `blood_group=${encodeURIComponent(donorBloodGroup)}&`;
 
-      const res = await fetch(url);
+      const res = await fetch(apiUrl(url));
       const data = await res.json();
       if (data.success) {
         setDonorsList(data.donors || []);
@@ -139,7 +140,7 @@ export default function BloodFinder() {
   const fetchRequests = async () => {
     setLoadingRequests(true);
     try {
-      const res = await fetch('/api/blood/requests');
+      const res = await fetch(apiUrl('/api/blood/requests'));
       const data = await res.json();
       if (data.success) {
         setRequestsList(data.requests || []);
@@ -179,7 +180,7 @@ export default function BloodFinder() {
     setSubmissionResult(null);
 
     try {
-      const res = await fetch('/api/blood/requests', {
+      const res = await fetch(apiUrl('/api/blood/requests'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData)

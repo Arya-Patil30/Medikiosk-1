@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import MedicalRecord3DVisualizer, { getRecommendedProcedure } from '../components/MedicalRecord3DVisualizer';
 import { PatientPortalLogo } from '../components/RoleBadges';
+import { apiUrl } from '../utils/api';
 
 export default function PatientDashboard() {
   const { user, token, isAuthenticated, updateProfile } = useAuth();
@@ -60,7 +61,7 @@ export default function PatientDashboard() {
     }
 
     // Fetch user appointments
-    fetch('/api/appointments', {
+    fetch(apiUrl('/api/appointments'), {
       headers: { 'Authorization': `Bearer ${token}` }
     })
       .then(res => res.json())
@@ -68,7 +69,7 @@ export default function PatientDashboard() {
       .catch(err => console.error(err));
 
     // Fetch user medical reports
-    fetch('/api/reports', {
+    fetch(apiUrl('/api/reports'), {
       headers: { 'Authorization': `Bearer ${token}` }
     })
       .then(res => res.json())
@@ -79,7 +80,7 @@ export default function PatientDashboard() {
 
   const handleUpdateStatus = async (apptId, newStatus) => {
     try {
-      const res = await fetch(`/api/appointments/${apptId}/status`, {
+      const res = await fetch(apiUrl(`/api/appointments/${apptId}/status`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

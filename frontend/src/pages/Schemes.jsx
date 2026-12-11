@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { localizeScheme, localizeInsurance, localizeGoldenCard } from '../utils/localizeContent';
+import { apiUrl } from '../utils/api';
 
 export default function Schemes() {
   const [schemes, setSchemes] = useState([]);
@@ -54,9 +55,9 @@ export default function Schemes() {
     }
 
     Promise.all([
-      fetch('/api/schemes').then(res => res.json()).catch(() => ({ schemes: [] })),
-      fetch('/api/insurance').then(res => res.json()).catch(() => ({ insurance_policies: [] })),
-      fetch('/api/golden-card').then(res => res.json()).catch(() => null),
+      fetch(apiUrl('/api/schemes')).then(res => res.json()).catch(() => ({ schemes: [] })),
+      fetch(apiUrl('/api/insurance')).then(res => res.json()).catch(() => ({ insurance_policies: [] })),
+      fetch(apiUrl('/api/golden-card')).then(res => res.json()).catch(() => null),
     ]).then(([schData, insData, gcData]) => {
       setSchemes(schData.schemes || []);
       setInsurances(insData.insurance_policies || []);

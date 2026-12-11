@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { AdminPortalLogo, UrgencyBadge } from '../components/RoleBadges';
+import { apiUrl } from '../utils/api';
 
 export default function AdminDashboard() {
   const { user, token, isAdmin, isAuthenticated } = useAuth();
@@ -170,7 +171,7 @@ export default function AdminDashboard() {
       const headers = { 'Authorization': `Bearer ${token}` };
 
       // 1. Fetch Admin Stats & Audit Logs
-      const statsRes = await fetch('/api/admin/stats', { headers });
+      const statsRes = await fetch(apiUrl('/api/admin/stats'), { headers });
       if (statsRes.ok) {
         const statsData = await statsRes.json();
         setStats(statsData.stats);
@@ -178,14 +179,14 @@ export default function AdminDashboard() {
       }
 
       // 2. Fetch Users
-      const usersRes = await fetch('/api/admin/users', { headers });
+      const usersRes = await fetch(apiUrl('/api/admin/users'), { headers });
       if (usersRes.ok) {
         const usersData = await usersRes.json();
         setUsersList(usersData.users || []);
       }
 
       // 3. Fetch Enrolled Patients & Urgency
-      const ptsRes = await fetch('/api/admin/patients', { headers });
+      const ptsRes = await fetch(apiUrl('/api/admin/patients'), { headers });
       if (ptsRes.ok) {
         const ptsData = await ptsRes.json();
         setEnrolledPatients(ptsData.patients || []);
@@ -197,9 +198,9 @@ export default function AdminDashboard() {
 
       // 4. Fetch All Schemes, Insurance & Golden Card Reference
       const [schRes, insRes, gcRes] = await Promise.all([
-        fetch('/api/admin/schemes', { headers }),
-        fetch('/api/admin/insurance', { headers }),
-        fetch('/api/golden-card')
+        fetch(apiUrl('/api/admin/schemes'), { headers }),
+        fetch(apiUrl('/api/admin/insurance'), { headers }),
+        fetch(apiUrl('/api/golden-card'))
       ]);
       if (schRes.ok) {
         const schData = await schRes.json();
@@ -224,7 +225,7 @@ export default function AdminDashboard() {
     setSelectedPatientId(patientId);
     setHistoryLoading(true);
     try {
-      const res = await fetch(`/api/admin/patients/${patientId}/history`, {
+      const res = await fetch(apiUrl(`/api/admin/patients/${patientId}/history`), {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
@@ -250,7 +251,7 @@ export default function AdminDashboard() {
 
     try {
       if (loadMode === 'scenario') {
-        const res = await fetch('/api/admin/load-patient-data', {
+        const res = await fetch(apiUrl('/api/admin/load-patient-data'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -284,7 +285,7 @@ export default function AdminDashboard() {
           formData.append('text', manualText);
         }
 
-        const res = await fetch('/api/admin/reports/upload-for-patient', {
+        const res = await fetch(apiUrl('/api/admin/reports/upload-for-patient'), {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${token}` },
           body: formData
@@ -314,7 +315,7 @@ export default function AdminDashboard() {
 
   const handleToggleUserStatus = async (userId) => {
     try {
-      const res = await fetch(`/api/admin/users/${userId}/toggle-status`, {
+      const res = await fetch(apiUrl(`/api/admin/users/${userId}/toggle-status`), {
         method: 'PUT',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -332,7 +333,7 @@ export default function AdminDashboard() {
   const handleCreateFacility = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch('/api/admin/facilities', {
+      const res = await fetch(apiUrl('/api/admin/facilities'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -362,7 +363,7 @@ export default function AdminDashboard() {
 
   const handleToggleSchemeActive = async (scheme) => {
     try {
-      const res = await fetch(`/api/admin/schemes/${scheme.id}`, {
+      const res = await fetch(apiUrl(`/api/admin/schemes/${scheme.id}`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -419,7 +420,7 @@ export default function AdminDashboard() {
     try {
       const url = editingSchemeId ? `/api/admin/schemes/${editingSchemeId}` : '/api/admin/schemes';
       const method = editingSchemeId ? 'PUT' : 'POST';
-      const res = await fetch(url, {
+      const res = await fetch(apiUrl(url), {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -477,7 +478,7 @@ export default function AdminDashboard() {
     try {
       const url = editingInsuranceId ? `/api/admin/insurance/${editingInsuranceId}` : '/api/admin/insurance';
       const method = editingInsuranceId ? 'PUT' : 'POST';
-      const res = await fetch(url, {
+      const res = await fetch(apiUrl(url), {
         method,
         headers: {
           'Content-Type': 'application/json',
@@ -503,7 +504,7 @@ export default function AdminDashboard() {
   const handleDeleteInsurance = async (id) => {
     if (!window.confirm('Remove this insurance guide from the platform?')) return;
     try {
-      const res = await fetch(`/api/admin/insurance/${id}`, {
+      const res = await fetch(apiUrl(`/api/admin/insurance/${id}`), {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });

@@ -8,6 +8,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { DoctorPortalLogo, UrgencyBadge } from '../components/RoleBadges';
+import { apiUrl } from '../utils/api';
 
 export default function DoctorDashboard() {
   const { user, token, isDoctor, isAdmin, isAuthenticated } = useAuth();
@@ -47,7 +48,7 @@ export default function DoctorDashboard() {
   const fetchDoctorDashboard = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/doctor/dashboard', {
+      const res = await fetch(apiUrl('/api/doctor/dashboard'), {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
@@ -65,7 +66,7 @@ export default function DoctorDashboard() {
     setSelectedPatientId(patientId);
     setHistoryLoading(true);
     try {
-      const res = await fetch(`/api/doctor/patients/${patientId}/history`, {
+      const res = await fetch(apiUrl(`/api/doctor/patients/${patientId}/history`), {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
@@ -84,7 +85,7 @@ export default function DoctorDashboard() {
     if (!editingAppt) return;
     setSubmittingNote(true);
     try {
-      const res = await fetch(`/api/doctor/appointments/${editingAppt.id}/notes`, {
+      const res = await fetch(apiUrl(`/api/doctor/appointments/${editingAppt.id}/notes`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

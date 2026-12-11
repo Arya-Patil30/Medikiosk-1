@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { apiUrl } from '../utils/api';
 import { uploadFileToStorage, db } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
@@ -192,7 +193,7 @@ export default function UploadReport() {
           headers['Authorization'] = `Bearer ${token}`;
         }
 
-        const res = await fetch('/api/reports/upload', {
+        const res = await fetch(apiUrl('/api/reports/upload'), {
           method: 'POST',
           headers,
           body: formData
@@ -222,7 +223,7 @@ export default function UploadReport() {
         const headers = {};
         if (token) headers['Authorization'] = `Bearer ${token}`;
         
-        const res = await fetch(`/api/reports/analyze-scenario/${scenarioId}`, {
+        const res = await fetch(apiUrl(`/api/reports/analyze-scenario/${scenarioId}`), {
           method: 'POST',
           headers
         });

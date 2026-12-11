@@ -8,6 +8,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { translateTerm } from '../utils/localizeContent';
+import { apiUrl } from '../utils/api';
 
 export default function Doctors() {
   const [doctors, setDoctors] = useState([]);
@@ -61,7 +62,7 @@ export default function Doctors() {
     }
 
     // Fetch specializations
-    fetch('/api/specializations')
+    fetch(apiUrl('/api/specializations'))
       .then(res => res.json())
       .then(data => setSpecializations(data.specializations || []))
       .catch(err => console.error(err));
@@ -83,7 +84,7 @@ export default function Doctors() {
       if (urlCondition) recUrl += `condition=${encodeURIComponent(urlCondition)}&`;
       if (locationFilter) recUrl += `location=${encodeURIComponent(locationFilter)}&`;
 
-      fetch(recUrl)
+      fetch(apiUrl(recUrl))
         .then(res => res.json())
         .then(data => {
           setDoctors(data.doctors || []);
@@ -108,7 +109,7 @@ export default function Doctors() {
     if (searchQuery) url += `search=${encodeURIComponent(searchQuery)}&`;
     if (locationFilter) url += `location=${encodeURIComponent(locationFilter)}&`;
 
-    fetch(url)
+    fetch(apiUrl(url))
       .then(res => res.json())
       .then(data => setDoctors(data.doctors || []))
       .catch(err => console.error(err))
@@ -144,7 +145,7 @@ export default function Doctors() {
     setBookingError('');
 
     try {
-      const res = await fetch('/api/appointments', {
+      const res = await fetch(apiUrl('/api/appointments'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

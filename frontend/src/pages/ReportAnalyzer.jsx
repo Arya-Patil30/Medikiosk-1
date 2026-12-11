@@ -10,6 +10,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { translateTerm } from '../utils/localizeContent';
+import { apiUrl } from '../utils/api';
 import { uploadFileToStorage, db } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import MedicalRecord3DVisualizer, { getRecommendedProcedure } from '../components/MedicalRecord3DVisualizer';
@@ -136,7 +137,7 @@ export default function ReportAnalyzer() {
       return;
     }
     if (reportId && !isNaN(reportId)) {
-      fetch(`/api/reports/${reportId}`, {
+      fetch(apiUrl(`/api/reports/${reportId}`), {
         headers: token ? { Authorization: `Bearer ${token}` } : {}
       })
         .then(res => res.json())
@@ -186,7 +187,7 @@ export default function ReportAnalyzer() {
     params.set('limit', '4');
 
     setLoadingDoctors(true);
-    fetch(`/api/doctors/recommend?${params.toString()}`)
+    fetch(apiUrl(`/api/doctors/recommend?${params.toString()}`))
       .then(res => res.json())
       .then(data => {
         setSuggestedDoctors(data.doctors || []);
@@ -218,7 +219,7 @@ export default function ReportAnalyzer() {
     setIsSubmittingBooking(true);
     setBookingError('');
     try {
-      const res = await fetch('/api/appointments', {
+      const res = await fetch(apiUrl('/api/appointments'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -334,7 +335,7 @@ export default function ReportAnalyzer() {
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const res = await fetch('/api/reports/upload', {
+      const res = await fetch(apiUrl('/api/reports/upload'), {
         method: 'POST',
         headers: headers,
         body: formData
@@ -377,7 +378,7 @@ export default function ReportAnalyzer() {
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch('/api/reports/analyze', {
+      const res = await fetch(apiUrl('/api/reports/analyze'), {
         method: 'POST',
         headers: headers,
         body: JSON.stringify({
@@ -423,7 +424,7 @@ export default function ReportAnalyzer() {
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch('/api/reports/analyze', {
+      const res = await fetch(apiUrl('/api/reports/analyze'), {
         method: 'POST',
         headers: headers,
         body: JSON.stringify({

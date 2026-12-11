@@ -3,6 +3,7 @@ import { MessageSquare, X, Send, Bot, User, Mic, MicOff, Volume2, Sparkles, Aler
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { apiUrl } from '../utils/api';
 
 export default function AssistantWidget() {
   const [isOpen, setIsOpen] = useState(false);
@@ -102,7 +103,7 @@ export default function AssistantWidget() {
     setIsLoading(true);
 
     try {
-      const res = await fetch('/api/assistant/chat', {
+      const res = await fetch(apiUrl('/api/assistant/chat'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

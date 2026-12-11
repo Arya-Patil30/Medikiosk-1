@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { translateTerm } from '../utils/localizeContent';
+import { apiUrl } from '../utils/api';
 
 export default function Facilities() {
   const [facilities, setFacilities] = useState([]);
@@ -33,7 +34,7 @@ export default function Facilities() {
     if (searchQuery) url += `search=${encodeURIComponent(searchQuery)}&`;
     if (pinCodeFilter) url += `pin_code=${encodeURIComponent(pinCodeFilter)}&`;
 
-    fetch(url)
+    fetch(apiUrl(url))
       .then(res => res.json())
       .then(data => {
         setFacilities(data.facilities || []);
