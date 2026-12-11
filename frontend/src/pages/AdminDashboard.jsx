@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { AdminPortalLogo, UrgencyBadge } from '../components/RoleBadges';
+import { localizeScheme, localizeInsurance, localizeGoldenCard, translateTerm } from '../utils/localizeContent';
 import { apiUrl } from '../utils/api';
 
 export default function AdminDashboard() {
@@ -117,38 +118,38 @@ export default function AdminDashboard() {
   const clinicalScenarios = [
     {
       id: 'blood_diabetic_panel',
-      title: 'Diabetic Biochemistry Panel (HbA1c & Fasting Glucose)',
-      modality: 'Blood Test',
-      severity: 'Severe',
-      description: 'Fasting Plasma Glucose 248 mg/dL, HbA1c 10.4% - Severe hyperglycemia requiring medication review.'
+      title: tr('Diabetic Biochemistry Panel (HbA1c & Fasting Glucose)', 'मधुमेह जैव रसायन पैनल (HbA1c और फास्टिंग ग्लूकोज़)', 'मधुमेह बायोकेमिस्ट्री पॅनेल (HbA1c आणि फास्टिंग ग्लुकोज)'),
+      modality: tr('Blood Test', 'रक्त जांच', 'रक्त तपासणी'),
+      severity: tr('Severe', 'गंभीर', 'तीव्र'),
+      description: tr('Fasting Plasma Glucose 248 mg/dL, HbA1c 10.4% - Severe hyperglycemia requiring medication review.', 'फास्टिंग प्लाज्मा ग्लूकोज़ 248 mg/dL, HbA1c 10.4% - दवा की समीक्षा के लिए गंभीर हाइपरग्लाइसेमिया।', 'फास्टिंग प्लाझ्मा ग्लुकोज 248 mg/dL, HbA1c 10.4% - औषधोपचाराच्या पुनरावलोकनासाठी तीव्र हायपरग्लायसेमिया.')
     },
     {
       id: 'ecg_stemi',
-      title: '12-Lead Emergency ECG (Acute Anterior STEMI)',
+      title: tr('12-Lead Emergency ECG (Acute Anterior STEMI)', '12-लीड आपातकालीन ECG (तीव्र एन्टीरियर STEMI)', '12-लीड आपत्कालीन ECG (तीव्र अँटीरियर STEMI)'),
       modality: 'ECG',
-      severity: 'Critical',
-      description: 'ST Elevation in V2-V4 (>3.5mm), Troponin I 2.8 ng/mL - Immediate ICU evaluation needed.'
+      severity: tr('Critical', 'अति गंभीर', 'अत्यंत गंभीर'),
+      description: tr('ST Elevation in V2-V4 (>3.5mm), Troponin I 2.8 ng/mL - Immediate ICU evaluation needed.', 'V2-V4 में ST एलिवेशन (>3.5mm), ट्रोपोनिन I 2.8 ng/mL - तत्काल ICU मूल्यांकन आवश्यक।', 'V2-V4 मध्ये ST एलिव्हेशन (>3.5mm), ट्रोपोनिन I 2.8 ng/mL - तात्काळ ICU तपासणी आवश्यक.')
     },
     {
       id: 'xray_pneumonia',
-      title: 'Chest X-Ray (Right Lower Lobe Pneumonia)',
-      modality: 'X-Ray',
-      severity: 'Moderate',
-      description: 'Patchy alveolar consolidation in the right lung base with air bronchograms.'
+      title: tr('Chest X-Ray (Right Lower Lobe Pneumonia)', 'छाती का एक्स-रे (दाएं निचले लोब में निमोनिया)', 'छातीचा एक्स-रे (उजव्या खालच्या लोबमध्ये न्यूमोनिया)'),
+      modality: tr('X-Ray', 'एक्स-रे', 'एक्स-रे'),
+      severity: tr('Moderate', 'मध्यम', 'मध्यम'),
+      description: tr('Patchy alveolar consolidation in the right lung base with air bronchograms.', 'एयर ब्रोंकोग्राम के साथ दाएं फेफड़े के निचले हिस्से में पैची एल्वियोलर कंसोलिडेशन।', 'एअर ब्रॉन्कोग्रामसह उजव्या फुफ्फुसाच्या तळाशी पॅची अल्व्हिओलर कन्सोलिडेशन.')
     },
     {
       id: 'mri_spine',
-      title: 'Lumbar Spine Sagittal MRI (L4-L5 Disc Extrusion)',
+      title: tr('Lumbar Spine Sagittal MRI (L4-L5 Disc Extrusion)', 'लम्बर स्पाइन सैजिटल MRI (L4-L5 डिस्क एक्सट्रूज़न)', 'लंबर स्पाइन सॅजिटल MRI (L4-L5 डिस्क एक्सट्रुजन)'),
       modality: 'MRI',
-      severity: 'Moderate',
-      description: 'Broad-based posterocentral disc protrusion at L4-L5 with mild spinal canal impingement.'
+      severity: tr('Moderate', 'मध्यम', 'मध्यम'),
+      description: tr('Broad-based posterocentral disc protrusion at L4-L5 with mild spinal canal impingement.', 'हल्के स्पाइनल कैनाल इम्पिंजमेंट के साथ L4-L5 पर ब्रॉड-बेस्ड पोस्टीरोसेंट्रल डिस्क प्रोट्रूज़न।', 'सौम्य स्पाइनल कॅनाल इम्पिंजमेंटसह L4-L5 येथे ब्रॉड-बेस्ड पोस्टीरोसेंट्रल डिस्क प्रोट्रुजन.')
     },
     {
       id: 'usg_fatty_liver',
-      title: 'Abdominal Ultrasound (Grade II Hepatic Steatosis)',
-      modality: 'Ultrasound',
-      severity: 'Moderate',
-      description: 'Diffusely increased hepatic parenchymal echogenicity with sound attenuation.'
+      title: tr('Abdominal Ultrasound (Grade II Hepatic Steatosis)', 'पेट का अल्ट्रासाउंड (ग्रेड II फैटी लिवर)', 'पोटाचा अल्ट्रासाउंड (ग्रेड II फॅटी लिव्हर)'),
+      modality: tr('Ultrasound', 'अल्ट्रासाउंड', 'अल्ट्रासाउंड'),
+      severity: tr('Moderate', 'मध्यम', 'मध्यम'),
+      description: tr('Diffusely increased hepatic parenchymal echogenicity with sound attenuation.', 'साउंड एटेन्यूएशन के साथ लिवर पैरेंकाइमल इकोजेनिटी में व्यापक वृद्धि।', 'ध्वनी क्षीणतेसह यकृत पॅरेन्कायमल इकोजेनिसिटीमध्ये वाढ.')
     }
   ];
 
@@ -515,13 +516,13 @@ export default function AdminDashboard() {
   };
 
   const chartData = stats ? [
-    { name: 'Users', count: stats.total_users, fill: '#7c3aed' },
-    { name: 'Patients', count: stats.total_patients, fill: '#0284c7' },
-    { name: 'Doctors', count: stats.total_doctors, fill: '#0d9488' },
-    { name: 'Appts', count: stats.total_appointments, fill: '#6366f1' },
-    { name: 'Facilities', count: stats.total_facilities, fill: '#f59e0b' },
-    { name: 'Reports', count: stats.total_reports, fill: '#10b981' },
-    { name: 'Schemes', count: stats.total_schemes, fill: '#8b5cf6' },
+    { name: tr('Users', 'उपयोगकर्ता', 'वापरकर्ते'), count: stats.total_users, fill: '#7c3aed' },
+    { name: tr('Patients', 'मरीज़', 'रुग्ण'), count: stats.total_patients, fill: '#0284c7' },
+    { name: tr('Doctors', 'डॉक्टर', 'डॉक्टर'), count: stats.total_doctors, fill: '#0d9488' },
+    { name: tr('Appts', 'अपॉइंटमेंट', 'भेटी'), count: stats.total_appointments, fill: '#6366f1' },
+    { name: tr('Facilities', 'सुविधाएं', 'सुविधा'), count: stats.total_facilities, fill: '#f59e0b' },
+    { name: tr('Reports', 'रिपोर्ट', 'अहवाल'), count: stats.total_reports, fill: '#10b981' },
+    { name: tr('Schemes', 'योजनाएं', 'योजना'), count: stats.total_schemes, fill: '#8b5cf6' },
   ] : [];
 
   const filteredPatients = enrolledPatients.filter(p => {
@@ -684,7 +685,7 @@ export default function AdminDashboard() {
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Filter enrolled patients by name, phone, village..."
+                  placeholder={tr('Filter enrolled patients by name, phone, village...', 'नाम, फोन या गांव से मरीज खोजें...', 'नाव, फोन किंवा गावावरून रुग्ण शोधा...')}
                   value={patientSearch}
                   onChange={(e) => setPatientSearch(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
@@ -693,7 +694,7 @@ export default function AdminDashboard() {
 
               {/* Urgency Filter */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-                <span className="text-xs text-slate-500 font-semibold mr-1">Triage:</span>
+                <span className="text-xs text-slate-500 font-semibold mr-1">{tr('Triage:', 'प्राथमिकता:', 'तातडी:')}</span>
                 {['all', 'critical', 'severe', 'moderate', 'routine'].map((level) => (
                   <button
                     key={level}
@@ -704,7 +705,7 @@ export default function AdminDashboard() {
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
-                    {level}
+                    {level === 'all' ? tr('All', 'सभी', 'सर्व') : translateTerm(level.charAt(0).toUpperCase() + level.slice(1), language)}
                   </button>
                 ))}
               </div>
@@ -719,7 +720,7 @@ export default function AdminDashboard() {
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="text-[10px] font-bold text-slate-400">PATIENT #{p.id}</span>
+                        <span className="text-[10px] font-bold text-slate-400">{tr('PATIENT', 'मरीज', 'रुग्ण')} #{p.id}</span>
                         <h3 className="font-bold text-base text-slate-900">{p.full_name}</h3>
                         <p className="text-xs text-slate-500">{p.email}</p>
                       </div>
@@ -727,25 +728,25 @@ export default function AdminDashboard() {
                     </div>
 
                     <div className="text-xs text-slate-600 space-y-1 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      <p><span className="font-semibold text-slate-700">Demographics:</span> {p.gender} &bull; Blood: {p.blood_group}</p>
-                      <p><span className="font-semibold text-slate-700">Location:</span> {p.village_town || 'Sangli'}, {p.district}</p>
-                      <p><span className="font-semibold text-slate-700">Phone:</span> {p.phone || 'None'}</p>
-                      <p><span className="font-semibold text-slate-700">Chronic:</span> {p.chronic_conditions || 'None'}</p>
+                      <p><span className="font-semibold text-slate-700">{tr('Demographics:', 'विवरण:', 'माहिती:')}</span> {p.gender} &bull; {tr('Blood:', 'रक्त:', 'रक्तगट:')} {p.blood_group}</p>
+                      <p><span className="font-semibold text-slate-700">{tr('Location:', 'स्थान:', 'ठिकाण:')}</span> {translateTerm(p.village_town || 'Sangli', language)}, {translateTerm(p.district, language)}</p>
+                      <p><span className="font-semibold text-slate-700">{tr('Phone:', 'फोन:', 'फोन:')}</span> {p.phone || tr('None', 'उपलब्ध नहीं', 'नाही')}</p>
+                      <p><span className="font-semibold text-slate-700">{tr('Chronic:', 'पुरानी बीमारी:', 'जुने आजार:')}</span> {p.chronic_conditions || tr('None', 'कोई नहीं', 'काहीही नाही')}</p>
                     </div>
 
                     {/* Latest Medical Report */}
                     {p.latest_report ? (
                       <div className="bg-sky-50/70 border border-sky-100 p-2.5 rounded-xl text-xs space-y-0.5">
                         <div className="flex items-center justify-between text-sky-900 font-bold">
-                          <span>Latest Lab Report</span>
+                          <span>{tr('Latest Lab Report', 'नवीनतम लैब रिपोर्ट', 'अलीकडील अहवाल')}</span>
                           <span className="text-[10px] uppercase">{p.latest_report.modality}</span>
                         </div>
                         <p className="font-bold text-slate-800 truncate">{p.latest_report.title}</p>
-                        <p className="text-slate-600 text-[11px]">Finding: {p.latest_report.condition_name} ({p.latest_report.severity})</p>
+                        <p className="text-slate-600 text-[11px]">{tr('Finding:', 'निष्कर्ष:', 'निष्कर्ष:')} {translateTerm(p.latest_report.condition_name, language)} ({translateTerm(p.latest_report.severity, language)})</p>
                       </div>
                     ) : (
                       <div className="bg-slate-50 border border-dashed border-slate-200 p-2.5 rounded-xl text-xs text-slate-500 text-center">
-                        No lab reports on file
+                        {tr('No lab reports on file', 'कोई लैब रिपोर्ट नहीं', 'कोणताही अहवाल नोंदवलेला नाही')}
                       </div>
                     )}
                   </div>
@@ -756,7 +757,7 @@ export default function AdminDashboard() {
                       className="py-1.5 px-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center justify-center gap-1"
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>History</span>
+                      <span>{tr('History', 'इतिहास', 'इतिहास')}</span>
                     </button>
 
                     <button
@@ -767,7 +768,7 @@ export default function AdminDashboard() {
                       className="py-1.5 px-2 bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-xs font-bold rounded-xl flex items-center justify-center gap-1"
                     >
                       <Upload className="w-3.5 h-3.5" />
-                      <span>Load Data</span>
+                      <span>{tr('Load Data', 'डेटा जोड़ें', 'डेटा भरा')}</span>
                     </button>
                   </div>
                 </div>
@@ -776,8 +777,8 @@ export default function AdminDashboard() {
               {filteredPatients.length === 0 && (
                 <div className="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center">
                   <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="text-sm font-bold text-slate-700">No enrolled patients found</p>
-                  <p className="text-xs text-slate-500 mt-1">Try adjusting the urgency or search query.</p>
+                  <p className="text-sm font-bold text-slate-700">{tr('No enrolled patients found', 'कोई पंजीकृत मरीज नहीं मिला', 'कोणतेही नोंदणीकृत रुग्ण आढळले नाहीत')}</p>
+                  <p className="text-xs text-slate-500 mt-1">{tr('Try adjusting the urgency or search query.', 'कृपया खोज या प्राथमिकता फ़िल्टर बदलकर देखें।', 'कृपया शोध किंवा फिल्टर बदलून पहा.')}</p>
                 </div>
               )}
             </div>
@@ -791,13 +792,17 @@ export default function AdminDashboard() {
               <div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-xs font-bold mb-1">
                   <Database className="w-3.5 h-3.5" />
-                  <span>Admin Clinical Data Loader</span>
+                  <span>{tr('Admin Clinical Data Loader', 'एडमिन क्लिनिकल डेटा लोडर', 'अॅडमिन वैद्यकीय डेटा लोडर')}</span>
                 </div>
                 <h2 className="text-xl font-black text-slate-900 tracking-tight">
-                  Load & Store Lab Reports for Enrolled Patients
+                  {tr('Load & Store Lab Reports for Enrolled Patients', 'पंजीकृत मरीजों के लिए लैब रिपोर्ट जोड़ें और सहेजें', 'नोंदणीकृत रुग्णांसाठी लॅब अहवाल भरा व जतन करा')}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Select any enrolled patient and either upload a real lab report (PDF/Image) or load clinical benchmark test results. Reports are immediately analyzed by OCR and saved directly to the patient's record.
+                  {tr(
+                    'Select any enrolled patient and either upload a real lab report (PDF/Image) or load clinical benchmark test results. Reports are immediately analyzed by OCR and saved directly to the patient\'s record.',
+                    'किसी भी पंजीकृत मरीज को चुनें और वास्तविक लैब रिपोर्ट (PDF/फोटो) या नमूना रिपोर्ट अपलोड करें। सिस्टम तुरंत OCR विश्लेषण कर मरीज के रिकॉर्ड में सहेजेगा।',
+                    'कोणत्याही नोंदणीकृत रुग्णाची निवड करून प्रत्यक्ष लॅब अहवाल (PDF/फोटो) किंवा नमुना अहवाल अपलोड करा. प्रणाली त्वरित OCR विश्लेषण करून अहवाल जतन करेल.'
+                  )}
                 </p>
               </div>
 
@@ -828,7 +833,7 @@ export default function AdminDashboard() {
                 {/* Step 1: Select Enrolled Patient */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-slate-700 block">
-                    1. Target Enrolled Patient
+                    {tr('1. Target Enrolled Patient', '1. मरीज चुनें', '१. रुग्ण निवडा')}
                   </label>
                   <select
                     value={targetPatientId}
@@ -836,10 +841,10 @@ export default function AdminDashboard() {
                     className="w-full px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
                     required
                   >
-                    <option value="">-- Choose an enrolled patient --</option>
+                    <option value="">{tr('-- Choose an enrolled patient --', '-- पंजीकृत मरीज चुनें --', '-- नोंदणीकृत रुग्ण निवडा --')}</option>
                     {enrolledPatients.map((p) => (
                       <option key={p.id} value={p.id}>
-                        Patient #{p.id}: {p.full_name} ({p.gender}, Blood: {p.blood_group}, Urgency: {p.urgency})
+                        {tr('Patient', 'मरीज', 'रुग्ण')} #{p.id}: {p.full_name} ({p.gender}, {tr('Blood', 'रक्त', 'रक्तगट')}: {p.blood_group}, {translateTerm(p.urgency, language)})
                       </option>
                     ))}
                   </select>
@@ -848,7 +853,7 @@ export default function AdminDashboard() {
                 {/* Step 2: Choose Data Source Method */}
                 <div className="space-y-2">
                   <label className="text-xs font-bold text-slate-700 block">
-                    2. Select Data Source Mode
+                    {tr('2. Select Data Source Mode', '2. डेटा स्रोत चुनें', '२. डेटा स्रोत निवडा')}
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     <button
@@ -861,7 +866,7 @@ export default function AdminDashboard() {
                       }`}
                     >
                       <Sparkles className="w-4 h-4 text-purple-600" />
-                      <span>Clinical Scenarios</span>
+                      <span>{tr('Clinical Scenarios', 'क्लिनिकल नमूना', 'वैद्यकीय नमुना')}</span>
                     </button>
 
                     <button
@@ -874,7 +879,7 @@ export default function AdminDashboard() {
                       }`}
                     >
                       <Upload className="w-4 h-4 text-purple-600" />
-                      <span>Upload File (PDF/Image)</span>
+                      <span>{tr('Upload File (PDF/Image)', 'फ़ाइल अपलोड (PDF/फोटो)', 'फाईल अपलोड (PDF/फोटो)')}</span>
                     </button>
 
                     <button
@@ -887,7 +892,7 @@ export default function AdminDashboard() {
                       }`}
                     >
                       <FileText className="w-4 h-4 text-purple-600" />
-                      <span>Manual OCR Text</span>
+                      <span>{tr('Manual OCR Text', 'टेक्स्ट दर्ज करें', 'मजकूर भरा')}</span>
                     </button>
                   </div>
                 </div>
@@ -896,7 +901,7 @@ export default function AdminDashboard() {
                 {loadMode === 'scenario' && (
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-slate-700 block">
-                      Choose Verified Diagnostic Profile
+                      {tr('Choose Verified Diagnostic Profile', 'सत्यापित क्लिनिकल नमूना चुनें', 'प्रमाणित वैद्यकीय नमुना निवडा')}
                     </label>
                     <div className="space-y-2">
                       {clinicalScenarios.map((sc) => (
@@ -933,7 +938,7 @@ export default function AdminDashboard() {
                 {loadMode === 'file' && (
                   <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
                     <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">Report Title</label>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">{tr('Report Title', 'रिपोर्ट शीर्षक', 'अहवालाचे शीर्षक')}</label>
                       <input
                         type="text"
                         placeholder="e.g. Fasting Lipid Profile & Renal Screen"
@@ -945,23 +950,23 @@ export default function AdminDashboard() {
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">Diagnostic Modality</label>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">{tr('Diagnostic Modality', 'जांच प्रकार', 'तपासणी प्रकार')}</label>
                       <select
                         value={uploadModality}
                         onChange={(e) => setUploadModality(e.target.value)}
                         className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
                       >
-                        <option value="blood_test">Blood Test / Biochemistry</option>
-                        <option value="ecg">Electrocardiogram (ECG)</option>
-                        <option value="xray">Digital X-Ray</option>
-                        <option value="mri">Magnetic Resonance Imaging (MRI)</option>
-                        <option value="ct">Computed Tomography (CT)</option>
-                        <option value="ultrasound">Ultrasound (USG)</option>
+                        <option value="blood_test">{tr('Blood Test / Biochemistry', 'रक्त जांच / पैथोलॉजी', 'रक्त तपासणी / पॅथॉलॉजी')}</option>
+                        <option value="ecg">{tr('Electrocardiogram (ECG)', 'ईसीजी (ECG)', 'ईसीजी (ECG)')}</option>
+                        <option value="xray">{tr('Digital X-Ray', 'डिजिटल एक्स-रे (X-Ray)', 'डिजिटल एक्स-रे (X-Ray)')}</option>
+                        <option value="mri">{tr('Magnetic Resonance Imaging (MRI)', 'एमआरआई (MRI)', 'एमआरआय (MRI)')}</option>
+                        <option value="ct">{tr('Computed Tomography (CT)', 'सीटी (CT) स्कैन', 'सीटी (CT) स्कॅन')}</option>
+                        <option value="ultrasound">{tr('Ultrasound (USG)', 'अल्ट्रासाउंड (USG)', 'सोनोग्राफी (USG)')}</option>
                       </select>
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">Select File (PDF, PNG, JPG)</label>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">{tr('Select File (PDF, PNG, JPG)', 'फ़ाइल चुनें (PDF, PNG, JPG)', 'फाईल निवडा (PDF, PNG, JPG)')}</label>
                       <input
                         type="file"
                         accept=".pdf,.png,.jpg,.jpeg,.webp"
@@ -977,7 +982,7 @@ export default function AdminDashboard() {
                 {loadMode === 'text' && (
                   <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
                     <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">Report Title</label>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">{tr('Report Title', 'रिपोर्ट शीर्षक', 'अहवालाचे शीर्षक')}</label>
                       <input
                         type="text"
                         placeholder="e.g. Fasting Blood Sugar Test"
@@ -987,25 +992,25 @@ export default function AdminDashboard() {
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">Diagnostic Modality</label>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">{tr('Diagnostic Modality', 'जांच प्रकार', 'तपासणी प्रकार')}</label>
                       <select
                         value={uploadModality}
                         onChange={(e) => setUploadModality(e.target.value)}
                         className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
                       >
-                        <option value="blood_test">Blood Test / Biochemistry</option>
-                        <option value="ecg">Electrocardiogram (ECG)</option>
-                        <option value="xray">Digital X-Ray</option>
+                        <option value="blood_test">{tr('Blood Test / Biochemistry', 'रक्त जांच', 'रक्त तपासणी')}</option>
+                        <option value="ecg">{tr('Electrocardiogram (ECG)', 'ईसीजी (ECG)', 'ईसीजी (ECG)')}</option>
+                        <option value="xray">{tr('Digital X-Ray', 'एक्स-रे (X-Ray)', 'एक्स-रे (X-Ray)')}</option>
                         <option value="mri">MRI</option>
                         <option value="ct">CT</option>
-                        <option value="ultrasound">Ultrasound</option>
+                        <option value="ultrasound">{tr('Ultrasound', 'अल्ट्रासाउंड', 'सोनोग्राफी')}</option>
                       </select>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">Raw Report Content</label>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">{tr('Raw Report Content', 'रिपोर्ट टेक्स्ट', 'अहवाल मजकूर')}</label>
                       <textarea
                         rows={4}
-                        placeholder="Enter lab values, findings, or doctor impressions..."
+                        placeholder={tr('Enter lab values, findings, or doctor impressions...', 'लैब मान या रिपोर्ट निष्कर्ष लिखें...', 'तपासणी मूल्ये किंवा निष्कर्ष लिहा...')}
                         value={manualText}
                         onChange={(e) => setManualText(e.target.value)}
                         className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
@@ -1023,12 +1028,12 @@ export default function AdminDashboard() {
                   {isSubmittingData ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Processing & Saving to Patient Record...</span>
+                      <span>{tr('Processing & Saving to Patient Record...', 'प्रोसेस कर सहेजा जा रहा है...', 'प्रक्रिया करून जतन करत आहोत...')}</span>
                     </>
                   ) : (
                     <>
                       <Database className="w-4 h-4" />
-                      <span>Process & Save to Selected Patient</span>
+                      <span>{tr('Process & Save to Selected Patient', 'चयनित मरीज के रिकॉर्ड में सहेजें', 'निवडलेल्या रुग्णाच्या खात्यात जतन करा')}</span>
                     </>
                   )}
                 </button>
@@ -1043,7 +1048,7 @@ export default function AdminDashboard() {
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs">
               <h3 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-purple-600" />
-                <span>Platform Metrics Distribution</span>
+                <span>{tr('Platform Metrics Distribution', 'प्लेटफ़ॉर्म आंकड़ों का वितरण', 'प्लॅटफॉर्म आकडेवारी वितरण')}</span>
               </h3>
               <div className="h-64 sm:h-72">
                 <ResponsiveContainer width="100%" height="100%">
@@ -1067,16 +1072,16 @@ export default function AdminDashboard() {
         {/* TAB 4: Users Directory */}
         {activeTab === 'users' && (
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-            <h3 className="text-sm font-bold text-slate-900">User Accounts Directory</h3>
+            <h3 className="text-sm font-bold text-slate-900">{tr('User Accounts Directory', 'उपयोगकर्ता खाते सूची', 'वापरकर्ता खाते यादी')}</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-600">
                 <thead className="bg-slate-50 uppercase text-[10px] text-slate-400 font-bold border-b border-slate-100">
                   <tr>
-                    <th className="py-3 px-3">User</th>
-                    <th className="py-3 px-3">Role</th>
-                    <th className="py-3 px-3">Phone</th>
-                    <th className="py-3 px-3">Status</th>
-                    <th className="py-3 px-3 text-right">Action</th>
+                    <th className="py-3 px-3">{tr('User', 'उपयोगकर्ता', 'वापरकर्ता')}</th>
+                    <th className="py-3 px-3">{tr('Role', 'भूमिका', 'भूमिका')}</th>
+                    <th className="py-3 px-3">{tr('Phone', 'फोन', 'फोन')}</th>
+                    <th className="py-3 px-3">{tr('Status', 'स्थिति', 'स्थिती')}</th>
+                    <th className="py-3 px-3 text-right">{tr('Action', 'कार्रवाई', 'कृती')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
@@ -1096,7 +1101,7 @@ export default function AdminDashboard() {
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           u.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                         }`}>
-                          {u.is_active ? 'Active' : 'Deactivated'}
+                          {u.is_active ? tr('Active', 'सक्रिय', 'सक्रिय') : tr('Deactivated', 'निष्क्रिय', 'बंद')}
                         </span>
                       </td>
                       <td className="py-3 px-3 text-right">
@@ -1105,7 +1110,7 @@ export default function AdminDashboard() {
                             onClick={() => handleToggleUserStatus(u.id)}
                             className="text-xs font-bold text-purple-700 hover:text-purple-800 hover:underline"
                           >
-                            {u.is_active ? 'Deactivate' : 'Activate'}
+                            {u.is_active ? tr('Deactivate', 'निष्क्रिय करें', 'बंद करा') : tr('Activate', 'सक्रिय करें', 'सक्रिय करा')}
                           </button>
                         )}
                       </td>
@@ -1120,7 +1125,7 @@ export default function AdminDashboard() {
         {/* TAB 5: Audit Logs */}
         {activeTab === 'logs' && (
           <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-4">
-            <h3 className="text-sm font-bold text-slate-900">System Security Audit Trail</h3>
+            <h3 className="text-sm font-bold text-slate-900">{tr('System Security Audit Trail', 'सिस्टम सुरक्षा ऑडिट लॉग', 'प्रणाली सुरक्षा तपासणी नोंदी')}</h3>
             <div className="space-y-2">
               {auditLogs.map((log) => (
                 <div key={log.id} className="p-3 bg-slate-50 rounded-xl text-xs space-y-0.5 border border-slate-100">
@@ -1129,7 +1134,7 @@ export default function AdminDashboard() {
                     <span className="text-slate-400">{new Date(log.timestamp).toLocaleString()}</span>
                   </div>
                   <p className="text-slate-700">{log.details}</p>
-                  <p className="text-[10px] text-slate-400">Target: {log.target_table} #{log.record_id} &bull; IP: {log.ip_address}</p>
+                  <p className="text-[10px] text-slate-400">{tr('Target:', 'लक्ष्य:', 'नोंद:')} {log.target_table} #{log.record_id} &bull; IP: {log.ip_address}</p>
                 </div>
               ))}
             </div>
@@ -1144,13 +1149,17 @@ export default function AdminDashboard() {
               <div>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold mb-1">
                   <Shield className="w-3.5 h-3.5" />
-                  <span>Verified Welfare, Cashless Insurance &amp; Golden Card Hub</span>
+                  <span>{tr('Verified Welfare, Cashless Insurance & Golden Card Hub', 'सत्यापित सरकारी योजना, कैशलेस बीमा व गोल्डन कार्ड केंद्र', 'प्रमाणित शासकीय योजना, कॅशलेस विमा व गोल्डन कार्ड केंद्र')}</span>
                 </div>
                 <h2 className="text-xl font-black text-slate-900">
-                  Manage Healthcare Schemes, Insurance Policies &amp; Official Portals
+                  {tr('Manage Healthcare Schemes, Insurance Policies & Official Portals', 'स्वास्थ्य योजनाएं, बीमा पॉलिसियां और आधिकारिक पोर्टल प्रबंधित करें', 'आरोग्य योजना, विमा पॉलिसी आणि अधिकृत पोर्टल्स व्यवस्थापित करा')}
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Every scheme &amp; policy provides both a direct external government link AND a guaranteed in-app Offline Official Dossier (in case a portal is slow or unreachable).
+                  {tr(
+                    'Every scheme & policy provides both a direct external government link AND a guaranteed in-app Offline Official Dossier (in case a portal is slow or unreachable).',
+                    'प्रत्येक योजना और पॉलिसी में सीधे सरकारी पोर्टल लिंक के साथ ऐप के अंदर पूर्ण विवरण भी उपलब्ध है।',
+                    'प्रत्येक योजनेसोबत अधिकृत सरकारी लिंक तसेच अ‍ॅपमधील संपूर्ण ऑफलाइन माहिती उपलब्ध आहे.'
+                  )}
                 </p>
               </div>
 
@@ -1160,7 +1169,7 @@ export default function AdminDashboard() {
                   className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-colors"
                 >
                   <Eye className="w-3.5 h-3.5 text-sky-600" />
-                  <span>Open Patient View (/schemes)</span>
+                  <span>{tr('Open Patient View (/schemes)', 'मरीज दृश्य खोलें (/schemes)', 'रुग्ण विभाग पहा (/schemes)')}</span>
                 </Link>
                 <button
                   type="button"
@@ -1168,7 +1177,7 @@ export default function AdminDashboard() {
                   className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Add Scheme</span>
+                  <span>{tr('Add Scheme', 'योजना जोड़ें', 'योजना जोडा')}</span>
                 </button>
                 <button
                   type="button"
@@ -1176,7 +1185,7 @@ export default function AdminDashboard() {
                   className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Add Insurance</span>
+                  <span>{tr('Add Insurance', 'बीमा जोड़ें', 'विमा जोडा')}</span>
                 </button>
               </div>
             </div>
@@ -1191,7 +1200,7 @@ export default function AdminDashboard() {
                     schemesSubTab === 'schemes' ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Government Schemes ({adminSchemes.length})
+                  {tr('Government Schemes', 'सरकारी योजनाएं', 'शासकीय योजना')} ({adminSchemes.length})
                 </button>
                 <button
                   type="button"
@@ -1200,7 +1209,7 @@ export default function AdminDashboard() {
                     schemesSubTab === 'insurance' ? 'bg-white text-sky-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Insurance Policies ({adminInsurances.length})
+                  {tr('Insurance Policies', 'बीमा पॉलिसियां', 'विमा पॉलिसी')} ({adminInsurances.length})
                 </button>
                 <button
                   type="button"
@@ -1212,7 +1221,7 @@ export default function AdminDashboard() {
                   }`}
                 >
                   <CreditCard className="w-3.5 h-3.5" />
-                  <span>Ayushman Golden Card Guide</span>
+                  <span>{tr('Ayushman Golden Card Guide', 'आयुष्मान गोल्डन कार्ड गाइड', 'आयुष्मान गोल्डन कार्ड माहिती')}</span>
                 </button>
               </div>
 
@@ -1223,7 +1232,7 @@ export default function AdminDashboard() {
                     type="text"
                     value={schemeSearch}
                     onChange={(e) => setSchemeSearch(e.target.value)}
-                    placeholder="Search scheme, code, or policy..."
+                    placeholder={tr('Search scheme, code, or policy...', 'योजना, कोड या पॉलिसी खोजें...', 'योजना, कोड किंवा पॉलिसी शोधा...')}
                     className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   />
                 </div>
@@ -1239,7 +1248,8 @@ export default function AdminDashboard() {
                     (s.scheme_code || '').toLowerCase().includes(schemeSearch.toLowerCase()) ||
                     (s.description || '').toLowerCase().includes(schemeSearch.toLowerCase())
                   )
-                  .map((s) => {
+                  .map((rawScheme) => {
+                    const s = localizeScheme(rawScheme, language);
                     const safeUrl = normalizePortalUrl(s.official_portal_url);
                     return (
                       <div key={s.id} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col justify-between space-y-4">
@@ -1249,20 +1259,20 @@ export default function AdminDashboard() {
                               <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
                                 s.authority_level === 'Central' ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'
                               }`}>
-                                {s.authority_level} &bull; {s.state_name}
+                                {s.authority_level_display || s.authority_level} &bull; {s.state_name_display || s.state_name}
                               </span>
                               <span className="text-[11px] font-bold text-slate-500">{s.scheme_code}</span>
                             </div>
                             <button
                               type="button"
-                              onClick={() => handleToggleSchemeActive(s)}
+                              onClick={() => handleToggleSchemeActive(rawScheme)}
                               className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border ${
                                 s.is_active
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : 'bg-slate-100 text-slate-500 border-slate-200'
                               }`}
                             >
-                              {s.is_active ? 'Active' : 'Hidden'}
+                              {s.is_active ? tr('Active', 'सक्रिय', 'सक्रिय') : tr('Hidden', 'छिपा', 'लपवलेले')}
                             </button>
                           </div>
 
@@ -1270,9 +1280,9 @@ export default function AdminDashboard() {
                           <p className="text-xs text-slate-600 line-clamp-2">{s.description}</p>
 
                           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-[11px] space-y-1">
-                            <p><strong className="text-slate-700">Benefits:</strong> {s.key_benefits}</p>
-                            <p><strong className="text-slate-700">Helpline:</strong> <a href={`tel:${s.helpline_number}`} className="text-emerald-700 font-bold hover:underline">{s.helpline_number}</a></p>
-                            <p className="truncate"><strong className="text-slate-700">Portal URL:</strong> <span className="text-sky-700">{safeUrl}</span></p>
+                            <p><strong className="text-slate-700">{tr('Benefits:', 'लाभ:', 'फायदे:')}</strong> {s.key_benefits}</p>
+                            <p><strong className="text-slate-700">{tr('Helpline:', 'हेल्पलाइन:', 'हेल्पलाइन:')}</strong> <a href={`tel:${s.helpline_number}`} className="text-emerald-700 font-bold hover:underline">{s.helpline_number}</a></p>
+                            <p className="truncate"><strong className="text-slate-700">{tr('Portal URL:', 'पोर्टल लिंक:', 'पोर्टल लिंक:')}</strong> <span className="text-sky-700">{safeUrl}</span></p>
                           </div>
                         </div>
 
@@ -1284,7 +1294,7 @@ export default function AdminDashboard() {
                               className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-xl text-[11px] font-bold flex items-center gap-1"
                             >
                               <BookOpen className="w-3.5 h-3.5" />
-                              <span>In-App Guide</span>
+                              <span>{tr('In-App Guide', 'पूर्ण जानकारी', 'अ‍ॅपमधील माहिती')}</span>
                             </button>
                             <a
                               href={safeUrl}
@@ -1292,7 +1302,7 @@ export default function AdminDashboard() {
                               rel="noopener noreferrer"
                               className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-bold flex items-center gap-1"
                             >
-                              <span>Open Portal</span>
+                              <span>{tr('Open Portal', 'पोर्टल खोलें', 'पोर्टल उघडा')}</span>
                               <ExternalLink className="w-3 h-3" />
                             </a>
                             <button
@@ -1302,17 +1312,17 @@ export default function AdminDashboard() {
                               title="Copy Portal Link"
                             >
                               {copiedUrl === safeUrl ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                              <span>{copiedUrl === safeUrl ? 'Copied' : 'Copy'}</span>
+                              <span>{copiedUrl === safeUrl ? tr('Copied', 'कॉपी हुआ', 'कॉपी झाले') : tr('Copy', 'कॉपी', 'कॉपी')}</span>
                             </button>
                           </div>
 
                           <button
                             type="button"
-                            onClick={() => handleOpenEditScheme(s)}
+                            onClick={() => handleOpenEditScheme(rawScheme)}
                             className="px-2.5 py-1.5 text-purple-700 hover:bg-purple-50 rounded-xl text-[11px] font-bold flex items-center gap-1"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
-                            <span>Edit</span>
+                            <span>{tr('Edit', 'संपादित करें', 'बदल करा')}</span>
                           </button>
                         </div>
                       </div>
@@ -1330,7 +1340,8 @@ export default function AdminDashboard() {
                     (ins.provider_name || '').toLowerCase().includes(schemeSearch.toLowerCase()) ||
                     (ins.key_benefits || '').toLowerCase().includes(schemeSearch.toLowerCase())
                   )
-                  .map((ins) => {
+                  .map((rawIns) => {
+                    const ins = localizeInsurance(rawIns, language);
                     const safeUrl = normalizePortalUrl(ins.official_link);
                     return (
                       <div key={ins.id} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col justify-between space-y-4">
@@ -1349,9 +1360,9 @@ export default function AdminDashboard() {
                           </div>
 
                           <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 text-[11px] space-y-1">
-                            <p><strong className="text-slate-700">Inclusions:</strong> {ins.key_benefits}</p>
-                            <p><strong className="text-slate-700">Claim Steps:</strong> {ins.claim_process_steps}</p>
-                            <p className="truncate"><strong className="text-slate-700">Regulatory URL:</strong> <span className="text-sky-700">{safeUrl}</span></p>
+                            <p><strong className="text-slate-700">{tr('Inclusions:', 'मुख्य लाभ:', 'समाविष्ट लाभ:')}</strong> {ins.key_benefits}</p>
+                            <p><strong className="text-slate-700">{tr('Claim Steps:', 'क्लेम प्रक्रिया:', 'क्लेम प्रक्रिया:')}</strong> {ins.claim_process_steps}</p>
+                            <p className="truncate"><strong className="text-slate-700">{tr('Regulatory URL:', 'आधिकारिक लिंक:', 'अधिकृत लिंक:')}</strong> <span className="text-sky-700">{safeUrl}</span></p>
                           </div>
                         </div>
 
@@ -1363,7 +1374,7 @@ export default function AdminDashboard() {
                               className="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 rounded-xl text-[11px] font-bold flex items-center gap-1"
                             >
                               <BookOpen className="w-3.5 h-3.5" />
-                              <span>In-App Claims Guide</span>
+                              <span>{tr('In-App Claims Guide', 'क्लेम गाइड देखें', 'क्लेम माहिती पहा')}</span>
                             </button>
                             <a
                               href={safeUrl}
@@ -1371,7 +1382,7 @@ export default function AdminDashboard() {
                               rel="noopener noreferrer"
                               className="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-[11px] font-bold flex items-center gap-1"
                             >
-                              <span>Open Official Link</span>
+                              <span>{tr('Open Official Link', 'लिंक खोलें', 'लिंक उघडा')}</span>
                               <ExternalLink className="w-3 h-3" />
                             </a>
                             <button
@@ -1380,14 +1391,14 @@ export default function AdminDashboard() {
                               className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[11px] font-bold flex items-center gap-1"
                             >
                               {copiedUrl === safeUrl ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                              <span>{copiedUrl === safeUrl ? 'Copied' : 'Copy'}</span>
+                              <span>{copiedUrl === safeUrl ? tr('Copied', 'कॉपी हुआ', 'कॉपी झाले') : tr('Copy', 'कॉपी', 'कॉपी')}</span>
                             </button>
                           </div>
 
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
-                              onClick={() => handleOpenEditInsurance(ins)}
+                              onClick={() => handleOpenEditInsurance(rawIns)}
                               className="p-1.5 text-purple-700 hover:bg-purple-50 rounded-lg"
                               title="Edit Policy"
                             >
@@ -1395,7 +1406,7 @@ export default function AdminDashboard() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleDeleteInsurance(ins.id)}
+                              onClick={() => handleDeleteInsurance(rawIns.id)}
                               className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"
                               title="Delete Policy"
                             >
@@ -1410,7 +1421,9 @@ export default function AdminDashboard() {
             )}
 
             {/* Sub-tab C: Golden Card Info Hub */}
-            {schemesSubTab === 'golden_card' && goldenCardInfo && (
+            {schemesSubTab === 'golden_card' && goldenCardInfo && (() => {
+              const locGolden = localizeGoldenCard(goldenCardInfo, language);
+              return (
               <div className="space-y-5">
                 <div className="bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 text-slate-950 rounded-3xl p-6 sm:p-8 shadow-lg">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1419,11 +1432,11 @@ export default function AdminDashboard() {
                         <CreditCard className="w-3.5 h-3.5" />
                         <span>PM-JAY + MJPJAY + Vaya Vandana 70+</span>
                       </span>
-                      <h3 className="text-2xl font-black mt-2">{goldenCardInfo.title}</h3>
-                      <p className="text-sm font-bold text-slate-900/90 mt-1">{goldenCardInfo.coverage_limit}</p>
+                      <h3 className="text-2xl font-black mt-2">{locGolden.title}</h3>
+                      <p className="text-sm font-bold text-slate-900/90 mt-1">{locGolden.coverage_limit}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {goldenCardInfo.official_portals?.map((p, idx) => (
+                      {locGolden.official_portals?.map((p, idx) => (
                         <a
                           key={idx}
                           href={normalizePortalUrl(p.url)}
@@ -1441,11 +1454,11 @@ export default function AdminDashboard() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="bg-white rounded-2xl p-5 border border-slate-200 space-y-3">
-                    <h4 className="font-black text-sm text-slate-900">4-Step Golden Card Application &amp; e-KYC</h4>
+                    <h4 className="font-black text-sm text-slate-900">{tr('4-Step Golden Card Application & e-KYC', 'गोल्डन कार्ड आवेदन व ई-केवाईसी के 4 चरण', 'गोल्डन कार्ड अर्ज व e-KYC चे ४ सोपे टप्पे')}</h4>
                     <div className="space-y-2.5">
-                      {goldenCardInfo.steps_to_apply?.map((st) => (
+                      {locGolden.steps_to_apply?.map((st) => (
                         <div key={st.step} className="p-3 bg-amber-50/70 rounded-xl border border-amber-200/70 text-xs">
-                          <p className="font-bold text-amber-950">Step {st.step}: {st.title}</p>
+                          <p className="font-bold text-amber-950">{tr('Step', 'चरण', 'टप्पा')} {st.step}: {st.title}</p>
                           <p className="text-slate-700 mt-0.5">{st.desc}</p>
                         </div>
                       ))}
@@ -1454,31 +1467,32 @@ export default function AdminDashboard() {
 
                   <div className="space-y-4">
                     <div className="bg-white rounded-2xl p-5 border border-slate-200 space-y-2">
-                      <h4 className="font-black text-sm text-slate-900">Who Qualifies &amp; Required Documents</h4>
+                      <h4 className="font-black text-sm text-slate-900">{tr('Who Qualifies & Required Documents', 'पात्रता व आवश्यक दस्तावेज़', 'पात्रता व आवश्यक कागदपत्रे')}</h4>
                       <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
-                        {goldenCardInfo.eligibility_groups?.map((g, i) => <li key={i}>{g}</li>)}
+                        {locGolden.eligibility_groups?.map((g, i) => <li key={i}>{g}</li>)}
                       </ul>
                       <div className="pt-2 border-t border-slate-100">
-                        <p className="text-[11px] font-black uppercase text-slate-500 mb-1">Documents Needed</p>
+                        <p className="text-[11px] font-black uppercase text-slate-500 mb-1">{tr('Documents Needed', 'आवश्यक दस्तावेज़', 'आवश्यक कागदपत्रे')}</p>
                         <ul className="list-disc pl-4 space-y-0.5 text-xs text-slate-700">
-                          {goldenCardInfo.required_documents?.map((d, i) => <li key={i}>{d}</li>)}
+                          {locGolden.required_documents?.map((d, i) => <li key={i}>{d}</li>)}
                         </ul>
                       </div>
                     </div>
 
                     <div className="bg-white rounded-2xl p-5 border border-slate-200 space-y-2">
-                      <h4 className="font-black text-sm text-slate-900">Empaneled Golden Card Desks (Sangli Region)</h4>
+                      <h4 className="font-black text-sm text-slate-900">{tr('Empaneled Golden Card Desks (Sangli Region)', 'सांगली क्षेत्र के अधिकृत गोल्डन कार्ड केंद्र', 'सांगली जिल्ह्यातील गोल्डन कार्ड केंद्रे')}</h4>
                       <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
-                        {goldenCardInfo.local_kiosk_desks?.map((desk, i) => <li key={i}>{desk}</li>)}
+                        {locGolden.local_kiosk_desks?.map((desk, i) => <li key={i}>{desk}</li>)}
                       </ul>
                       <p className="text-xs font-bold text-emerald-700 pt-1">
-                        Toll-Free Helplines: {goldenCardInfo.helplines?.join(' • ')}
+                        {tr('Toll-Free Helplines:', 'टोल-फ्री हेल्पलाइन:', 'टोल-फ्री हेल्पलाइन:')} {locGolden.helplines?.join(' • ')}
                       </p>
                     </div>
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
           </div>
         )}
       </div>
@@ -1494,10 +1508,10 @@ export default function AdminDashboard() {
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-slate-900">
-                    {patientHistory?.patient?.full_name || 'Enrolled Patient Record'}
+                    {patientHistory?.patient?.full_name || tr('Enrolled Patient Record', 'पंजीकृत मरीज रिकॉर्ड', 'नोंदणीकृत रुग्ण नोंद')}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Clinical Overview & Stored Medical Reports
+                    {tr('Clinical Overview & Stored Medical Reports', 'क्लिनिकल विवरण व सहेजी गई रिपोर्ट्स', 'वैद्यकीय माहिती व जतन केलेले अहवाल')}
                   </p>
                 </div>
               </div>
@@ -1525,27 +1539,27 @@ export default function AdminDashboard() {
                 <>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Gender & DOB</span>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">{tr('Gender & DOB', 'लिंग व जन्म तिथि', 'लिंग व जन्मतारीख')}</span>
                       <span className="font-bold text-slate-900">{patientHistory?.profile?.gender || 'N/A'} ({patientHistory?.profile?.date_of_birth || 'N/A'})</span>
                     </div>
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Blood Group</span>
-                      <span className="font-bold text-slate-900">{patientHistory?.profile?.blood_group || 'Unknown'}</span>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">{tr('Blood Group', 'रक्त समूह', 'रक्तगट')}</span>
+                      <span className="font-bold text-slate-900">{patientHistory?.profile?.blood_group || tr('Unknown', 'अज्ञात', 'माहीत नाही')}</span>
                     </div>
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Location</span>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">{tr('Location', 'स्थान', 'ठिकाण')}</span>
                       <span className="font-bold text-slate-900 truncate block">{patientHistory?.profile?.village_town || 'Sangli'}, {patientHistory?.profile?.district}</span>
                     </div>
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Emergency Contact</span>
-                      <span className="font-bold text-slate-900 truncate block">{patientHistory?.profile?.emergency_contact_phone || 'None'}</span>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">{tr('Emergency Contact', 'आपातकालीन संपर्क', 'आपत्कालीन संपर्क')}</span>
+                      <span className="font-bold text-slate-900 truncate block">{patientHistory?.profile?.emergency_contact_phone || tr('None', 'उपलब्ध नहीं', 'नाही')}</span>
                     </div>
                   </div>
 
                   <div className="space-y-3">
                     <h4 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                       <FileText className="w-4 h-4 text-purple-600" />
-                      <span>Stored Lab Reports ({patientHistory?.reports?.length || 0})</span>
+                      <span>{tr('Stored Lab Reports', 'सहेजी गई लैब रिपोर्ट्स', 'जतन केलेले लॅब अहवाल')} ({patientHistory?.reports?.length || 0})</span>
                     </h4>
 
                     {patientHistory?.reports && patientHistory.reports.length > 0 ? (
@@ -1557,14 +1571,14 @@ export default function AdminDashboard() {
                               <UrgencyBadge level={rep.severity} size="sm" />
                             </div>
                             <p className="text-slate-600">
-                              Modality: <span className="font-semibold uppercase">{rep.modality}</span> &bull; Condition: {rep.condition_name}
+                              {tr('Modality:', 'प्रकार:', 'प्रकार:')} <span className="font-semibold uppercase">{rep.modality}</span> &bull; {tr('Condition:', 'स्थिति:', 'आजार:')} {translateTerm(rep.condition_name, language)}
                             </p>
                           </div>
                         ))}
                       </div>
                     ) : (
                       <p className="text-xs text-slate-500 bg-slate-50 p-4 rounded-xl text-center">
-                        No lab reports recorded for this patient.
+                        {tr('No lab reports recorded for this patient.', 'इस मरीज के लिए कोई रिपोर्ट दर्ज नहीं है।', 'या रुग्णासाठी कोणताही अहवाल नोंदवलेला नाही.')}
                       </p>
                     )}
                   </div>
@@ -1582,14 +1596,14 @@ export default function AdminDashboard() {
                 className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5"
               >
                 <Upload className="w-3.5 h-3.5" />
-                <span>Load Data for this Patient</span>
+                <span>{tr('Load Data for this Patient', 'इस मरीज का डेटा जोड़ें', 'या रुग्णाचा डेटा भरा')}</span>
               </button>
 
               <button
                 onClick={() => setSelectedPatientId(null)}
                 className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs rounded-xl"
               >
-                Close
+                {tr('Close', 'बंद करें', 'बंद करा')}
               </button>
             </div>
           </div>
@@ -1604,7 +1618,7 @@ export default function AdminDashboard() {
             className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-base text-slate-900">Add Healthcare Facility</h3>
+              <h3 className="font-bold text-base text-slate-900">{tr('Add Healthcare Facility', 'स्वास्थ्य केंद्र जोड़ें', 'आरोग्य सुविधा जोडा')}</h3>
               <button
                 type="button"
                 onClick={() => setFacilityModalOpen(false)}
@@ -1616,7 +1630,7 @@ export default function AdminDashboard() {
 
             <div className="space-y-2 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Facility Name</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Facility Name', 'केंद्र का नाम', 'केंद्राचे नाव')}</label>
                 <input
                   type="text"
                   placeholder="e.g. Sangli Diagnostic Center"
@@ -1628,24 +1642,24 @@ export default function AdminDashboard() {
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Facility Type</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Facility Type', 'सुविधा प्रकार', 'सुविधेचा प्रकार')}</label>
                 <select
                   value={newFacility.facility_type}
                   onChange={(e) => setNewFacility({ ...newFacility, facility_type: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200"
                 >
-                  <option value="hospital">Hospital</option>
-                  <option value="clinic">Clinic</option>
-                  <option value="pharmacy">Pharmacy</option>
-                  <option value="diagnostic_lab">Diagnostic Lab</option>
+                  <option value="hospital">{tr('Hospital', 'अस्पताल', 'रुग्णालय')}</option>
+                  <option value="clinic">{tr('Clinic', 'क्लिनिक', 'क्लिनिक')}</option>
+                  <option value="pharmacy">{tr('Pharmacy', 'फार्मेसी / औषधि केंद्र', 'औषध दुकान')}</option>
+                  <option value="diagnostic_lab">{tr('Diagnostic Lab', 'जांच प्रयोगशाला', 'पॅथॉलॉजी लॅब')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Address & Town</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Address & Town', 'पता व शहर', 'पत्ता व शहर')}</label>
                 <input
                   type="text"
-                  placeholder="Street / Landmark"
+                  placeholder={tr('Street / Landmark', 'सड़क / पहचान चिह्न', 'रस्ता / जवळची खूण')}
                   value={newFacility.address}
                   onChange={(e) => setNewFacility({ ...newFacility, address: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200"
@@ -1660,13 +1674,13 @@ export default function AdminDashboard() {
                 onClick={() => setFacilityModalOpen(false)}
                 className="px-4 py-2 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl"
               >
-                Cancel
+                {tr('Cancel', 'रद्द करें', 'रद्द करा')}
               </button>
               <button
                 type="submit"
                 className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-xl"
               >
-                Save Facility
+                {tr('Save Facility', 'केंद्र सहेजें', 'सुविधा जतन करा')}
               </button>
             </div>
           </form>
@@ -1680,7 +1694,9 @@ export default function AdminDashboard() {
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-emerald-50/70">
               <div>
                 <span className="text-[10px] font-black uppercase text-emerald-700 tracking-wider">
-                  {selectedDossier.type === 'scheme' ? 'Government Scheme Official Dossier' : 'Health Insurance Claim Guide'}
+                  {selectedDossier.type === 'scheme'
+                    ? tr('Government Scheme Official Dossier', 'सरकारी योजना आधिकारिक विवरण', 'शासकीय योजना अधिकृत माहिती')
+                    : tr('Health Insurance Claim Guide', 'स्वास्थ्य बीमा क्लेम गाइड', 'आरोग्य विमा क्लेम मार्गदर्शक')}
                 </span>
                 <h3 className="font-black text-base text-slate-900">
                   {selectedDossier.type === 'scheme' ? selectedDossier.data.scheme_name : selectedDossier.data.policy_name}
@@ -1700,40 +1716,40 @@ export default function AdminDashboard() {
                 <>
                   <p className="text-slate-700 leading-relaxed">{selectedDossier.data.description}</p>
                   <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
-                    <h4 className="font-black text-emerald-900 mb-1">Coverage &amp; Key Benefits</h4>
+                    <h4 className="font-black text-emerald-900 mb-1">{tr('Coverage & Key Benefits', 'कवरेज व मुख्य लाभ', 'कव्हरेज व मुख्य फायदे')}</h4>
                     <p className="text-slate-700 leading-relaxed">{selectedDossier.data.key_benefits}</p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
-                    <h4 className="font-black text-sky-900 mb-1">Eligibility Criteria</h4>
+                    <h4 className="font-black text-sky-900 mb-1">{tr('Eligibility Criteria', 'पात्रता नियम', 'पात्रता अटी')}</h4>
                     <p className="text-slate-700 leading-relaxed">{selectedDossier.data.eligibility_criteria}</p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
-                    <h4 className="font-black text-amber-900 mb-1">Required Documents &amp; Desk Procedure</h4>
+                    <h4 className="font-black text-amber-900 mb-1">{tr('Required Documents & Desk Procedure', 'आवश्यक दस्तावेज़ व प्रक्रिया', 'आवश्यक कागदपत्रे व प्रक्रिया')}</h4>
                     <p className="text-slate-700 leading-relaxed">{selectedDossier.data.required_documents}</p>
                   </div>
                 </>
               ) : (
                 <>
-                  <p className="font-bold text-slate-700">Provider: {selectedDossier.data.provider_name} &bull; Cover: {selectedDossier.data.coverage_amount}</p>
+                  <p className="font-bold text-slate-700">{tr('Provider:', 'प्रदाता:', 'प्रदाता:')} {selectedDossier.data.provider_name} &bull; {tr('Cover:', 'कवर:', 'कव्हरेज:')} {selectedDossier.data.coverage_amount}</p>
                   <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
-                    <h4 className="font-black text-emerald-900 mb-1">Key Inclusions</h4>
+                    <h4 className="font-black text-emerald-900 mb-1">{tr('Key Inclusions', 'मुख्य लाभ', 'समाविष्ट लाभ')}</h4>
                     <p className="text-slate-700 leading-relaxed">{selectedDossier.data.key_benefits}</p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200">
-                    <h4 className="font-black text-rose-900 mb-1">Common Exclusions</h4>
+                    <h4 className="font-black text-rose-900 mb-1">{tr('Common Exclusions', 'अपवाद (क्या कवर नहीं है)', 'वगळलेले घटक')}</h4>
                     <p className="text-slate-700 leading-relaxed">{selectedDossier.data.common_exclusions}</p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
-                    <h4 className="font-black text-sky-900 mb-1">Step-by-Step Cashless &amp; Reimbursement Claim</h4>
+                    <h4 className="font-black text-sky-900 mb-1">{tr('Step-by-Step Cashless & Reimbursement Claim', 'कैशलेस व क्लेम प्रक्रिया', 'कॅशलेस व रिइम्बर्समेंट प्रक्रिया')}</h4>
                     <p className="text-slate-700 leading-relaxed">{selectedDossier.data.claim_process_steps}</p>
                   </div>
                 </>
               )}
 
               <div className="p-3.5 rounded-2xl bg-slate-100 border border-slate-200 space-y-2">
-                <p className="font-bold text-slate-800">Official Portal &amp; Fallback Access</p>
+                <p className="font-bold text-slate-800">{tr('Official Portal & Fallback Access', 'आधिकारिक पोर्टल लिंक', 'अधिकृत पोर्टल व लिंक')}</p>
                 <p className="text-[11px] text-slate-600">
-                  Direct Link: <span className="font-mono text-sky-700 break-all">{selectedDossier.safeUrl}</span>
+                  {tr('Direct Link:', 'सीधा लिंक:', 'थेट लिंक:')} <span className="font-mono text-sky-700 break-all">{selectedDossier.safeUrl}</span>
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   <a
@@ -1742,7 +1758,7 @@ export default function AdminDashboard() {
                     rel="noopener noreferrer"
                     className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl inline-flex items-center gap-1.5"
                   >
-                    <span>Open External Government Portal</span>
+                    <span>{tr('Open External Government Portal', 'बाहरी सरकारी पोर्टल खोलें', 'शासकीय पोर्टल उघडा')}</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                   <button
@@ -1751,7 +1767,7 @@ export default function AdminDashboard() {
                     className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold rounded-xl inline-flex items-center gap-1.5"
                   >
                     <Copy className="w-3.5 h-3.5" />
-                    <span>{copiedUrl === selectedDossier.safeUrl ? 'URL Copied!' : 'Copy URL'}</span>
+                    <span>{copiedUrl === selectedDossier.safeUrl ? tr('URL Copied!', 'लिंक कॉपी हुआ!', 'लिंक कॉपी झाली!') : tr('Copy URL', 'लिंक कॉपी करें', 'लिंक कॉपी करा')}</span>
                   </button>
                   {selectedDossier.type === 'scheme' && selectedDossier.data.helpline_number && (
                     <a
@@ -1759,7 +1775,7 @@ export default function AdminDashboard() {
                       className="px-3.5 py-2 bg-amber-100 text-amber-900 font-bold rounded-xl inline-flex items-center gap-1.5"
                     >
                       <Phone className="w-3.5 h-3.5" />
-                      <span>Call {selectedDossier.data.helpline_number}</span>
+                      <span>{tr('Call', 'कॉल', 'कॉल')} {selectedDossier.data.helpline_number}</span>
                     </a>
                   )}
                 </div>
@@ -1774,53 +1790,55 @@ export default function AdminDashboard() {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <form onSubmit={handleSaveScheme} className="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-3 text-xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-black text-base text-slate-900">{editingSchemeId ? 'Edit Government Scheme' : 'Add Government Scheme'}</h3>
+              <h3 className="font-black text-base text-slate-900">
+                {editingSchemeId ? tr('Edit Government Scheme', 'सरकारी योजना संपादित करें', 'सरकारी योजना संपादित करा') : tr('Add Government Scheme', 'सरकारी योजना जोड़ें', 'सरकारी योजना जोडा')}
+              </h3>
               <button type="button" onClick={() => setSchemeModalOpen(false)} className="text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <label className="font-bold text-slate-700 block mb-1">Scheme Name</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Scheme Name', 'योजना का नाम', 'योजनेचे नाव')}</label>
                 <input type="text" required value={schemeForm.scheme_name} onChange={(e) => setSchemeForm({ ...schemeForm, scheme_name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Scheme Code</label>
-                <input type="text" required placeholder="e.g. PMJAY-STATE" value={schemeForm.scheme_code} onChange={(e) => setSchemeForm({ ...schemeForm, scheme_code: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                <label className="font-bold text-slate-700 block mb-1">{tr('Scheme Code', 'योजना कोड', 'योजना कोड')}</label>
+                <input type="text" required placeholder={tr('e.g. PMJAY-STATE', 'जैसे PMJAY-STATE', 'उदा. PMJAY-STATE')} value={schemeForm.scheme_code} onChange={(e) => setSchemeForm({ ...schemeForm, scheme_code: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Authority</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Authority', 'प्राधिकरण', 'प्राधिकरण')}</label>
                 <select value={schemeForm.authority_level} onChange={(e) => setSchemeForm({ ...schemeForm, authority_level: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200">
-                  <option value="Central">Central</option>
-                  <option value="State">State</option>
+                  <option value="Central">{tr('Central', 'केंद्र', 'केंद्र')}</option>
+                  <option value="State">{tr('State', 'राज्य', 'राज्य')}</option>
                 </select>
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Official Portal URL</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Official Portal URL', 'आधिकारिक पोर्टल URL', 'अधिकृत पोर्टल URL')}</label>
                 <input type="text" required value={schemeForm.official_portal_url} onChange={(e) => setSchemeForm({ ...schemeForm, official_portal_url: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Helpline Number</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Helpline Number', 'हेल्पलाइन नंबर', 'हेल्पलाइन क्रमांक')}</label>
                 <input type="text" value={schemeForm.helpline_number} onChange={(e) => setSchemeForm({ ...schemeForm, helpline_number: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div className="sm:col-span-2">
-                <label className="font-bold text-slate-700 block mb-1">Description</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Description', 'विवरण', 'वर्णन')}</label>
                 <textarea rows={2} required value={schemeForm.description} onChange={(e) => setSchemeForm({ ...schemeForm, description: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div className="sm:col-span-2">
-                <label className="font-bold text-slate-700 block mb-1">Key Benefits &amp; Coverage</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Key Benefits & Coverage', 'मुख्य लाभ और कवरेज', 'मुख्य फायदे व संरक्षण')}</label>
                 <textarea rows={2} required value={schemeForm.key_benefits} onChange={(e) => setSchemeForm({ ...schemeForm, key_benefits: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div className="sm:col-span-2">
-                <label className="font-bold text-slate-700 block mb-1">Eligibility Criteria</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Eligibility Criteria', 'पात्रता मानदंड', 'पात्रता निकष')}</label>
                 <textarea rows={2} required value={schemeForm.eligibility_criteria} onChange={(e) => setSchemeForm({ ...schemeForm, eligibility_criteria: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div className="sm:col-span-2">
-                <label className="font-bold text-slate-700 block mb-1">Required Documents</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Required Documents', 'आवश्यक दस्तावेज़', 'आवश्यक कागदपत्रे')}</label>
                 <input type="text" required value={schemeForm.required_documents} onChange={(e) => setSchemeForm({ ...schemeForm, required_documents: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setSchemeModalOpen(false)} className="px-4 py-2 bg-slate-100 rounded-xl font-bold text-slate-700">Cancel</button>
-              <button type="submit" className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">Save Scheme</button>
+              <button type="button" onClick={() => setSchemeModalOpen(false)} className="px-4 py-2 bg-slate-100 rounded-xl font-bold text-slate-700">{tr('Cancel', 'रद्द करें', 'रद्द करा')}</button>
+              <button type="submit" className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">{tr('Save Scheme', 'योजना सहेजें', 'योजना जतन करा')}</button>
             </div>
           </form>
         </div>
@@ -1831,42 +1849,44 @@ export default function AdminDashboard() {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <form onSubmit={handleSaveInsurance} className="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-3 text-xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-              <h3 className="font-black text-base text-slate-900">{editingInsuranceId ? 'Edit Insurance Guide' : 'Add Insurance Policy Guide'}</h3>
+              <h3 className="font-black text-base text-slate-900">
+                {editingInsuranceId ? tr('Edit Insurance Guide', 'बीमा मार्गदर्शिका संपादित करें', 'विमा मार्गदर्शिका संपादित करा') : tr('Add Insurance Policy Guide', 'बीमा पॉलिसी मार्गदर्शिका जोड़ें', 'विमा पॉलिसी मार्गदर्शिका जोडा')}
+              </h3>
               <button type="button" onClick={() => setInsuranceModalOpen(false)} className="text-slate-400 hover:text-slate-700"><X className="w-5 h-5" /></button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <label className="font-bold text-slate-700 block mb-1">Policy Name</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Policy Name', 'पॉलिसी का नाम', 'पॉलिसीचे नाव')}</label>
                 <input type="text" required value={insuranceForm.policy_name} onChange={(e) => setInsuranceForm({ ...insuranceForm, policy_name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Provider / Authority</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Provider / Authority', 'प्रदाता / प्राधिकरण', 'प्रदाता / प्राधिकरण')}</label>
                 <input type="text" required value={insuranceForm.provider_name} onChange={(e) => setInsuranceForm({ ...insuranceForm, provider_name: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Coverage Amount</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Coverage Amount', 'कवरेज राशि', 'संरक्षण रक्कम')}</label>
                 <input type="text" required value={insuranceForm.coverage_amount} onChange={(e) => setInsuranceForm({ ...insuranceForm, coverage_amount: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div className="sm:col-span-2">
-                <label className="font-bold text-slate-700 block mb-1">Official Regulatory / Policy URL</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Official Regulatory / Policy URL', 'आधिकारिक नियामक / पॉलिसी URL', 'अधिकृत नियामक / पॉलिसी URL')}</label>
                 <input type="text" required value={insuranceForm.official_link} onChange={(e) => setInsuranceForm({ ...insuranceForm, official_link: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div className="sm:col-span-2">
-                <label className="font-bold text-slate-700 block mb-1">Key Benefits</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Key Benefits', 'मुख्य लाभ', 'मुख्य फायदे')}</label>
                 <textarea rows={2} required value={insuranceForm.key_benefits} onChange={(e) => setInsuranceForm({ ...insuranceForm, key_benefits: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div className="sm:col-span-2">
-                <label className="font-bold text-slate-700 block mb-1">Common Exclusions</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Common Exclusions', 'सामान्य अपवाद', 'सामान्य अपवाद')}</label>
                 <textarea rows={2} required value={insuranceForm.common_exclusions} onChange={(e) => setInsuranceForm({ ...insuranceForm, common_exclusions: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
               <div className="sm:col-span-2">
-                <label className="font-bold text-slate-700 block mb-1">Claim Process Steps</label>
+                <label className="font-bold text-slate-700 block mb-1">{tr('Claim Process Steps', 'दावा प्रक्रिया के चरण', 'दावा प्रक्रियेचे टप्पे')}</label>
                 <textarea rows={2} required value={insuranceForm.claim_process_steps} onChange={(e) => setInsuranceForm({ ...insuranceForm, claim_process_steps: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setInsuranceModalOpen(false)} className="px-4 py-2 bg-slate-100 rounded-xl font-bold text-slate-700">Cancel</button>
-              <button type="submit" className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold">Save Policy</button>
+              <button type="button" onClick={() => setInsuranceModalOpen(false)} className="px-4 py-2 bg-slate-100 rounded-xl font-bold text-slate-700">{tr('Cancel', 'रद्द करें', 'रद्द करा')}</button>
+              <button type="submit" className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold">{tr('Save Policy', 'पॉलिसी सहेजें', 'पॉलिसी जतन करा')}</button>
             </div>
           </form>
         </div>

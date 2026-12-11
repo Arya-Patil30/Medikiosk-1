@@ -52,7 +52,7 @@ export default function Home() {
       link: '/upload',
       icon: Upload,
       color: 'bg-sky-600',
-      badge: 'AI Vision & OCR',
+      badge: tr('AI Vision & OCR', 'AI विज़न व OCR', 'AI व्हिजन व OCR'),
       badgeColor: 'bg-sky-50 text-sky-700 border-sky-200'
     },
     {
@@ -66,7 +66,7 @@ export default function Home() {
       link: '/upload',
       icon: FileText,
       color: 'bg-teal-600',
-      badge: 'Severity & Organs',
+      badge: tr('Severity & Organs', 'गंभीरता व अंग', 'तीव्रता व अवयव'),
       badgeColor: 'bg-teal-50 text-teal-700 border-teal-200'
     },
     {
@@ -80,7 +80,7 @@ export default function Home() {
       link: '/anatomy',
       icon: Activity,
       color: 'bg-indigo-600',
-      badge: 'Interactive WebGL',
+      badge: tr('Interactive WebGL', 'इंटरएक्टिव 3D', 'इंटरअॅक्टिव्ह 3D'),
       badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200'
     },
     {
@@ -94,7 +94,7 @@ export default function Home() {
       link: '/disease-info',
       icon: BookOpen,
       color: 'bg-purple-600',
-      badge: 'Clinical Knowledge',
+      badge: tr('Clinical Knowledge', 'चिकित्सा ज्ञान', 'वैद्यकीय माहिती'),
       badgeColor: 'bg-purple-50 text-purple-700 border-purple-200'
     },
     {
@@ -108,7 +108,7 @@ export default function Home() {
       link: '/doctors',
       icon: Stethoscope,
       color: 'bg-emerald-600',
-      badge: 'Sangli, Tasgaon & Budhgaon',
+      badge: tr('Sangli, Tasgaon & Budhgaon', 'सांगली, तासगांव व बुधगांव', 'सांगली, तासगाव व बुधगाव'),
       badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200'
     },
     {
@@ -122,7 +122,7 @@ export default function Home() {
       link: '/blood-finder',
       icon: Droplet,
       color: 'bg-rose-600',
-      badge: 'Stock & Parent Match',
+      badge: tr('Stock & Parent Match', 'स्टॉक व मिलान', 'रक्तसाठा व जुळणी'),
       badgeColor: 'bg-rose-50 text-rose-700 border-rose-200'
     },
     {
@@ -136,7 +136,7 @@ export default function Home() {
       link: '/my-reports',
       icon: Layers,
       color: 'bg-amber-600',
-      badge: 'Cloud Archive',
+      badge: tr('Cloud Archive', 'डिजिटल संग्रह', 'डिजिटल संग्रह'),
       badgeColor: 'bg-amber-50 text-amber-800 border-amber-200'
     },
     {
@@ -150,7 +150,7 @@ export default function Home() {
       link: '/profile',
       icon: User,
       color: 'bg-slate-700',
-      badge: 'Health Passport',
+      badge: tr('Health Passport', 'हेल्थ पासपोर्ट', 'हेल्थ पासपोर्ट'),
       badgeColor: 'bg-slate-100 text-slate-700 border-slate-200'
     },
     {
@@ -164,7 +164,7 @@ export default function Home() {
       link: '/facilities',
       icon: MapPin,
       color: 'bg-rose-600',
-      badge: 'Live Map & 24x7',
+      badge: tr('Live Map & 24x7', 'लाइव मैप व 24x7', 'थेट नकाशा व २४x७'),
       badgeColor: 'bg-rose-50 text-rose-700 border-rose-200'
     },
     {
@@ -178,7 +178,7 @@ export default function Home() {
       link: '/schemes',
       icon: Shield,
       color: 'bg-emerald-700',
-      badge: 'Golden Card & ₹5L Cover',
+      badge: tr('Golden Card & ₹5L Cover', 'गोल्डन कार्ड व ₹5L कवर', 'गोल्डन कार्ड व ₹5L संरक्षण'),
       badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200'
     }
   ];

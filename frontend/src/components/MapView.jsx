@@ -3,6 +3,7 @@ import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
 import { Phone, Clock, ShieldCheck, Navigation, Hospital, Crosshair } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { translateTerm } from '../utils/localizeContent';
 
 // Create custom SVG Leaflet DivIcons to prevent broken asset paths
 const createMarkerIcon = (type) => {
@@ -49,7 +50,7 @@ const createMarkerIcon = (type) => {
 };
 
 export default function MapView({ facilities = [], selectedFacility = null }) {
-  const { language, t } = useLanguage();
+  const { language, tr } = useLanguage();
 
   // Default center around Pune / Western Maharashtra
   const defaultCenter = selectedFacility 
@@ -81,12 +82,12 @@ export default function MapView({ facilities = [], selectedFacility = null }) {
                 <div className="p-1 max-w-[260px] text-slate-800">
                   <div className="flex items-center gap-1.5 mb-1">
                     <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">
-                      {fac.facility_type.replace('_', ' ')}
+                      {translateTerm(fac.facility_type, language).replace('_', ' ')}
                     </span>
                     {fac.verified && (
                       <span className="flex items-center gap-1 text-[10px] text-teal-700 font-semibold bg-teal-50 px-1.5 py-0.5 rounded">
                         <ShieldCheck className="w-3 h-3" />
-                        <span>Verified</span>
+                        <span>{tr('Verified', 'सत्यापित', 'प्रमाणित')}</span>
                       </span>
                     )}
                   </div>
@@ -119,7 +120,7 @@ export default function MapView({ facilities = [], selectedFacility = null }) {
                     className="w-full flex items-center justify-center gap-1.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold py-1.5 px-3 rounded-lg shadow-xs transition-colors"
                   >
                     <Navigation className="w-3.5 h-3.5" />
-                    <span>Get Driving Directions</span>
+                    <span>{tr('Get Driving Directions', 'रास्ता देखें', 'रस्ता पहा')}</span>
                   </a>
                 </div>
               </Popup>

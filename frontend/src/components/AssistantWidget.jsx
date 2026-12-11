@@ -12,7 +12,7 @@ export default function AssistantWidget() {
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const messagesEndRef = useRef(null);
-  const { language, t } = useLanguage();
+  const { language, t, tr } = useLanguage();
   const { user } = useAuth();
 
   // Initialize greeting on first open
@@ -43,7 +43,11 @@ export default function AssistantWidget() {
   const handleToggleVoice = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Speech recognition is not supported in this browser. Please try in Google Chrome or Microsoft Edge.");
+      alert(tr(
+        "Speech recognition is not supported in this browser. Please try in Google Chrome or Microsoft Edge.",
+        "इस ब्राउज़र में वॉइस इनपुट समर्थित नहीं है। कृपया Google Chrome या Microsoft Edge का उपयोग करें।",
+        "या ब्राउझरमध्ये आवाज ओळख सेवा उपलब्ध नाही. कृपया Google Chrome किंवा Microsoft Edge वापरा."
+      ));
       return;
     }
 
@@ -131,7 +135,11 @@ export default function AssistantWidget() {
         {
           id: Date.now() + 1,
           sender: 'bot',
-          text: "I am having trouble connecting to the healthcare engine. Please check your connection and try again.",
+          text: tr(
+            "I am having trouble connecting to the healthcare engine. Please check your connection and try again.",
+            "हेल्थकेयर इंजन से जुड़ने में समस्या हो रही है। कृपया अपना नेटवर्क जांचें और पुनः प्रयास करें।",
+            "आरोग्य यंत्रणेशी संपर्क साधण्यात अडचण येत आहे. कृपया कनेक्शन तपासा आणि पुन्हा प्रयत्न करा."
+          ),
           time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }
       ]);
@@ -229,7 +237,7 @@ export default function AssistantWidget() {
                             : 'bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200'
                         }`}
                       >
-                        <span>{msg.actionText || 'Proceed'}</span>
+                        <span>{msg.actionText || tr('Proceed', 'आगे बढ़ें', 'पुढे जा')}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </Link>
                     </div>
@@ -240,7 +248,7 @@ export default function AssistantWidget() {
                     {msg.sender === 'bot' && (
                       <button
                         onClick={() => speakText(msg.text)}
-                        title="Listen to response"
+                        title={tr('Listen to response', 'जवाब सुनें', 'उत्तर ऐका')}
                         className="p-1 hover:text-sky-600 transition-colors"
                       >
                         <Volume2 className="w-3.5 h-3.5" />
@@ -260,7 +268,7 @@ export default function AssistantWidget() {
             {isLoading && (
               <div className="flex items-center gap-2 text-slate-500 text-xs italic">
                 <Bot className="w-4 h-4 animate-bounce text-sky-600" />
-                <span>Navigating medical information...</span>
+                <span>{tr('Navigating medical information...', 'चिकित्सा जानकारी खोज रहे हैं...', 'वैद्यकीय माहिती शोधत आहे...')}</span>
               </div>
             )}
             <div ref={messagesEndRef} />

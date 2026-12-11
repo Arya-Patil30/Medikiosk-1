@@ -2127,7 +2127,7 @@ export default function MedicalRecord3DVisualizer({
   onClose = null,
   fullScreen = false
 }) {
-  const { language } = useLanguage();
+  const { language, tr } = useLanguage();
   const controlsRef = useRef();
 
   // Determine initial procedure
@@ -2338,7 +2338,7 @@ export default function MedicalRecord3DVisualizer({
           <div className="flex flex-wrap items-center gap-1.5 bg-slate-950/75 backdrop-blur-md p-2 rounded-2xl border border-slate-700/70 shadow-xl">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1.5 flex items-center gap-1">
               <Crosshair className="w-3 h-3 text-sky-400" />
-              Targets:
+              {tr('Targets:', 'लक्ष्य:', 'लक्ष्य:')}
             </span>
             {currentConfig.hotspots.map((pin) => (
               <button
@@ -2367,7 +2367,7 @@ export default function MedicalRecord3DVisualizer({
             M
           </div>
           <div className="text-white/90 text-xs font-black tracking-wider uppercase">
-            MEDIKIOSK <span className="font-light text-white/50 text-[10px] lowercase">3d anatomical visualizer</span>
+            MEDIKIOSK <span className="font-light text-white/50 text-[10px] lowercase">{tr('3d anatomical visualizer', '3d शारीरिक विज़ुअलाइज़र', '3d शारीरिक व्हिज्युअलायझर')}</span>
           </div>
         </div>
       </div>
@@ -2381,7 +2381,7 @@ export default function MedicalRecord3DVisualizer({
             <div>
               <span className="text-[10px] font-black uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
                 <Crosshair className="w-3 h-3 text-sky-400" />
-                <span>Selected Anatomical Structure</span>
+                <span>{tr('Selected Anatomical Structure', 'चयनित शारीरिक संरचना', 'निवडलेला शारीरिक भाग')}</span>
               </span>
               <h3 className="font-extrabold text-sm text-white mt-0.5">
                 {activeHotspot.label}
@@ -2407,8 +2407,8 @@ export default function MedicalRecord3DVisualizer({
           )}
 
           <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-            <span>Click & Drag to rotate 3D view</span>
-            <span className="text-sky-400 font-bold">100% Patient Specific</span>
+            <span>{tr('Click & Drag to rotate 3D view', '3D दृश्य घुमाने के लिए क्लिक करके खींचें', '3D दृश्य फिरवण्यासाठी क्लिक करून ड्रॅग करा')}</span>
+            <span className="text-sky-400 font-bold">{tr('100% Patient Specific', '100% मरीज़ विशिष्ट', '100% रुग्ण विशिष्ट')}</span>
           </div>
         </div>
       )}
@@ -2509,7 +2509,7 @@ export default function MedicalRecord3DVisualizer({
 
             <div className="bg-slate-800/80 p-3.5 rounded-2xl border border-slate-700/60 space-y-2">
               <span className="text-xs font-bold text-slate-200 block">
-                Educational Clinical Guide:
+                {tr('Educational Clinical Guide:', 'शैक्षिक चिकित्सा मार्गदर्शिका:', 'शैक्षणिक वैद्यकीय मार्गदर्शक:')}
               </span>
               <ul className="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
                 {(currentConfig.clinicalGuides[language] || currentConfig.clinicalGuides.en).map((guide, idx) => (
@@ -2523,7 +2523,7 @@ export default function MedicalRecord3DVisualizer({
                 onClick={() => setInfoModalOpen(false)}
                 className="px-5 py-2 bg-sky-600 hover:bg-sky-500 font-bold text-xs rounded-xl transition-colors shadow-md"
               >
-                Back to 3D Visualization
+                {tr('Back to 3D Visualization', '3D विज़ुअलाइज़ेशन पर लौटें', '3D व्हिज्युअलायझेशनवर परत जा')}
               </button>
             </div>
           </div>

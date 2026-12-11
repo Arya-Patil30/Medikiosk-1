@@ -9,6 +9,7 @@ import { useLanguage } from '../context/LanguageContext';
 import MedicalRecord3DVisualizer, { getRecommendedProcedure } from '../components/MedicalRecord3DVisualizer';
 import { PatientPortalLogo } from '../components/RoleBadges';
 import { apiUrl } from '../utils/api';
+import { localizeReport, translateTerm } from '../utils/localizeContent';
 
 export default function PatientDashboard() {
   const { user, token, isAuthenticated, updateProfile } = useAuth();
@@ -422,8 +423,8 @@ export default function PatientDashboard() {
 
               {reports.length > 0 && (
                 <div className="text-xs bg-slate-50 p-3 rounded-2xl border border-slate-200 shrink-0">
-                  <span className="font-bold text-slate-500 block text-[11px] uppercase">Mapped Medical Record:</span>
-                  <span className="text-sky-900 font-black text-sm">{reports[0].title}</span>
+                  <span className="font-bold text-slate-500 block text-[11px] uppercase">{tr('Mapped Medical Record:', 'लिंक्ड मेडिकल रिकॉर्ड:', 'जोडलेला वैद्यकीय अहवाल:')}</span>
+                  <span className="text-sky-900 font-black text-sm">{localizeReport(reports[0], language).title}</span>
                 </div>
               )}
             </div>
@@ -441,47 +442,47 @@ export default function PatientDashboard() {
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
                 <h3 className="font-black text-lg text-slate-900">
-                  Medical Profile & Emergency Contacts
+                  {tr('Medical Profile & Emergency Contacts', 'मेडिकल प्रोफ़ाइल और आपातकालीन संपर्क', 'वैद्यकीय प्रोफाइल आणि आपत्कालीन संपर्क')}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Essential health information accessible during medical consultations.
+                  {tr('Essential health information accessible during medical consultations.', 'परामर्श के दौरान उपलब्ध आवश्यक स्वास्थ्य जानकारी।', 'वैद्यकीय सल्लामसलतीदरम्यान उपलब्ध असलेली आवश्यक आरोग्य माहिती.')}
                 </p>
               </div>
               <button
                 onClick={() => setEditModalOpen(true)}
                 className="px-4 py-2 bg-sky-50 text-sky-700 hover:bg-sky-100 rounded-xl text-xs font-bold transition-colors"
               >
-                Update Information
+                {tr('Update Information', 'जानकारी अपडेट करें', 'माहिती अद्ययावत करा')}
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
               <div className="space-y-1">
-                <span className="text-slate-400 font-semibold uppercase">Blood Group</span>
-                <p className="text-base font-black text-slate-900">{user?.profile?.blood_group || 'Not recorded'}</p>
+                <span className="text-slate-400 font-semibold uppercase">{tr('Blood Group', 'रक्त समूह', 'रक्तगट')}</span>
+                <p className="text-base font-black text-slate-900">{user?.profile?.blood_group || tr('Not recorded', 'दर्ज नहीं', 'नोंदवलेले नाही')}</p>
               </div>
               <div className="space-y-1">
-                <span className="text-slate-400 font-semibold uppercase">Village / Town & District</span>
+                <span className="text-slate-400 font-semibold uppercase">{tr('Village / Town & District', 'गांव / शहर और जिला', 'गाव / शहर व जिल्हा')}</span>
                 <p className="text-sm font-bold text-slate-800">
-                  {user?.profile?.village_town || 'Village'}, {user?.profile?.district || 'District'} ({user?.profile?.pin_code || 'PIN'})
+                  {user?.profile?.village_town || tr('Village', 'गांव', 'गाव')}, {user?.profile?.district || tr('District', 'जिला', 'जिल्हा')} ({user?.profile?.pin_code || tr('PIN', 'पिन', 'पिन')})
                 </p>
               </div>
               <div className="space-y-1">
-                <span className="text-slate-400 font-semibold uppercase">Emergency Contact</span>
+                <span className="text-slate-400 font-semibold uppercase">{tr('Emergency Contact', 'आपातकालीन संपर्क', 'आपत्कालीन संपर्क')}</span>
                 <p className="text-sm font-bold text-slate-800">
-                  {user?.profile?.emergency_contact_name || 'Relative'} • {user?.profile?.emergency_contact_phone || 'None'}
+                  {user?.profile?.emergency_contact_name || tr('Relative', 'परिजन', 'नातेवाईक')} &bull; {user?.profile?.emergency_contact_phone || tr('None', 'कोई नहीं', 'नाही')}
                 </p>
               </div>
               <div className="space-y-1 md:col-span-2">
-                <span className="text-slate-400 font-semibold uppercase">Drug / Environmental Allergies</span>
+                <span className="text-slate-400 font-semibold uppercase">{tr('Drug / Environmental Allergies', 'दवा / पर्यावरणीय एलर्जी', 'औषध / पर्यावरणीय अॅलर्जी')}</span>
                 <p className="text-xs text-slate-700 bg-amber-50 p-2.5 rounded-xl border border-amber-200/80 font-medium">
-                  {user?.profile?.allergies || 'No allergies recorded'}
+                  {user?.profile?.allergies || tr('No allergies recorded', 'कोई एलर्जी दर्ज नहीं', 'कोणतीही अॅलर्जी नोंदवलेली नाही')}
                 </p>
               </div>
               <div className="space-y-1 md:col-span-1">
-                <span className="text-slate-400 font-semibold uppercase">Chronic Conditions</span>
+                <span className="text-slate-400 font-semibold uppercase">{tr('Chronic Conditions', 'पुरानी बीमारियां', 'जुनाट आजार')}</span>
                 <p className="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 font-medium">
-                  {user?.profile?.chronic_conditions || 'None reported'}
+                  {user?.profile?.chronic_conditions || tr('None reported', 'कोई जानकारी नहीं', 'कोणतीही नोंद नाही')}
                 </p>
               </div>
             </div>
@@ -494,7 +495,7 @@ export default function PatientDashboard() {
             <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in duration-150 max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
                 <h3 className="font-black text-base text-slate-900">
-                  Edit Personal & Medical Profile
+                  {tr('Edit Personal & Medical Profile', 'व्यक्तिगत और मेडिकल प्रोफ़ाइल संपादित करें', 'वैयक्तिक व वैद्यकीय प्रोफाइल संपादित करा')}
                 </h3>
                 <button
                   onClick={() => setEditModalOpen(false)}
@@ -507,22 +508,22 @@ export default function PatientDashboard() {
               <form onSubmit={handleProfileSubmit} className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Blood Group</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Blood Group', 'रक्त समूह', 'रक्तगट')}</label>
                     <input
                       type="text"
                       value={editFormData.blood_group}
                       onChange={(e) => setEditFormData({ ...editFormData, blood_group: e.target.value })}
-                      placeholder="e.g. O+, B+, A-"
+                      placeholder={tr('e.g. O+, B+, A-', 'जैसे O+, B+, A-', 'उदा. O+, B+, A-')}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">PIN Code</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{tr('PIN Code', 'पिन कोड', 'पिन कोड')}</label>
                     <input
                       type="text"
                       value={editFormData.pin_code}
                       onChange={(e) => setEditFormData({ ...editFormData, pin_code: e.target.value })}
-                      placeholder="e.g. 412205"
+                      placeholder={tr('e.g. 412205', 'जैसे 412205', 'उदा. 412205')}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
                     />
                   </div>
@@ -530,22 +531,22 @@ export default function PatientDashboard() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Village / Town</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Village / Town', 'गांव / शहर', 'गाव / शहर')}</label>
                     <input
                       type="text"
                       value={editFormData.village_town}
                       onChange={(e) => setEditFormData({ ...editFormData, village_town: e.target.value })}
-                      placeholder="e.g. Khed Shivapur"
+                      placeholder={tr('e.g. Khed Shivapur', 'जैसे खेड शिवापुर', 'उदा. खेड शिवापूर')}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">District</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{tr('District', 'जिला', 'जिल्हा')}</label>
                     <input
                       type="text"
                       value={editFormData.district}
                       onChange={(e) => setEditFormData({ ...editFormData, district: e.target.value })}
-                      placeholder="e.g. Pune"
+                      placeholder={tr('e.g. Pune', 'जैसे पुणे', 'उदा. पुणे')}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
                     />
                   </div>
@@ -553,17 +554,17 @@ export default function PatientDashboard() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Emergency Contact Name</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Emergency Contact Name', 'आपातकालीन संपर्क नाम', 'आपत्कालीन संपर्क नाव')}</label>
                     <input
                       type="text"
                       value={editFormData.emergency_contact_name}
                       onChange={(e) => setEditFormData({ ...editFormData, emergency_contact_name: e.target.value })}
-                      placeholder="e.g. Spouse / Brother"
+                      placeholder={tr('e.g. Spouse / Brother', 'जैसे जीवनसाथी / भाई', 'उदा. जोडीदार / भाऊ')}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Emergency Contact Phone</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Emergency Contact Phone', 'आपातकालीन संपर्क फोन', 'आपत्कालीन संपर्क फोन')}</label>
                     <input
                       type="text"
                       value={editFormData.emergency_contact_phone}
@@ -575,23 +576,23 @@ export default function PatientDashboard() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Known Allergies (Medications / Food)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Known Allergies (Medications / Food)', 'ज्ञात एलर्जी (दवा / भोजन)', 'माहीत असलेली अॅलर्जी (औषधे / अन्न)')}</label>
                   <textarea
                     rows={2}
                     value={editFormData.allergies}
                     onChange={(e) => setEditFormData({ ...editFormData, allergies: e.target.value })}
-                    placeholder="e.g. Penicillin, Aspirin, Peanuts"
+                    placeholder={tr('e.g. Penicillin, Aspirin, Peanuts', 'जैसे पेनिसिलिन, एस्पिरिन, मूंगफली', 'उदा. पेनिसिलिन, अॅस्पिरिन, शेंगदाणे')}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Chronic Conditions</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Chronic Conditions', 'पुरानी बीमारियां', 'जुनाट आजार')}</label>
                   <textarea
                     rows={2}
                     value={editFormData.chronic_conditions}
                     onChange={(e) => setEditFormData({ ...editFormData, chronic_conditions: e.target.value })}
-                    placeholder="e.g. Hypertension, Diabetes Type 2, Asthma"
+                    placeholder={tr('e.g. Hypertension, Diabetes Type 2, Asthma', 'जैसे उच्च रक्तचाप, मधुमेह टाइप 2, अस्थमा', 'उदा. उच्च रक्तदाब, मधुमेह प्रकार 2, दमा')}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
                   />
                 </div>
@@ -602,13 +603,13 @@ export default function PatientDashboard() {
                     onClick={() => setEditModalOpen(false)}
                     className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl"
                   >
-                    Cancel
+                    {tr('Cancel', 'रद्द करें', 'रद्द करा')}
                   </button>
                   <button
                     type="submit"
                     className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl shadow-xs"
                   >
-                    Save Changes
+                    {tr('Save Changes', 'परिवर्तन सहेजें', 'बदल जतन करा')}
                   </button>
                 </div>
               </form>
