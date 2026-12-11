@@ -3,7 +3,11 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 from config import Config
 from models import db
-from services.seed_data import seed_database
+from services.db_manager import (
+    configure_sqlite_engine,
+    init_and_migrate_schema,
+    seed_database_safe,
+)
 
 # Import Blueprints
 from routes.auth_routes import auth_bp
@@ -71,16 +75,45 @@ def create_app(config_class=Config):
             'version': '1.0.0'
         }), 200
 
-    # Ensure tables and seed data are created
+    # Ensure upload directory exists
+    os.makedirs(app.config.get('UPLOAD_FOLDER', 'uploads'), exist_ok=True)
+
+    # Configure SQLite WAL/busy_timeout pragmas without running DDL in worker startup
+    configure_sqlite_engine(app)
+
+    # Only create schema automatically for isolated in-memory test suites
+    db_uri = app.config.get('SQLALCHEMY_DATABASE_URI', '')
+    if app.config.get('TESTING') or ':memory:' in db_uri:
+        with app.app_context():
+            db.create_all()
+
     with app.app_context():
-        db.create_all()
-        seed_database()
         init_firebase()
+
+    @app.cli.command('db-init')
+    def db_init_command():
+        """Idempotently initialize tables and apply non-destructive migrations."""
+        init_and_migrate_schema(app)
+        print("Database schema initialized and migrated safely.")
+
+    @app.cli.command('seed-db')
+    def seed_db_command():
+        """Safely seed reference and demo data without overwriting existing records."""
+        init_and_migrate_schema(app)
+        seed_database_safe(app, only_if_empty=False)
+        print("Database seeding check completed safely.")
 
     return app
 
+
+app = create_app()
+
 if __name__ == '__main__':
-    app = create_app()
+    # Run safe single-process DB init/seed once in local development before reloader forks
+    if os.environ.get('WERKZEUG_RUN_MAIN') != 'true':
+        init_and_migrate_schema(app)
+        seed_database_safe(app, only_if_empty=False)
+
     port = int(os.environ.get('PORT', 5000))
     print(f"Starting Medikiosk Backend on port {port}...")
     app.run(host='0.0.0.0', port=port, debug=True)

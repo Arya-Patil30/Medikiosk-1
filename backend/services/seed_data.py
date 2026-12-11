@@ -942,6 +942,7 @@ def seed_database():
 
     print("Database seeding completed successfully!")
     seed_blood_data()
+    ensure_doctor_and_enrolled_data()
 
 
 def seed_blood_data():

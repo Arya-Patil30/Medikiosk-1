@@ -41,5 +41,9 @@ serviceAccountKey.json
 
 # Local SQLite databases & uploads
 *.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.db.init.lock
 uploads/*
 !uploads/.gitkeep

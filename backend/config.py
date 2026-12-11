@@ -3,15 +3,27 @@ from datetime import timedelta
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
+def _normalize_db_url(raw_url):
+    if raw_url and raw_url.startswith('postgres://'):
+        return raw_url.replace('postgres://', 'postgresql://', 1)
+    return raw_url
+
+
 class Config:
     SECRET_KEY = os.getenv('SECRET_KEY', 'medikiosk-secure-jwt-secret-key-2026')
     JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', 'medikiosk-jwt-signature-key-2026')
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(days=7)
-    
-    # Defaults to SQLite for immediate, zero-friction setup; configurable to MySQL via DATABASE_URL
-    # Example MySQL URL: mysql+pymysql://root:password@localhost/medikiosk_db
-    SQLALCHEMY_DATABASE_URI = os.getenv('DATABASE_URL', f"sqlite:///{os.path.join(BASE_DIR, 'medikiosk.db')}")
+
+    # Defaults to SQLite for immediate, zero-friction setup; configurable via DATABASE_URL
+    SQLALCHEMY_DATABASE_URI = _normalize_db_url(
+        os.getenv('DATABASE_URL', f"sqlite:///{os.path.join(BASE_DIR, 'medikiosk.db')}")
+    )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        'pool_pre_ping': True,
+        **({'connect_args': {'timeout': 30, 'check_same_thread': False}}
+           if os.getenv('DATABASE_URL', 'sqlite:///').startswith('sqlite') else {})
+    }
     
     # Upload folder for medical reports
     UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')

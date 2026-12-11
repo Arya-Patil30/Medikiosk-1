@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 
 from app import create_app
 from models import db
-from services.seed_data import seed_database
+from services.db_manager import init_and_migrate_schema, seed_database_safe
 
 def init_database(reset=False):
     app = create_app()
@@ -28,13 +28,13 @@ def init_database(reset=False):
             db.drop_all()
             print("[Medikiosk] All tables dropped.")
 
-        print("[Medikiosk] Creating database tables...")
-        db.create_all()
-        print("[Medikiosk] All 14 tables verified/created successfully.")
+    print("[Medikiosk] Running worker-safe schema initialization and migrations...")
+    init_and_migrate_schema(app)
+    print("[Medikiosk] Database tables & migrations verified safely.")
 
-        print("[Medikiosk] Seeding demo healthcare dataset...")
-        seed_database()
-        print("[Medikiosk] Database initialization and seeding complete!")
+    print("[Medikiosk] Ensuring reference & demo dataset...")
+    seed_database_safe(app, only_if_empty=False)
+    print("[Medikiosk] Database initialization and seeding complete!")
 
 if __name__ == '__main__':
     reset_flag = '--reset' in sys.argv or '-r' in sys.argv
