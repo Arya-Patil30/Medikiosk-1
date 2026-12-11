@@ -2424,7 +2424,7 @@ export default function MedicalRecord3DVisualizer({
           }`}
           title="Toggle Bone / Skeletal Layer"
         >
-          🦴 Bones
+          🦴 {language === 'mr' ? 'हाडे' : language === 'hi' ? 'हड्डियां' : 'Bones'}
         </button>
         <button
           onClick={() => setLayers(l => ({ ...l, muscular: !l.muscular }))}
@@ -2433,7 +2433,7 @@ export default function MedicalRecord3DVisualizer({
           }`}
           title="Toggle Muscle / Tissue Layer"
         >
-          💪 Tissue
+          💪 {language === 'mr' ? 'स्नायू' : language === 'hi' ? 'मांसपेशी' : 'Tissue'}
         </button>
         <button
           onClick={() => setLayers(l => ({ ...l, vascular: !l.vascular }))}
@@ -2442,7 +2442,7 @@ export default function MedicalRecord3DVisualizer({
           }`}
           title="Toggle Vascular Network"
         >
-          🩸 Vessels
+          🩸 {language === 'mr' ? 'रक्तवाहिन्या' : language === 'hi' ? 'रक्तवाहिनी' : 'Vessels'}
         </button>
         <button
           onClick={() => setLayers(l => ({ ...l, instruments: !l.instruments }))}
@@ -2451,7 +2451,7 @@ export default function MedicalRecord3DVisualizer({
           }`}
           title="Toggle Surgical / Internal Structures"
         >
-          🛠️ Internal
+          🛠️ {language === 'mr' ? 'आंतरिक' : language === 'hi' ? 'आंतरिक' : 'Internal'}
         </button>
         <button
           onClick={() => setLayers(l => ({ ...l, hotspots: !l.hotspots }))}
@@ -2460,7 +2460,7 @@ export default function MedicalRecord3DVisualizer({
           }`}
           title="Toggle Callout Hotspot Pins"
         >
-          🏷️ Pins
+          🏷️ {language === 'mr' ? 'पिन्स' : language === 'hi' ? 'पिन्स' : 'Pins'}
         </button>
         <div className="h-4 w-px bg-slate-700 mx-1" />
         <button

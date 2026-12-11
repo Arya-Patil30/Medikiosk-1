@@ -251,16 +251,16 @@ export default function PatientDashboard() {
             {appointments.length === 0 ? (
               <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-3">
                 <Calendar className="w-12 h-12 text-slate-300 mx-auto" />
-                <h3 className="font-bold text-base text-slate-800">No appointments scheduled yet.</h3>
+                <h3 className="font-bold text-base text-slate-800">{tr('No appointments scheduled yet.', 'अभी कोई अपॉइंटमेंट बुक नहीं है।', 'अद्याप कोणतीही भेट निश्चित केलेली नाही.')}</h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Find certified cardiologists, physicians, and pediatricians in your town and schedule a consultation.
+                  {tr('Find certified cardiologists, physicians, and pediatricians in your town and schedule a consultation.', 'अपने शहर के प्रमाणित विशेषज्ञ डॉक्टर खोजें और अपॉइंटमेंट बुक करें।', 'तुमच्या शहरातील प्रमाणित तज्ज्ञ डॉक्टर शोधा आणि भेट निश्चित करा.')}
                 </p>
                 <Link
                   to="/doctors"
                   className="inline-flex items-center gap-2 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Find a Doctor</span>
+                  <span>{t('nav_doctors')}</span>
                 </Link>
               </div>
             ) : (
@@ -315,7 +315,7 @@ export default function PatientDashboard() {
 
                       {appt.symptoms_description && (
                         <p className="text-xs text-slate-600">
-                          <strong className="text-slate-700 font-semibold">Symptoms: </strong>
+                          <strong className="text-slate-700 font-semibold">{tr('Symptoms:', 'लक्षण:', 'लक्षणे:')} </strong>
                           {appt.symptoms_description}
                         </p>
                       )}
@@ -326,7 +326,7 @@ export default function PatientDashboard() {
                             onClick={() => handleUpdateStatus(appt.id, 'cancelled')}
                             className="px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                           >
-                            Cancel Visit
+                            {tr('Cancel Visit', 'अपॉइंटमेंट रद्द करें', 'भेट रद्द करा')}
                           </button>
                         </div>
                       )}
@@ -344,16 +344,16 @@ export default function PatientDashboard() {
             {reports.length === 0 ? (
               <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-3">
                 <FileText className="w-12 h-12 text-slate-300 mx-auto" />
-                <h3 className="font-bold text-base text-slate-800">No medical reports uploaded yet.</h3>
+                <h3 className="font-bold text-base text-slate-800">{tr('No medical reports uploaded yet.', 'अभी कोई मेडिकल रिपोर्ट अपलोड नहीं हुई है।', 'अद्याप कोणताही वैद्यकीय अहवाल अपलोड केलेला नाही.')}</h3>
                 <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                  Upload your blood tests or lab documents to extract parameters and view simple language summaries.
+                  {tr('Upload your blood tests or lab documents to extract parameters and view simple language summaries.', 'सरल भाषा में रिपोर्ट समझने के लिए अपनी लैब रिपोर्ट या एक्स-रे अपलोड करें।', 'सोप्या भाषेत अहवाल समजून घेण्यासाठी लॅब अहवाल किंवा एक्स-रे अपलोड करा.')}
                 </p>
                 <Link
                   to="/reports"
                   className="inline-flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Upload Lab Report</span>
+                  <span>{tr('Upload Lab Report', 'रिपोर्ट अपलोड करें', 'अहवाल अपलोड करा')}</span>
                 </Link>
               </div>
             ) : (
@@ -386,14 +386,14 @@ export default function PatientDashboard() {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-sky-50 to-indigo-50 hover:from-sky-100 hover:to-indigo-100 text-sky-800 text-xs font-black rounded-xl transition-all border border-sky-200 shadow-xs"
                       >
                         <Sparkles className="w-3.5 h-3.5 text-sky-600" />
-                        <span>View 3D Anatomical Record</span>
+                        <span>{tr('View 3D Anatomical Record', '3D शरीर रिकॉर्ड देखें', '3D शरीर नोंदी पहा')}</span>
                       </button>
 
                       <Link
                         to="/reports"
                         className="text-teal-700 hover:text-teal-800 font-bold"
                       >
-                        Open Full Analysis →
+                        {tr('Open Full Analysis →', 'पूरा विश्लेषण खोलें →', 'संपूर्ण विश्लेषण पहा →')}
                       </Link>
                     </div>
                   </div>

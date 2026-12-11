@@ -3,8 +3,10 @@ import {
   Stethoscope, HeartPulse, ShieldCheck, ShieldAlert,
   AlertTriangle, CheckCircle2, Clock, Sparkles, Activity
 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 
 export function DoctorPortalLogo({ size = 'md', className = '' }) {
+  const { tr } = useLanguage();
   const isSm = size === 'sm';
   const isLg = size === 'lg';
 
@@ -24,11 +26,11 @@ export function DoctorPortalLogo({ size = 'md', className = '' }) {
             Doctor<span className="text-teal-600">Portal</span>
           </span>
           <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full font-bold bg-teal-100 text-teal-800 ${badgeSizes}`}>
-            Clinical
+            {tr('Clinical', 'क्लिनिकल', 'वैद्यकीय')}
           </span>
         </div>
         <p className="text-[11px] text-slate-500 font-medium">
-          Patient History & Triage Desk
+          {tr('Patient History & Triage Desk', 'मरीज इतिहास एवं ट्राइएज डेस्क', 'रुग्ण इतिहास व तपासणी डेस्क')}
         </p>
       </div>
     </div>
@@ -36,6 +38,7 @@ export function DoctorPortalLogo({ size = 'md', className = '' }) {
 }
 
 export function PatientPortalLogo({ size = 'md', className = '' }) {
+  const { tr } = useLanguage();
   const isSm = size === 'sm';
   const isLg = size === 'lg';
 
@@ -55,11 +58,11 @@ export function PatientPortalLogo({ size = 'md', className = '' }) {
             Patient<span className="text-sky-600">Health</span>
           </span>
           <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full font-bold bg-sky-100 text-sky-800 ${badgeSizes}`}>
-            Personal
+            {tr('Personal', 'व्यक्तिगत', 'वैयक्तिक')}
           </span>
         </div>
         <p className="text-[11px] text-slate-500 font-medium">
-          Lab Reports & Health Records
+          {tr('Lab Reports & Health Records', 'लैब रिपोर्ट व स्वास्थ्य रिकॉर्ड', 'लॅब अहवाल व आरोग्य नोंदी')}
         </p>
       </div>
     </div>
@@ -67,6 +70,7 @@ export function PatientPortalLogo({ size = 'md', className = '' }) {
 }
 
 export function AdminPortalLogo({ size = 'md', className = '' }) {
+  const { tr } = useLanguage();
   const isSm = size === 'sm';
   const isLg = size === 'lg';
 
@@ -86,11 +90,11 @@ export function AdminPortalLogo({ size = 'md', className = '' }) {
             Admin<span className="text-purple-600">Command</span>
           </span>
           <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full font-bold bg-purple-100 text-purple-800 ${badgeSizes}`}>
-            Ops & Data
+            {tr('Ops & Data', 'प्रबंधन', 'व्यवस्थापन')}
           </span>
         </div>
         <p className="text-[11px] text-slate-500 font-medium">
-          Patient Enrollment & Data Loader
+          {tr('Patient Enrollment & Data Loader', 'मरीज नामांकन व डेटा प्रबंधन', 'रुग्ण नोंदणी व डेटा व्यवस्थापन')}
         </p>
       </div>
     </div>
@@ -98,24 +102,25 @@ export function AdminPortalLogo({ size = 'md', className = '' }) {
 }
 
 export function UrgencyBadge({ level = 'Routine', size = 'md', showIcon = true }) {
+  const { tr } = useLanguage();
   const normalized = (level || 'Routine').toLowerCase();
 
   let styles = 'bg-emerald-50 text-emerald-700 border-emerald-200';
   let Icon = CheckCircle2;
-  let label = 'Routine';
+  let label = tr('Routine', 'नियमित', 'नियमित');
 
   if (normalized.includes('crit')) {
     styles = 'bg-rose-50 text-rose-700 border-rose-300 ring-1 ring-rose-400/40 animate-pulse';
     Icon = ShieldAlert;
-    label = 'Critical';
+    label = tr('Critical', 'अति गंभीर', 'अति गंभीर');
   } else if (normalized.includes('sev')) {
     styles = 'bg-orange-50 text-orange-700 border-orange-300 ring-1 ring-orange-400/30';
     Icon = AlertTriangle;
-    label = 'Severe';
+    label = tr('Severe', 'गंभीर', 'गंभीर');
   } else if (normalized.includes('mod')) {
     styles = 'bg-amber-50 text-amber-700 border-amber-300';
     Icon = Clock;
-    label = 'Moderate';
+    label = tr('Moderate', 'मध्यम', 'मध्यम');
   }
 
   const padding = size === 'sm' ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs';

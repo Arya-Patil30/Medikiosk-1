@@ -644,6 +644,8 @@ const TERM_TRANSLATIONS = {
   Moderate: { hi: 'मध्यम', mr: 'मध्यम' },
   Severe: { hi: 'गंभीर', mr: 'गंभीर' },
   Critical: { hi: 'अति गंभीर', mr: 'अति गंभीर' },
+  Abnormal: { hi: 'असामान्य', mr: 'असामान्य' },
+  'Verification Needed': { hi: 'सत्यापन आवश्यक', mr: 'पडताळणी आवश्यक' },
   High: { hi: 'उच्च (अधिक)', mr: 'जास्त' },
   Low: { hi: 'कम (निम्न)', mr: 'कमी' },
   Routine: { hi: 'नियमित', mr: 'नियमित' },
@@ -661,6 +663,63 @@ const TERM_TRANSLATIONS = {
   Fri: { hi: 'शुक्र', mr: 'शुक्र' },
   Sat: { hi: 'शनि', mr: 'शनि' },
   Sun: { hi: 'रवि', mr: 'रवि' },
+  'Immediate Emergency & ICU Care': { hi: 'तत्काल आपातकालीन एवं ICU देखभाल', mr: 'तात्काळ आणीबाणी व ICU उपचार' },
+  'Urgent Senior Specialist Care': { hi: 'तत्काल वरिष्ठ विशेषज्ञ परामर्श', mr: 'तातडीचा तज्ज्ञ डॉक्टर सल्ला' },
+  'Scheduled Specialist Evaluation': { hi: 'निर्धारित विशेषज्ञ जांच', mr: 'नियोजित तज्ज्ञ तपासणी' },
+  'Primary Care & Lifestyle Management': { hi: 'प्राथमिक देखभाल व जीवनशैली सुधार', mr: 'प्राथमिक उपचार व जीवनशैली बदल' },
+  'Preventive Wellness & Routine Check-up': { hi: 'निवारक स्वास्थ्य व नियमित जांच', mr: 'प्रतिबंधात्मक आरोग्य तपासणी' },
+  'Biomarker Verification & Primary Review': { hi: 'बायोमार्कर सत्यापन व प्राथमिक समीक्षा', mr: 'तपासणी घटक पडताळणी व प्राथमिक आढावा' },
+  'IMMEDIATE — Call 108 or Reach Emergency / ICU Now': { hi: 'तत्काल — 108 पर कॉल करें या तुरंत ICU पहुंचें', mr: 'तात्काळ — १०८ वर कॉल करा किंवा ICU मध्ये जा' },
+  'Priority Consultation Within 24–48 Hours': { hi: '24–48 घंटों के भीतर प्राथमिकता परामर्श', mr: '२४–४८ तासांत प्राधान्याने तपासणी' },
+  'Book Specialist OPD Within 3–7 Days': { hi: '3–7 दिनों के भीतर विशेषज्ञ OPD बुक करें', mr: '३–७ दिवसांत तज्ज्ञ OPD नोंदवा' },
+  'Routine OPD Within 1–2 Weeks': { hi: '1–2 सप्ताह में नियमित OPD जांच', mr: '१–२ आठवड्यांत नियमित तपासणी' },
+  'Routine Annual Health Review': { hi: 'वार्षिक नियमित स्वास्थ्य समीक्षा', mr: 'वार्षिक आरोग्य तपासणी' },
+  'Confirm Values or Consult General Physician': { hi: 'मान दर्ज करें या सामान्य चिकित्सक से मिलें', mr: 'मूल्ये तपासा किंवा फिजिशियनचा सल्ला घ्या' },
+  'Emergency / ICU Specialist': { hi: 'आपातकालीन / ICU विशेषज्ञ', mr: 'आणीबाणी / ICU तज्ज्ञ' },
+  'Priority Senior Specialist (24–48h)': { hi: 'वरिष्ठ विशेषज्ञ (24–48 घंटे)', mr: 'वरिष्ठ तज्ज्ञ (२४–४८ तास)' },
+  'Urgent Organ Specialist': { hi: 'तत्काल अंग विशेषज्ञ', mr: 'तातडीचे अवयव तज्ज्ञ' },
+  'Direct Specialist Match': { hi: 'सीधा विशेषज्ञ मिलान', mr: 'योग्य तज्ज्ञ डॉक्टर' },
+  'Primary Care Match (Mild)': { hi: 'प्राथमिक चिकित्सक (हल्का स्तर)', mr: 'प्राथमिक डॉक्टर (सौम्य स्तर)' },
+  'Preventive Wellness Match': { hi: 'निवारक स्वास्थ्य परामर्श', mr: 'प्रतिबंधात्मक आरोग्य तपासणी' },
+  'Primary Report Review': { hi: 'प्राथमिक रिपोर्ट समीक्षा', mr: 'प्राथमिक अहवाल तपासणी' },
+  'General Physician (Preventive Check-up)': { hi: 'सामान्य चिकित्सक (निवारक जांच)', mr: 'फिजिशियन (नियमित आरोग्य तपासणी)' },
+  'General Physician (Report Review)': { hi: 'सामान्य चिकित्सक (रिपोर्ट समीक्षा)', mr: 'फिजिशियन (अहवाल तपासणी)' },
+  'Musculoskeletal X-Ray': { hi: 'हड्डी व जोड़ एक्स-रे (X-Ray)', mr: 'हाडे व सांधे एक्स-रे (X-Ray)' },
+  'Chest X-Ray (CXR)': { hi: 'छाती का एक्स-रे (CXR)', mr: 'छातीचा एक्स-रे (CXR)' },
+  'Chest Radiograph (CXR)': { hi: 'छाती का एक्स-रे (सामान्य)', mr: 'छातीचा एक्स-रे (सामान्य)' },
+  'Blood Investigation / Clinical Pathology': { hi: 'रक्त जांच / पैथोलॉजी रिपोर्ट', mr: 'रक्त तपासणी / पॅथॉलॉजी अहवाल' },
+  'Clinical Report Review': { hi: 'चिकित्सा रिपोर्ट समीक्षा', mr: 'वैद्यकीय अहवाल तपासणी' },
+  'Brain Magnetic Resonance Imaging (MRI)': { hi: 'मस्तिष्क MRI स्कैन', mr: 'मेंदूचा MRI स्कॅन' },
+  'Lumbosacral Spine MRI': { hi: 'रीढ़ की हड्डी का MRI', mr: 'पाठीच्या कण्याचा MRI' },
+  'Musculoskeletal Knee MRI': { hi: 'घुटने का MRI स्कैन', mr: 'गुडघ्याचा MRI स्कॅन' },
+  '12-Lead Electrocardiogram (ECG)': { hi: '12-लीड ईसीजी (ECG) रिपोर्ट', mr: '१२-लीड ईसीजी (ECG) अहवाल' },
+  'Hand (Metacarpals / Phalanges)': { hi: 'हाथ और उंगलियां (Metacarpals / Phalanges)', mr: 'हात व बोटे (मेटाकार्पल्स / फॅलेंजेस)' },
+  'Wrist / Forearm (Radius & Ulna)': { hi: 'कलाई / अग्रबाहु (Radius & Ulna)', mr: 'मनगट / हात (रेडियस व अल्ना)' },
+  'Upper Arm / Shoulder (Humerus / Clavicle)': { hi: 'ऊपरी बांह / कंधा (Humerus / Clavicle)', mr: 'दंड / खांदा (ह्युमरस / कॉलरबोन)' },
+  'Femur (Thigh Bone)': { hi: 'जांघ की हड्डी (Femur)', mr: 'मांडीचे हाड (फीमर)' },
+  'Knee Joint (Patella)': { hi: 'घुटने का जोड़ (Patella)', mr: 'गुडघ्याचा सांधा (पटेला)' },
+  'Tibia / Fibula (Lower Leg)': { hi: 'निचला पैर (Tibia / Fibula)', mr: 'नडगी / पाय (टिबिया व फिबुला)' },
+  'Foot / Ankle Bones': { hi: 'पैर / टखने की हड्डियां', mr: 'पाऊल / घोट्याची हाडे' },
+  'Spinal Column (Vertebrae)': { hi: 'रीढ़ की हड्डी (Vertebrae)', mr: 'पाठीचा कणा (मणके)' },
+  'Thoracic Ribcage / Sternum': { hi: 'पसलियां / छाती की हड्डी', mr: 'बरगड्या / छातीचा सांगाडा' },
+  'Cranium / Facial Bones': { hi: 'खोपड़ी / जबड़े की हड्डी', mr: 'कवटी / चेहऱ्याची हाडे' },
+  'Bone Fracture': { hi: 'हड्डी टूटना (फ्रैक्चर)', mr: 'हाड फ्रॅक्चर (तडा/तुकडा)' },
+  'Lobar Pneumonia / Pulmonary Consolidation': { hi: 'निमोनिया / फेफड़ों में संक्रमण', mr: 'न्यूमोनिया / फुफ्फुसातील संसर्ग' },
+  'Osteoarthritis (Degenerative Joint Disease)': { hi: 'ऑस्टियोआर्थराइटिस (जोड़ों की घिसावट)', mr: 'ऑस्टिओआर्थरायटिस (सांधे झिजणे)' },
+  'Cardiomegaly (Enlarged Cardiac Silhouette)': { hi: 'कार्डियोमेगाली (हृदय का आकार बढ़ना)', mr: 'कार्डिओमेगाली (हृदयाचा आकार वाढणे)' },
+  'Acute Cerebral Ischemic Infarct (Stroke)': { hi: 'एक्यूट ब्रेन स्ट्रोक (लकवा)', mr: 'मेंदूचा पक्षाघात (ब्रेन स्ट्रोक)' },
+  'Acute ST-Elevation Myocardial Infarction (Heart Attack)': { hi: 'दिल का दौरा (STEMI हार्ट अटैक)', mr: 'तीव्र हृदयविकाराचा झटका (STEMI)' },
+  'Type 2 Diabetes / Glycemic Dysregulation': { hi: 'मधुमेह (डायबिटीज / बढ़ा हुआ शुगर)', mr: 'मधुमेह (डायबेटीस / वाढलेली साखर)' },
+  'Hyperlipidemia / Cardiovascular Atheroma Risk': { hi: 'उच्च कोलेस्ट्रॉल / हृदय जोखिम', mr: 'वाढलेले कोलेस्टेरॉल / हृदयविकार धोका' },
+  'Hepatic Dysfunction / Elevated Liver Enzymes': { hi: 'लिवर एंजाइम में वृद्धि (यकृत दबाव)', mr: 'यकृताचे एन्झाईम्स वाढणे (लिव्हर ताण)' },
+  'Renal Biomarker Elevation / Kidney Strain': { hi: 'किडनी मापदंड में वृद्धि', mr: 'मूत्रपिंड (किडनी) ताण व क्रिएटिनिन वाढ' },
+  'Anemia (Nutritional / Microcytic)': { hi: 'एनीमिया (हीमोग्लोबिन की कमी)', mr: 'ॲनिमिया (रक्तक्षय / हिमोग्लोबिन कमतरता)' },
+  'Bone Mineral Deficiency / Altered Bone Turnover': { hi: 'हड्डी खनिज / कैल्शियम-विटामिन D कमी', mr: 'हाडांची कमजोरी / कॅल्शियम कमतरता' },
+  'Optimal Baseline Health Profile': { hi: 'सामान्य व स्वस्थ स्वास्थ्य स्थिति', mr: 'निरोगी व सामान्य आरोग्य स्थिती' },
+  'Report Received - Scan Type or Biomarker Entry Required': { hi: 'रिपोर्ट प्राप्त — स्कैन प्रकार या मान दर्ज करें', mr: 'अहवाल प्राप्त — स्कॅन प्रकार किंवा मूल्ये निवडा' },
+  'Cortical discontinuity / fracture line localized': { hi: 'हड्डी की सतह में दरार / फ्रैक्चर रेखा पाई गई', mr: 'हाडामध्ये स्पष्ट फ्रॅक्चर / तडा आढळला' },
+  'Localized soft tissue swelling evident': { hi: 'आसपास के ऊतकों में सूजन दिखाई दी', mr: 'जखमेच्या ठिकाणी मऊ उतींवर सूज दिसत आहे' },
+  'Surrounding bone alignment evaluated': { hi: 'आसपास की हड्डियों के संरेखण की जांच की गई', mr: 'जवळच्या हाडांची रचना तपासली गेली' },
 };
 
 export function translateTerm(term, lang) {
@@ -673,4 +732,45 @@ export function translateTerm(term, lang) {
     }
   }
   return out;
+}
+
+export function localizeReport(report, lang) {
+  if (!report || lang === 'en') return report;
+  const localizedDetails = Array.isArray(report.pathological_details)
+    ? report.pathological_details.map((d) => ({
+        ...d,
+        region: translateTerm(d.region, lang),
+        finding: translateTerm(d.finding, lang),
+        status: translateTerm(d.status, lang),
+      }))
+    : report.pathological_details;
+
+  return {
+    ...report,
+    modality_display: translateTerm(report.modality_display, lang),
+    condition_name: translateTerm(report.condition_name, lang),
+    organ_display: translateTerm(report.organ_display, lang),
+    severity_display: translateTerm(report.severity, lang),
+    specialist_recommended: translateTerm(report.specialist_recommended, lang),
+    care_level: translateTerm(report.care_level, lang),
+    consultation_window: translateTerm(report.consultation_window, lang),
+    urgency: translateTerm(report.urgency, lang),
+    primary_finding: translateTerm(report.primary_finding, lang),
+    pathological_details: localizedDetails,
+  };
+}
+
+export function localizeDoctor(doc, lang) {
+  if (!doc || lang === 'en') return doc;
+  const specDisplay =
+    lang === 'hi'
+      ? doc.specialization_hi || translateTerm(doc.specialization, lang)
+      : doc.specialization_mr || translateTerm(doc.specialization, lang);
+  return {
+    ...doc,
+    specialization_display: specDisplay,
+    location_display: translateTerm(doc.location, lang),
+    match_badge_display: translateTerm(doc.match_badge, lang),
+    match_reason_display: translateTerm(doc.match_reason, lang),
+  };
 }

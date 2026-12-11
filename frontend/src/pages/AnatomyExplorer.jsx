@@ -495,7 +495,7 @@ export default function AnatomyExplorer() {
                       {language === 'mr' ? '३D शरीरशास्त्र क्विझ' : language === 'hi' ? '३D एनाटॉमी क्विज़' : '3D Anatomy Health Quiz'}
                     </h3>
                     <p className="text-[11px] text-slate-500">
-                      Question {currentQuizIndex + 1} of {quizQuestions.length} &bull; Score: {quizScore}/{quizQuestions.length}
+                      {tr(`Question ${currentQuizIndex + 1} of ${quizQuestions.length}`, `प्रश्न ${currentQuizIndex + 1} / ${quizQuestions.length}`, `प्रश्न ${currentQuizIndex + 1} / ${quizQuestions.length}`)} &bull; {tr('Score:', 'स्कोर:', 'गुण:')} {quizScore}/{quizQuestions.length}
                     </p>
                   </div>
                 </div>
@@ -504,7 +504,7 @@ export default function AnatomyExplorer() {
                   onClick={() => setShowQuiz(false)}
                   className="text-slate-400 hover:text-slate-700 text-xs font-bold px-2 py-1 rounded-lg hover:bg-slate-100"
                 >
-                  ✕ Close
+                  ✕ {tr('Close', 'बंद करें', 'बंद करा')}
                 </button>
               </div>
 
@@ -569,7 +569,7 @@ export default function AnatomyExplorer() {
                   className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 font-bold"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset</span>
+                  <span>{t('view_reset')}</span>
                 </button>
 
                 {isAnswerSubmitted && (
@@ -578,7 +578,11 @@ export default function AnatomyExplorer() {
                     onClick={currentQuizIndex < quizQuestions.length - 1 ? handleNextQuestion : () => setShowQuiz(false)}
                     className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center gap-1"
                   >
-                    <span>{currentQuizIndex < quizQuestions.length - 1 ? 'Next Question' : 'Finish Quiz'}</span>
+                    <span>
+                      {currentQuizIndex < quizQuestions.length - 1
+                        ? tr('Next Question', 'अगला प्रश्न', 'पुढील प्रश्न')
+                        : tr('Finish Quiz', 'क्विज़ समाप्त करें', 'क्विझ पूर्ण करा')}
+                    </span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 )}

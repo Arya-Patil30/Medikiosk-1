@@ -24,7 +24,7 @@ export default function Register() {
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const { register } = useAuth();
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage, t, tr } = useLanguage();
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -143,11 +143,11 @@ export default function Register() {
             {/* Section: Personal Details */}
             <div>
               <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-3 border-b border-slate-100 pb-1">
-                Personal Details
+                {tr('Personal Details', 'व्यक्तिगत विवरण', 'वैयक्तिक तपशील')}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Full Name *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Full Name *', 'पूरा नाम *', 'पूर्ण नाव *')}</label>
                   <input
                     type="text"
                     name="full_name"
@@ -160,7 +160,7 @@ export default function Register() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Email Address *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Email Address *', 'ईमेल पता *', 'ईमेल पत्ता *')}</label>
                   <input
                     type="email"
                     name="email"
@@ -173,7 +173,7 @@ export default function Register() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Mobile Number</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Mobile Number', 'मोबाइल नंबर', 'मोबाईल क्रमांक')}</label>
                   <input
                     type="tel"
                     name="phone"
@@ -185,23 +185,23 @@ export default function Register() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Gender</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Gender', 'लिंग', 'लिंग')}</label>
                   <select
                     name="gender"
                     value={formData.gender}
                     onChange={handleChange}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
                   >
-                    <option value="">Select Gender</option>
-                    <option value="Male">Male / पुरुष</option>
-                    <option value="Female">Female / महिला</option>
-                    <option value="Other">Other / इतर</option>
-                    <option value="Prefer not to say">Prefer not to say</option>
+                    <option value="">{tr('Select Gender', 'लिंग चुनें', 'लिंग निवडा')}</option>
+                    <option value="Male">{tr('Male', 'पुरुष', 'पुरुष')}</option>
+                    <option value="Female">{tr('Female', 'महिला', 'महिला')}</option>
+                    <option value="Other">{tr('Other', 'अन्य', 'इतर')}</option>
+                    <option value="Prefer not to say">{tr('Prefer not to say', 'नहीं बताना चाहते', 'सांगू इच्छित नाही')}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Date of Birth</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Date of Birth', 'जन्म तिथि', 'जन्मतारीख')}</label>
                   <input
                     type="date"
                     name="date_of_birth"
@@ -217,18 +217,18 @@ export default function Register() {
             {/* Section: Medical Identity */}
             <div>
               <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-3 border-b border-slate-100 pb-1">
-                Basic Health Information
+                {tr('Basic Health Information', 'बुनियादी स्वास्थ्य जानकारी', 'मूलभूत आरोग्य माहिती')}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Blood Group</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Blood Group', 'रक्त समूह', 'रक्तगट')}</label>
                   <select
                     name="blood_group"
                     value={formData.blood_group}
                     onChange={handleChange}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
                   >
-                    <option value="">Select Blood Group</option>
+                    <option value="">{tr('Select Blood Group', 'रक्त समूह चुनें', 'रक्तगट निवडा')}</option>
                     {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map(bg => (
                       <option key={bg} value={bg}>{bg}</option>
                     ))}
@@ -236,7 +236,7 @@ export default function Register() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Village / Town</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Village / Town', 'गांव / शहर', 'गाव / शहर')}</label>
                   <input
                     type="text"
                     name="village_town"
@@ -248,7 +248,7 @@ export default function Register() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">PIN Code</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{tr('PIN Code', 'पिन कोड', 'पिन कोड')}</label>
                   <input
                     type="text"
                     name="pin_code"
@@ -265,7 +265,7 @@ export default function Register() {
             {/* Section: Preferences */}
             <div>
               <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-3 border-b border-slate-100 pb-1">
-                Language Preference
+                {tr('Language Preference', 'भाषा प्राथमिकता', 'भाषा पसंती')}
               </h3>
               <div className="flex gap-2 flex-wrap">
                 {[
@@ -276,7 +276,10 @@ export default function Register() {
                   <button
                     key={lang.val}
                     type="button"
-                    onClick={() => setFormData({ ...formData, language_pref: lang.val })}
+                    onClick={() => {
+                      setFormData({ ...formData, language_pref: lang.val });
+                      setLanguage(lang.val);
+                    }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
                       formData.language_pref === lang.val
                         ? 'bg-sky-600 text-white border-sky-600'
@@ -292,11 +295,11 @@ export default function Register() {
             {/* Section: Account Security */}
             <div>
               <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-3 border-b border-slate-100 pb-1">
-                Account Security
+                {tr('Account Security', 'खाता सुरक्षा', 'खाते सुरक्षा')}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Password *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Password *', 'पासवर्ड *', 'पासवर्ड *')}</label>
                   <div className="relative">
                     <input
                       type={showPassword ? 'text' : 'password'}
@@ -304,7 +307,7 @@ export default function Register() {
                       required
                       value={formData.password}
                       onChange={handleChange}
-                      placeholder="Minimum 6 characters"
+                      placeholder={tr('Minimum 6 characters', 'कम से कम 6 अक्षर', 'किमान ६ अक्षरे')}
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 pr-10 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
                     />
                     <button
@@ -318,14 +321,14 @@ export default function Register() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Confirm Password *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Confirm Password *', 'पासवर्ड की पुष्टि करें *', 'पासवर्ड पुन्हा टाका *')}</label>
                   <input
                     type="password"
                     name="confirm_password"
                     required
                     value={formData.confirm_password}
                     onChange={handleChange}
-                    placeholder="Re-enter password"
+                    placeholder={tr('Re-enter password', 'पासवर्ड पुनः दर्ज करें', 'पासवर्ड पुन्हा टाका')}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
                   />
                 </div>
@@ -336,7 +339,11 @@ export default function Register() {
             <div className="bg-teal-50/70 border border-teal-200/80 p-3 rounded-xl flex items-start gap-2">
               <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
               <p className="text-[11px] text-teal-900 leading-relaxed">
-                Your personal and medical data is encrypted and stored securely. We will never share your health records with third parties without your explicit consent, in compliance with India's Digital Personal Data Protection Act (DPDPA 2023).
+                {tr(
+                  "Your personal and medical data is encrypted and stored securely. We will never share your health records with third parties without your explicit consent, in compliance with India's Digital Personal Data Protection Act (DPDPA 2023).",
+                  'आपका व्यक्तिगत और चिकित्सा डेटा सुरक्षित रूप से एन्क्रिप्टेड है। आपकी सहमति के बिना इसे किसी के साथ साझा नहीं किया जाएगा (DPDPA 2023)।',
+                  'तुमची वैयक्तिक व वैद्यकीय माहिती सुरक्षितपणे एन्क्रिप्टेड आहे. तुमच्या संमतीशिवाय ती कोणासोबतही शेअर केली जाणार नाही (DPDPA 2023).'
+                )}
               </p>
             </div>
 
@@ -346,13 +353,13 @@ export default function Register() {
               className="w-full py-3 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
             >
               <UserPlus className="w-4 h-4" />
-              <span>{isLoading ? 'Creating Account...' : 'Create Free Health Account'}</span>
+              <span>{isLoading ? tr('Creating Account...', 'खाता बन रहा है...', 'खाते तयार होत आहे...') : tr('Create Free Health Account', 'निःशुल्क स्वास्थ्य खाता बनाएं', 'मोफत आरोग्य खाते तयार करा')}</span>
             </button>
 
             <p className="text-center text-xs text-slate-500">
-              Already registered?{' '}
+              {tr('Already registered?', 'पहले से खाता है?', 'आधीच नोंदणी केली आहे?')}{' '}
               <Link to="/login" className="text-sky-600 font-bold hover:underline">
-                Sign in here
+                {tr('Sign in here', 'यहां साइन इन करें', 'येथे लॉगिन करा')}
               </Link>
             </p>
           </form>

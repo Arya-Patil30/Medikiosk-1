@@ -13,7 +13,7 @@ import { apiUrl } from '../utils/api';
 export default function DoctorDashboard() {
   const { user, token, isDoctor, isAdmin, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const { language } = useLanguage();
+  const { language, tr } = useLanguage();
 
   const [activeTab, setActiveTab] = useState('patients'); // 'patients', 'reports', 'appointments'
   const [data, setData] = useState(null);
@@ -149,7 +149,7 @@ export default function DoctorDashboard() {
                   {doctor.specialization} &bull; {doctor.hospital_affiliation}
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  {doctor.location}, {doctor.district} &bull; Consultation Fee: &#8377;{doctor.consultation_fee}
+                  {doctor.location}, {doctor.district} &bull; {tr('Consultation Fee:', 'परामर्श शुल्क:', 'तपासणी शुल्क:')} &#8377;{doctor.consultation_fee}
                 </p>
               </div>
             </div>
@@ -159,40 +159,40 @@ export default function DoctorDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
               <div className="flex items-center justify-between text-slate-500 mb-1">
-                <span className="text-xs font-bold uppercase tracking-wider">Enrolled Patients</span>
+                <span className="text-xs font-bold uppercase tracking-wider">{tr('Enrolled Patients', 'पंजीकृत मरीज', 'नोंदणीकृत रुग्ण')}</span>
                 <Users className="w-4 h-4 text-teal-600" />
               </div>
               <p className="text-2xl font-black text-slate-900">{stats.total_enrolled_patients || 0}</p>
-              <p className="text-[11px] text-slate-500 mt-1">Assigned to your care</p>
+              <p className="text-[11px] text-slate-500 mt-1">{tr('Assigned to your care', 'आपकी देखरेख में', 'तुमच्या देखरेखीखाली')}</p>
             </div>
 
             <div className="bg-rose-50/80 border border-rose-200 rounded-2xl p-4">
               <div className="flex items-center justify-between text-rose-700 mb-1">
-                <span className="text-xs font-bold uppercase tracking-wider">Critical Cases</span>
+                <span className="text-xs font-bold uppercase tracking-wider">{tr('Critical Cases', 'गंभीर मामले', 'अति गंभीर रुग्ण')}</span>
                 <ShieldAlert className="w-4 h-4 text-rose-600 animate-pulse" />
               </div>
               <p className="text-2xl font-black text-rose-900">{stats.critical_cases || 0}</p>
-              <p className="text-[11px] text-rose-700 mt-1">Requires immediate triage</p>
+              <p className="text-[11px] text-rose-700 mt-1">{tr('Requires immediate triage', 'तत्काल जांच आवश्यक', 'तात्काळ उपचार आवश्यक')}</p>
             </div>
 
             <div className="bg-orange-50/80 border border-orange-200 rounded-2xl p-4">
               <div className="flex items-center justify-between text-orange-700 mb-1">
-                <span className="text-xs font-bold uppercase tracking-wider">Severe / Moderate</span>
+                <span className="text-xs font-bold uppercase tracking-wider">{tr('Severe / Moderate', 'गंभीर / मध्यम', 'गंभीर / मध्यम')}</span>
                 <AlertTriangle className="w-4 h-4 text-orange-600" />
               </div>
               <p className="text-2xl font-black text-orange-900">
                 {(stats.severe_cases || 0) + (stats.moderate_cases || 0)}
               </p>
-              <p className="text-[11px] text-orange-700 mt-1">Ongoing monitoring</p>
+              <p className="text-[11px] text-orange-700 mt-1">{tr('Ongoing monitoring', 'नियमित निगरानी', 'नियमित तपासणी')}</p>
             </div>
 
             <div className="bg-sky-50/80 border border-sky-200 rounded-2xl p-4">
               <div className="flex items-center justify-between text-sky-700 mb-1">
-                <span className="text-xs font-bold uppercase tracking-wider">Stored Lab Reports</span>
+                <span className="text-xs font-bold uppercase tracking-wider">{tr('Stored Lab Reports', 'कुल लैब रिपोर्ट्स', 'एकूण लॅब अहवाल')}</span>
                 <FileText className="w-4 h-4 text-sky-600" />
               </div>
               <p className="text-2xl font-black text-sky-900">{stats.total_lab_reports || 0}</p>
-              <p className="text-[11px] text-sky-700 mt-1">Uploaded by Admin/Patient</p>
+              <p className="text-[11px] text-sky-700 mt-1">{tr('Uploaded by Admin/Patient', 'एडमिन/मरीज द्वारा अपलोड', 'अॅडमिन/रुग्णाने अपलोड केलेले')}</p>
             </div>
           </div>
 
@@ -207,7 +207,7 @@ export default function DoctorDashboard() {
               }`}
             >
               <Users className="w-4 h-4" />
-              <span>Enrolled Patients & Triage</span>
+              <span>{tr('Enrolled Patients & Triage', 'पंजीकृत मरीज व प्राथमिकता', 'नोंदणीकृत रुग्ण व तपासणी')}</span>
               <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-800">
                 {enrolledPatients.length}
               </span>
@@ -222,7 +222,7 @@ export default function DoctorDashboard() {
               }`}
             >
               <FileText className="w-4 h-4" />
-              <span>Patient Lab Reports Data</span>
+              <span>{tr('Patient Lab Reports Data', 'मरीज की लैब रिपोर्ट्स', 'रुग्णांचे लॅब अहवाल')}</span>
               <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-800">
                 {reports.length}
               </span>
@@ -237,7 +237,7 @@ export default function DoctorDashboard() {
               }`}
             >
               <Calendar className="w-4 h-4" />
-              <span>Consultations & Clinical Notes</span>
+              <span>{tr('Consultations & Clinical Notes', 'परामर्श व क्लिनिकल नोट्स', 'सल्लामसलत व वैद्यकीय नोंदी')}</span>
               <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-800">
                 {appointments.length}
               </span>
@@ -257,7 +257,7 @@ export default function DoctorDashboard() {
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Search enrolled patient by name, phone, or village..."
+                  placeholder={tr('Search enrolled patient by name, phone, or village...', 'नाम, फोन या गांव से मरीज खोजें...', 'नाव, फोन किंवा गावावरून रुग्ण शोधा...')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
@@ -266,7 +266,7 @@ export default function DoctorDashboard() {
 
               {/* Urgency Filter Pills */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-                <span className="text-xs text-slate-500 font-semibold mr-1">Urgency:</span>
+                <span className="text-xs text-slate-500 font-semibold mr-1">{tr('Urgency:', 'प्राथमिकता:', 'तातडी:')}</span>
                 {['all', 'critical', 'severe', 'moderate', 'routine'].map((level) => (
                   <button
                     key={level}

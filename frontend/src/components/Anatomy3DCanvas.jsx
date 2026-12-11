@@ -88,16 +88,16 @@ function getBoneCameraPreset(bonePart, isLeftSide) {
 }
 
 const BONE_REGION_OPTIONS = [
-  { id: 'hand', label: 'Hand / Fingers', display: 'Hand (Metacarpals / Phalanges)' },
-  { id: 'forearm', label: 'Wrist / Forearm', display: 'Wrist / Forearm (Radius & Ulna)' },
-  { id: 'arm', label: 'Upper Arm', display: 'Upper Arm / Shoulder (Humerus / Clavicle)' },
-  { id: 'femur', label: 'Femur / Thigh', display: 'Femur (Thigh Bone)' },
-  { id: 'knee', label: 'Knee', display: 'Knee Joint (Patella)' },
-  { id: 'lower_leg', label: 'Lower Leg', display: 'Tibia / Fibula (Lower Leg)' },
-  { id: 'foot', label: 'Foot / Ankle', display: 'Foot / Ankle Bones' },
-  { id: 'spine', label: 'Spine', display: 'Spinal Column (Vertebrae)' },
-  { id: 'ribs', label: 'Ribs', display: 'Thoracic Ribcage / Sternum' },
-  { id: 'skull', label: 'Skull / Jaw', display: 'Cranium / Facial Bones' }
+  { id: 'hand', label: 'Hand / Fingers', label_hi: 'हाथ / उंगलियां', label_mr: 'हात / बोटे', display: 'Hand (Metacarpals / Phalanges)', display_hi: 'हाथ (Metacarpals / Phalanges)', display_mr: 'हात व बोटे (मेटाकार्पल्स)' },
+  { id: 'forearm', label: 'Wrist / Forearm', label_hi: 'कलाई / अग्रबाहु', label_mr: 'मनगट / हात', display: 'Wrist / Forearm (Radius & Ulna)', display_hi: 'कलाई / अग्रबाहु (Radius & Ulna)', display_mr: 'मनगट / हात (रेडियस व अल्ना)' },
+  { id: 'arm', label: 'Upper Arm', label_hi: 'ऊपरी बांह', label_mr: 'दंड / खांदा', display: 'Upper Arm / Shoulder (Humerus / Clavicle)', display_hi: 'ऊपरी बांह / कंधा (Humerus)', display_mr: 'दंड / खांदा (ह्युमरस)' },
+  { id: 'femur', label: 'Femur / Thigh', label_hi: 'जांघ (Femur)', label_mr: 'मांडी (Femur)', display: 'Femur (Thigh Bone)', display_hi: 'जांघ की हड्डी (Femur)', display_mr: 'मांडीचे हाड (फीमर)' },
+  { id: 'knee', label: 'Knee', label_hi: 'घुटना', label_mr: 'गुडघा', display: 'Knee Joint (Patella)', display_hi: 'घुटने का जोड़ (Patella)', display_mr: 'गुडघ्याचा सांधा (पटेला)' },
+  { id: 'lower_leg', label: 'Lower Leg', label_hi: 'निचला पैर', label_mr: 'नडगी / पाय', display: 'Tibia / Fibula (Lower Leg)', display_hi: 'निचला पैर (Tibia / Fibula)', display_mr: 'नडगी (टिबिया व फिबुला)' },
+  { id: 'foot', label: 'Foot / Ankle', label_hi: 'पैर / टखना', label_mr: 'पाऊल / घोटा', display: 'Foot / Ankle Bones', display_hi: 'पैर / टखने की हड्डियां', display_mr: 'पाऊल / घोट्याची हाडे' },
+  { id: 'spine', label: 'Spine', label_hi: 'रीढ़ की हड्डी', label_mr: 'पाठीचा कणा', display: 'Spinal Column (Vertebrae)', display_hi: 'रीढ़ की हड्डी (Vertebrae)', display_mr: 'पाठीचा कणा (मणके)' },
+  { id: 'ribs', label: 'Ribs', label_hi: 'पसलियां', label_mr: 'बरगड्या', display: 'Thoracic Ribcage / Sternum', display_hi: 'पसलियां / छाती की हड्डी', display_mr: 'बरगड्या / छातीचा सांगाडा' },
+  { id: 'skull', label: 'Skull / Jaw', label_hi: 'खोपड़ी / जबड़ा', label_mr: 'कवटी / जबडा', display: 'Cranium / Facial Bones', display_hi: 'खोपड़ी / जबड़े की हड्डी', display_mr: 'कवटी / चेहऱ्याची हाडे' }
 ];
 
 function CameraFocusController({ organ, bonePart, isLeftSide, focusKey, controlsRef }) {
@@ -2252,7 +2252,7 @@ export default function Anatomy3DCanvas({
   const audioContextRef = useRef(null);
   const audioIntervalRef = useRef(null);
   const controlsRef = useRef();
-  const { language, t } = useLanguage();
+  const { language, t, tr } = useLanguage();
   const navigate = useNavigate();
 
   // Active target organ: either from report highlight or user selection
@@ -2549,7 +2549,7 @@ export default function Anatomy3DCanvas({
           title="Reset"
         >
           <RefreshCw className="w-3.5 h-3.5" />
-          <span>Reset</span>
+          <span>{t('view_reset')}</span>
         </button>
       </div>
 
@@ -2566,7 +2566,7 @@ export default function Anatomy3DCanvas({
           title="Heartbeat & Stethoscope Sound"
         >
           {audioPlaying ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-          <span>{audioPlaying ? 'Stethoscope ON' : 'Stethoscope Audio'}</span>
+          <span>{audioPlaying ? tr('Stethoscope ON', 'स्टेथोस्कोप चालू', 'स्टेथोस्कोप सुरू') : tr('Stethoscope Audio', 'दिल की धड़कन सुनें', 'हृदयाचे ठोके ऐका')}</span>
         </button>
       </div>
 
@@ -2574,7 +2574,7 @@ export default function Anatomy3DCanvas({
       <div className="absolute top-16 left-4 flex flex-wrap items-center gap-1.5 bg-slate-950/85 backdrop-blur-md p-1.5 rounded-2xl border border-slate-800 shadow-xl z-10 text-xs">
         <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 px-2 flex items-center gap-1">
           <Layers className="w-3.5 h-3.5 text-sky-400" />
-          Layers:
+          {tr('Layers:', 'परतें:', 'स्तर:')}
         </span>
         <button
           type="button"
@@ -2583,7 +2583,7 @@ export default function Anatomy3DCanvas({
             layers.skin ? 'bg-amber-500 text-slate-950 shadow-xs' : 'bg-slate-900 text-slate-400 hover:text-white'
           }`}
         >
-          🛡️ Skin
+          🛡️ {tr('Skin', 'त्वचा', 'त्वचा')}
         </button>
         <button
           type="button"
@@ -2592,7 +2592,7 @@ export default function Anatomy3DCanvas({
             layers.muscles ? 'bg-rose-600 text-white shadow-xs' : 'bg-slate-900 text-slate-400 hover:text-white'
           }`}
         >
-          💪 Muscles
+          💪 {tr('Muscles', 'मांसपेशियां', 'स्नायू')}
         </button>
         <button
           type="button"
@@ -2601,7 +2601,7 @@ export default function Anatomy3DCanvas({
             layers.bones ? 'bg-sky-500 text-slate-950 shadow-xs' : 'bg-slate-900 text-slate-400 hover:text-white'
           }`}
         >
-          🦴 Skeleton & Bones
+          🦴 {tr('Skeleton & Bones', 'कंकाल व हड्डियां', 'हाडे व सांगाडा')}
         </button>
         <button
           type="button"
@@ -2610,7 +2610,7 @@ export default function Anatomy3DCanvas({
             layers.vessels ? 'bg-red-500 text-white shadow-xs' : 'bg-slate-900 text-slate-400 hover:text-white'
           }`}
         >
-          🩸 Vessels
+          🩸 {tr('Vessels', 'रक्तवाहिनियां', 'रक्तवाहिन्या')}
         </button>
         <button
           type="button"
@@ -2619,11 +2619,11 @@ export default function Anatomy3DCanvas({
             layers.organs ? 'bg-emerald-500 text-slate-950 shadow-xs' : 'bg-slate-900 text-slate-400 hover:text-white'
           }`}
         >
-          🫀 Internal Organs
+          🫀 {tr('Internal Organs', 'आंतरिक अंग', 'अंतर्गत अवयव')}
         </button>
         {layers.skin && (
           <div className="flex items-center gap-1.5 pl-2 pr-1 text-[11px] text-amber-300 font-bold border-l border-slate-700">
-            <span>Skin:</span>
+            <span>{tr('Skin:', 'त्वचा:', 'त्वचा:')}</span>
             <input
               type="range"
               min="0.18"
@@ -2644,8 +2644,12 @@ export default function Anatomy3DCanvas({
           <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" />
           <span>
             {effectiveOrgan === 'bones'
-              ? `🦴 Fracture Localized: ${(BONE_REGION_OPTIONS.find(o => o.id === targetBonePart)?.display || targetBonePart)}${isLeftSide ? ' (Left)' : ''}`
-              : `❤️ Heart Issue Localized (${pathologyData?.condition_name || 'Abnormal Finding'})`}
+              ? `${tr('🦴 Fracture Localized:', '🦴 फ्रैक्चर चिह्नित:', '🦴 फ्रॅक्चर निश्चित केले:')} ${(() => {
+                  const found = BONE_REGION_OPTIONS.find(o => o.id === targetBonePart);
+                  if (!found) return targetBonePart;
+                  return language === 'hi' ? found.display_hi : language === 'mr' ? found.display_mr : found.display;
+                })()}${isLeftSide ? tr(' (Left)', ' (बायां)', ' (डावा)') : ''}`
+              : `${tr('❤️ Heart Issue Localized', '❤️ हृदय समस्या चिह्नित', '❤️ हृदय समस्या निश्चित')} (${pathologyData?.condition_name || tr('Abnormal Finding', 'असामान्य निष्कर्ष', 'असामान्य तपासणी')})`}
           </span>
         </div>
       )}
@@ -2731,8 +2735,8 @@ export default function Anatomy3DCanvas({
 
           <div className="mt-3 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[10px] text-slate-400 uppercase font-semibold">Suggested Doctor</p>
-              <p className="text-xs font-bold text-sky-400 truncate">{pathologyData.specialist_recommended || 'General Physician'}</p>
+              <p className="text-[10px] text-slate-400 uppercase font-semibold">{tr('Suggested Doctor', 'सुझाए गए डॉक्टर', 'शिफारस डॉक्टर')}</p>
+              <p className="text-xs font-bold text-sky-400 truncate">{pathologyData.specialist_recommended || tr('General Physician', 'सामान्य चिकित्सक', 'फिजिशियन')}</p>
             </div>
             <button
               type="button"
@@ -2745,7 +2749,7 @@ export default function Anatomy3DCanvas({
               }}
               className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center gap-1 shadow-md transition-all hover:scale-105 shrink-0"
             >
-              <span>Doctors</span>
+              <span>{tr('Doctors', 'डॉक्टर', 'डॉक्टर')}</span>
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -2758,8 +2762,8 @@ export default function Anatomy3DCanvas({
           <div className="pointer-events-auto bg-slate-950/90 backdrop-blur-md px-3 py-2 rounded-2xl border border-rose-500/40 shadow-2xl max-w-full flex flex-wrap items-center justify-center gap-1.5">
             <span className="text-[10px] uppercase font-black tracking-wider text-rose-300 px-1.5">
               {targetBonePart && targetBonePart !== 'general'
-                ? 'Fractured Bone:'
-                : 'Select Injured Bone to Highlight:'}
+                ? tr('Fractured Bone:', 'फ्रैक्चर वाली हड्डी:', 'फ्रॅक्चर झालेले हाड:')
+                : tr('Select Injured Bone to Highlight:', 'चोट वाली हड्डी चुनें:', 'दुखापत झालेले हाड निवडा:')}
             </span>
             {BONE_REGION_OPTIONS.map(opt => {
               const active = targetBonePart === opt.id;
@@ -2774,7 +2778,7 @@ export default function Anatomy3DCanvas({
                       : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white border border-slate-700'
                   }`}
                 >
-                  {opt.label}
+                  {language === 'hi' ? opt.label_hi : language === 'mr' ? opt.label_mr : opt.label}
                 </button>
               );
             })}

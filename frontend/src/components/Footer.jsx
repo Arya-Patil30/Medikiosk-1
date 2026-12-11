@@ -4,7 +4,7 @@ import { Activity, Phone, ShieldCheck, Heart, Info, AlertTriangle } from 'lucide
 import { useLanguage } from '../context/LanguageContext';
 
 export default function Footer() {
-  const { language, t } = useLanguage();
+  const { language, t, tr } = useLanguage();
 
   return (
     <footer className="bg-slate-900 text-slate-300 border-t border-slate-800 pt-12 pb-8 text-sm">
@@ -44,7 +44,7 @@ export default function Footer() {
             </p>
             <div className="flex items-center gap-2 text-xs text-teal-400">
               <ShieldCheck className="w-4 h-4" />
-              <span>Verified Government Schematics & Portals</span>
+              <span>{tr('Verified Government Schematics & Portals', 'सत्यापित सरकारी पोर्टल व योजनाएं', 'सत्यापित शासकीय पोर्टल व योजना')}</span>
             </div>
           </div>
 
@@ -69,19 +69,19 @@ export default function Footer() {
             </h4>
             <ul className="space-y-2 text-xs text-slate-300">
               <li className="flex items-center justify-between border-b border-slate-800 pb-1">
-                <span>National Ambulance:</span>
+                <span>{tr('National Ambulance:', 'राष्ट्रीय एम्बुलेंस:', 'राष्ट्रीय रुग्णवाहिका:')}</span>
                 <a href="tel:108" className="font-bold text-red-400 hover:text-red-300">108</a>
               </li>
               <li className="flex items-center justify-between border-b border-slate-800 pb-1">
-                <span>Emergency Services:</span>
+                <span>{tr('Emergency Services:', 'आपातकालीन सेवा:', 'आणीबाणी सेवा:')}</span>
                 <a href="tel:112" className="font-bold text-red-400 hover:text-red-300">112</a>
               </li>
               <li className="flex items-center justify-between border-b border-slate-800 pb-1">
-                <span>National Health Helpline:</span>
+                <span>{tr('National Health Helpline:', 'स्वास्थ्य हेल्पलाइन:', 'आरोग्य हेल्पलाइन:')}</span>
                 <a href="tel:104" className="font-bold text-teal-400 hover:text-teal-300">104</a>
               </li>
               <li className="flex items-center justify-between border-b border-slate-800 pb-1">
-                <span>Ayushman Bharat Help:</span>
+                <span>{tr('Ayushman Bharat Help:', 'आयुष्मान भारत मदद:', 'आयुष्मान भारत मदत:')}</span>
                 <a href="tel:14555" className="font-bold text-amber-400 hover:text-amber-300">14555</a>
               </li>
             </ul>
@@ -93,22 +93,26 @@ export default function Footer() {
               {language === 'mr' ? 'अधिकृत स्रोत' : language === 'hi' ? 'सत्यापित स्रोत' : 'Data Integrity'}
             </h4>
             <p className="text-xs text-slate-400 mb-3 leading-relaxed">
-              Scheme guidelines aligned with National Health Authority (NHA), Ministry of Health & Family Welfare (MoHFW), and Government of Maharashtra.
+              {tr(
+                'Scheme guidelines aligned with National Health Authority (NHA), Ministry of Health & Family Welfare (MoHFW), and Government of Maharashtra.',
+                'योजनाएं राष्ट्रीय स्वास्थ्य प्राधिकरण (NHA), स्वास्थ्य मंत्रालय व महाराष्ट्र सरकार के दिशानिर्देशों के अनुरूप हैं।',
+                'योजना राष्ट्रीय आरोग्य प्राधिकरण (NHA), केंद्रीय आरोग्य मंत्रालय आणि महाराष्ट्र शासनाच्या मार्गदर्शक तत्त्वांनुसार आहेत.'
+              )}
             </p>
             <div className="bg-slate-800 p-2.5 rounded-lg border border-slate-700 text-[11px] text-slate-300">
-              <span className="block font-semibold text-sky-400 mb-0.5">Last Record Audit:</span>
-              <span>October 2026 • Verified Public Hospital Registry</span>
+              <span className="block font-semibold text-sky-400 mb-0.5">{tr('Last Record Audit:', 'अंतिम रिकॉर्ड जांच:', 'शेवटची नोंद तपासणी:')}</span>
+              <span>{tr('October 2026 • Verified Public Hospital Registry', 'अक्टूबर 2026 • सत्यापित अस्पताल रजिस्ट्री', 'ऑक्टोबर २०२६ • प्रमाणित रुग्णालय यादी')}</span>
             </div>
           </div>
         </div>
 
         {/* Bottom Copyright & Terms */}
         <div className="border-t border-slate-800 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} Medikiosk. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {t('platform_name')}. {tr('All rights reserved.', 'सर्वाधिकार सुरक्षित।', 'सर्व हक्क राखीव.')}</p>
           <div className="flex items-center gap-4">
-            <span className="hover:text-slate-400 cursor-pointer">Privacy Policy</span>
-            <span className="hover:text-slate-400 cursor-pointer">Patient Rights</span>
-            <span className="hover:text-slate-400 cursor-pointer">Audit & Compliance</span>
+            <span className="hover:text-slate-400 cursor-pointer">{tr('Privacy Policy', 'गोपनीयता नीति', 'गोपनीयता धोरण')}</span>
+            <span className="hover:text-slate-400 cursor-pointer">{tr('Patient Rights', 'रोगी अधिकार', 'रुग्ण हक्क')}</span>
+            <span className="hover:text-slate-400 cursor-pointer">{tr('Audit & Compliance', 'अनुपालन', 'तपासणी व नियम')}</span>
           </div>
         </div>
       </div>

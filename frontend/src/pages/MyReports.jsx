@@ -108,7 +108,7 @@ export default function MyReports() {
               className="px-5 py-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs sm:text-sm flex items-center gap-2 shadow-md shadow-sky-600/30 transition-all"
             >
               <Upload className="w-4 h-4" />
-              <span>Upload New Report</span>
+              <span>{tr('Upload New Report', 'नई रिपोर्ट अपलोड करें', 'नवीन अहवाल अपलोड करा')}</span>
             </Link>
           </div>
         </div>
@@ -118,14 +118,15 @@ export default function MyReports() {
             <div className="flex items-center gap-3">
               <Lock className="w-5 h-5 text-sky-600 shrink-0" />
               <p className="text-xs text-sky-950">
-                <span className="font-bold">Guest Mode:</span> Sign in to access your personal patient dossier and doctor-reviewed lab reports.
+                <span className="font-bold">{tr('Guest Mode:', 'अतिथि मोड:', 'अतिथी मोड:')}</span>{' '}
+                {tr('Sign in to access your personal patient dossier and doctor-reviewed lab reports.', 'अपनी व्यक्तिगत रिपोर्ट्स और डॉक्टर समीक्षा देखने के लिए साइन इन करें।', 'तुमचे वैयक्तिक अहवाल आणि डॉक्टरांचे अभिप्राय पाहण्यासाठी साइन इन करा.')}
               </p>
             </div>
             <Link
               to="/login"
               className="px-4 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-bold shrink-0 hover:bg-sky-700"
             >
-              Sign In
+              {t('nav_login')}
             </Link>
           </div>
         )}
@@ -138,7 +139,7 @@ export default function MyReports() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search reports by title, condition, or affected organ..."
+                placeholder={tr('Search reports by title, condition, or affected organ...', 'शीर्षक, बीमारी या प्रभावित अंग से रिपोर्ट खोजें...', 'शीर्षक, आजार किंवा प्रभावित अवयवानुसार अहवाल शोधा...')}
                 className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-xs sm:text-sm font-medium"
               />
             </div>
@@ -149,13 +150,13 @@ export default function MyReports() {
                 onChange={(e) => setModalityFilter(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-xs sm:text-sm font-medium bg-white"
               >
-                <option value="all">All Modalities (सर्व प्रकार)</option>
-                <option value="xray">X-Ray Scans</option>
-                <option value="mri">MRI Scans</option>
-                <option value="ct">CT Scans</option>
-                <option value="ultrasound">Ultrasound (USG)</option>
-                <option value="blood">Blood & Pathology</option>
-                <option value="ecg">12-Lead ECG</option>
+                <option value="all">{tr('All Modalities', 'सभी जांच प्रकार', 'सर्व तपासणी प्रकार')}</option>
+                <option value="xray">{tr('X-Ray Scans', 'एक्स-रे स्कैन', 'एक्स-रे स्कॅन')}</option>
+                <option value="mri">{tr('MRI Scans', 'एमआरआई (MRI)', 'एमआरआय (MRI)')}</option>
+                <option value="ct">{tr('CT Scans', 'सीटी (CT) स्कैन', 'सीटी (CT) स्कॅन')}</option>
+                <option value="ultrasound">{tr('Ultrasound (USG)', 'अल्ट्रासाउंड (USG)', 'सोनोग्राफी (USG)')}</option>
+                <option value="blood">{tr('Blood & Pathology', 'रक्त व लैब जांच', 'रक्त व लॅब तपासणी')}</option>
+                <option value="ecg">{tr('12-Lead ECG', 'ईसीजी (ECG)', 'ईसीजी (ECG)')}</option>
               </select>
             </div>
 
@@ -180,14 +181,14 @@ export default function MyReports() {
         {loading ? (
           <div className="p-12 text-center text-slate-500 text-sm">
             <RefreshCw className="w-8 h-8 animate-spin text-sky-600 mx-auto mb-2" />
-            <span>Loading medical reports archive...</span>
+            <span>{tr('Loading medical reports archive...', 'मेडिकल रिपोर्ट लोड हो रही हैं...', 'वैद्यकीय अहवाल लोड होत आहेत...')}</span>
           </div>
         ) : filteredReports.length === 0 ? (
           <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 text-slate-500 space-y-3">
             <FileText className="w-12 h-12 text-slate-300 mx-auto" />
-            <h3 className="font-bold text-base text-slate-800">No medical reports found</h3>
+            <h3 className="font-bold text-base text-slate-800">{tr('No medical reports found', 'कोई मेडिकल रिपोर्ट नहीं मिली', 'कोणताही वैद्यकीय अहवाल आढळला नाही')}</h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              No reports match your selected search or filter criteria.
+              {tr('No reports match your selected search or filter criteria.', 'आपकी खोज या फ़िल्टर के अनुसार कोई रिपोर्ट नहीं मिली।', 'तुमच्या शोधानुसार कोणताही अहवाल सापडला नाही.')}
             </p>
             <button
               onClick={() => {
@@ -197,7 +198,7 @@ export default function MyReports() {
               }}
               className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700"
             >
-              Reset Filters
+              {tr('Reset Filters', 'फ़िल्टर रीसेट करें', 'फिल्टर रीसेट करा')}
             </button>
           </div>
         ) : (
@@ -272,7 +273,7 @@ export default function MyReports() {
                       className="w-full md:w-auto px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all"
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>View Full Analysis</span>
+                      <span>{tr('View Full Analysis', 'पूरा विश्लेषण देखें', 'संपूर्ण विश्लेषण पहा')}</span>
                     </Link>
 
                     <Link
@@ -280,7 +281,7 @@ export default function MyReports() {
                       className="w-full md:w-auto px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
                     >
                       <Activity className="w-3.5 h-3.5 text-sky-600" />
-                      <span>Inspect in 3D</span>
+                      <span>{tr('Inspect in 3D', '3D में देखें', '3D मध्ये पहा')}</span>
                     </Link>
 
                     <Link
@@ -288,7 +289,7 @@ export default function MyReports() {
                       className="w-full md:w-auto px-4 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-all border border-teal-200"
                     >
                       <Stethoscope className="w-3.5 h-3.5 text-teal-600" />
-                      <span>Find Doctor in Sangli</span>
+                      <span>{tr('Find Doctor in Sangli', 'सांगली में डॉक्टर खोजें', 'सांगलीत डॉक्टर शोधा')}</span>
                     </Link>
 
                     <button

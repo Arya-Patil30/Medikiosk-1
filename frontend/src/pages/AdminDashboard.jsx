@@ -17,7 +17,7 @@ import { apiUrl } from '../utils/api';
 export default function AdminDashboard() {
   const { user, token, isAdmin, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const { language } = useLanguage();
+  const { language, tr } = useLanguage();
 
   const [stats, setStats] = useState(null);
   const [auditLogs, setAuditLogs] = useState([]);
@@ -546,7 +546,7 @@ export default function AdminDashboard() {
               className="flex items-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-600/20 transition-all shrink-0"
             >
               <Shield className="w-4 h-4" />
-              <span>Schemes, Insurance &amp; Golden Card</span>
+              <span>{tr('Schemes, Insurance & Golden Card', 'सरकारी योजनाएं, बीमा व गोल्डन कार्ड', 'शासकीय योजना, विमा व गोल्डन कार्ड')}</span>
             </button>
 
             <button
@@ -556,7 +556,7 @@ export default function AdminDashboard() {
               className="flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-md shadow-purple-600/20 transition-all shrink-0"
             >
               <Upload className="w-4 h-4" />
-              <span>Load Patient Lab Data</span>
+              <span>{tr('Load Patient Lab Data', 'मरीज का लैब डेटा जोड़ें', 'रुग्णाचा लॅब डेटा भरा')}</span>
             </button>
 
             <button
@@ -564,7 +564,7 @@ export default function AdminDashboard() {
               className="flex items-center gap-1.5 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-colors shrink-0"
             >
               <Plus className="w-4 h-4 text-slate-600" />
-              <span>Add Facility</span>
+              <span>{tr('Add Facility', 'सुविधा जोड़ें', 'सुविधा जोडा')}</span>
             </button>
           </div>
         </div>
@@ -573,27 +573,27 @@ export default function AdminDashboard() {
         {stats && (
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[11px] text-slate-500 font-bold block">Total Accounts</span>
+              <span className="text-[11px] text-slate-500 font-bold block">{tr('Total Accounts', 'कुल खाते', 'एकूण खाती')}</span>
               <span className="text-xl font-black text-purple-700 mt-0.5 block">{stats.total_users}</span>
             </div>
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[11px] text-slate-500 font-bold block">Enrolled Patients</span>
+              <span className="text-[11px] text-slate-500 font-bold block">{tr('Enrolled Patients', 'पंजीकृत मरीज', 'नोंदणीकृत रुग्ण')}</span>
               <span className="text-xl font-black text-sky-700 mt-0.5 block">{enrolledPatients.length || stats.total_patients}</span>
             </div>
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[11px] text-slate-500 font-bold block">Verified Doctors</span>
+              <span className="text-[11px] text-slate-500 font-bold block">{tr('Verified Doctors', 'सत्यापित डॉक्टर', 'प्रमाणित डॉक्टर')}</span>
               <span className="text-xl font-black text-teal-700 mt-0.5 block">{stats.total_doctors}</span>
             </div>
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[11px] text-slate-500 font-bold block">Appointments</span>
+              <span className="text-[11px] text-slate-500 font-bold block">{tr('Appointments', 'अपॉइंटमेंट्स', 'भेटी (Appointments)')}</span>
               <span className="text-xl font-black text-indigo-700 mt-0.5 block">{stats.total_appointments}</span>
             </div>
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[11px] text-slate-500 font-bold block">Facilities</span>
+              <span className="text-[11px] text-slate-500 font-bold block">{tr('Facilities', 'स्वास्थ्य केंद्र', 'आरोग्य केंद्रे')}</span>
               <span className="text-xl font-black text-amber-700 mt-0.5 block">{stats.total_facilities}</span>
             </div>
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[11px] text-slate-500 font-bold block">OCR Lab Reports</span>
+              <span className="text-[11px] text-slate-500 font-bold block">{tr('OCR Lab Reports', 'लैब रिपोर्ट्स', 'लॅब अहवाल')}</span>
               <span className="text-xl font-black text-emerald-700 mt-0.5 block">{stats.total_reports}</span>
             </div>
             <button
@@ -601,13 +601,13 @@ export default function AdminDashboard() {
               onClick={() => setActiveTab('schemes_insurance')}
               className="bg-gradient-to-br from-emerald-50 to-amber-50 p-3.5 rounded-2xl border border-emerald-200 shadow-xs text-left hover:border-emerald-400 transition-all"
             >
-              <span className="text-[11px] text-emerald-800 font-bold block">Schemes &amp; Insurance</span>
+              <span className="text-[11px] text-emerald-800 font-bold block">{tr('Schemes & Insurance', 'योजनाएं व बीमा', 'योजना व विमा')}</span>
               <span className="text-xl font-black text-emerald-900 mt-0.5 block">
                 {adminSchemes.length || stats.total_schemes} + {adminInsurances.length || stats.total_insurance || 0}
               </span>
             </button>
             <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <span className="text-[11px] text-slate-500 font-bold block">Critical Triage</span>
+              <span className="text-[11px] text-slate-500 font-bold block">{tr('Critical Triage', 'गंभीर मामले', 'अति गंभीर रुग्ण')}</span>
               <span className="text-xl font-black text-rose-700 mt-0.5 block">{patientStats.critical_count || 0}</span>
             </div>
           </div>
@@ -622,7 +622,7 @@ export default function AdminDashboard() {
             }`}
           >
             <Users className="w-4 h-4 text-sky-600" />
-            <span>Enrolled Patients & Urgency ({enrolledPatients.length})</span>
+            <span>{tr('Enrolled Patients & Urgency', 'पंजीकृत मरीज व प्राथमिकता', 'नोंदणीकृत रुग्ण व स्थिती')} ({enrolledPatients.length})</span>
           </button>
 
           <button
@@ -632,7 +632,7 @@ export default function AdminDashboard() {
             }`}
           >
             <Shield className="w-4 h-4 text-emerald-600" />
-            <span>Schemes, Insurance &amp; Golden Card ({adminSchemes.length + adminInsurances.length})</span>
+            <span>{tr('Schemes, Insurance & Golden Card', 'योजनाएं, बीमा व गोल्डन कार्ड', 'योजना, विमा व गोल्डन कार्ड')} ({adminSchemes.length + adminInsurances.length})</span>
           </button>
 
           <button
@@ -642,7 +642,7 @@ export default function AdminDashboard() {
             }`}
           >
             <Database className="w-4 h-4 text-purple-600" />
-            <span>Load / Upload Patient Data</span>
+            <span>{tr('Load / Upload Patient Data', 'मरीज डेटा अपलोड करें', 'रुग्ण डेटा अपलोड करा')}</span>
           </button>
 
           <button
@@ -652,7 +652,7 @@ export default function AdminDashboard() {
             }`}
           >
             <BarChart3 className="w-4 h-4 text-indigo-600" />
-            <span>Analytics & Charts</span>
+            <span>{tr('Analytics & Charts', 'विश्लेषण व चार्ट', 'आकडेवारी व चार्ट्स')}</span>
           </button>
 
           <button
@@ -662,7 +662,7 @@ export default function AdminDashboard() {
             }`}
           >
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>User Accounts</span>
+            <span>{tr('User Accounts', 'उपयोगकर्ता खाते', 'वापरकर्ता खाती')}</span>
           </button>
 
           <button
@@ -672,7 +672,7 @@ export default function AdminDashboard() {
             }`}
           >
             <Clock className="w-4 h-4 text-amber-600" />
-            <span>Audit Trail</span>
+            <span>{tr('Audit Trail', 'ऑडिट लॉग्स', 'तपासणी नोंदी (Audit)')}</span>
           </button>
         </div>
 

@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom';
 
 export default function ProfileSettings() {
   const { user, token } = useAuth();
-  const { language, setLanguage, t } = useLanguage();
+  const { language, setLanguage, t, tr } = useLanguage();
 
   const [formData, setFormData] = useState({
     fullName: user?.full_name || 'Shri Ramesh Patil',
@@ -59,13 +59,13 @@ export default function ProfileSettings() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-xs font-bold mb-2">
               <User className="w-3.5 h-3.5" />
-              <span>Personal Health Profile & Preferences</span>
+              <span>{tr('Personal Health Profile & Preferences', 'व्यक्तिगत स्वास्थ्य प्रोफ़ाइल व प्राथमिकताएं', 'वैयक्तिक आरोग्य प्रोफाइल व पसंती')}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
               {t('nav_profile')}
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 mt-1">
-              Manage your personal medical information, language preferences, and Sangli district region.
+              {tr('Manage your personal medical information, language preferences, and Sangli district region.', 'अपनी चिकित्सा जानकारी, भाषा प्राथमिकता और क्षेत्र चुनें।', 'तुमची वैद्यकीय माहिती, भाषा आणि जिल्हा विभाग व्यवस्थापित करा.')}
             </p>
           </div>
 
@@ -74,14 +74,14 @@ export default function ProfileSettings() {
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to Health Passport</span>
+            <span>{tr('Back to Health Passport', 'स्वास्थ्य डैशबोर्ड पर वापस जाएं', 'आरोग्य डॅशबोर्डवर परत जा')}</span>
           </Link>
         </div>
 
         {savedSuccess && (
           <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold flex items-center gap-2 animate-in fade-in">
             <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            <span>Profile and regional settings saved successfully!</span>
+            <span>{tr('Profile and regional settings saved successfully!', 'प्रोफ़ाइल और भाषा सेटिंग्स सफलतापूर्वक सहेजी गईं!', 'प्रोफाइल व भाषा सेटिंग्ज यशस्वीरित्या जतन केल्या!')}</span>
           </div>
         )}
 
@@ -90,13 +90,13 @@ export default function ProfileSettings() {
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
               <User className="w-5 h-5 text-sky-600" />
-              <span>1. Basic Personal Information</span>
+              <span>{tr('1. Basic Personal Information', '1. व्यक्तिगत जानकारी', '१. वैयक्तिक माहिती')}</span>
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Full Name
+                  {tr('Full Name', 'पूरा नाम', 'पूर्ण नाव')}
                 </label>
                 <input
                   type="text"
@@ -110,7 +110,7 @@ export default function ProfileSettings() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Mobile Number
+                  {tr('Mobile Number', 'मोबाइल नंबर', 'मोबाईल क्रमांक')}
                 </label>
                 <input
                   type="tel"
@@ -124,7 +124,7 @@ export default function ProfileSettings() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Email Address
+                  {tr('Email Address', 'ईमेल पता', 'ईमेल पत्ता')}
                 </label>
                 <input
                   type="email"
@@ -138,7 +138,7 @@ export default function ProfileSettings() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Age
+                    {tr('Age', 'उम्र', 'वय')}
                   </label>
                   <input
                     type="number"
@@ -150,7 +150,7 @@ export default function ProfileSettings() {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Blood Group
+                    {tr('Blood Group', 'रक्त समूह', 'रक्तगट')}
                   </label>
                   <select
                     name="bloodGroup"
@@ -176,13 +176,13 @@ export default function ProfileSettings() {
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
               <MapPin className="w-5 h-5 text-teal-600" />
-              <span>2. Regional Proximity & Language</span>
+              <span>{tr('2. Regional Proximity & Language', '2. क्षेत्र एवं भाषा सेटिंग्स', '२. विभाग व भाषा निवड')}</span>
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Preferred Healthcare District / Taluka
+                  {tr('Preferred Healthcare District / Taluka', 'पसंदीदा स्वास्थ्य क्षेत्र / तालुका', 'आवडता आरोग्य विभाग / तालुका')}
                 </label>
                 <select
                   name="preferredRegion"
@@ -195,13 +195,13 @@ export default function ProfileSettings() {
                   <option value="Budhgaon">Budhgaon (बुधगाव)</option>
                 </select>
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Doctors and emergency centers near this area will be prioritized.
+                  {tr('Doctors and emergency centers near this area will be prioritized.', 'इस क्षेत्र के नजदीकी डॉक्टर व केंद्र प्राथमिकता से दिखाए जाएंगे।', 'या भागातील जवळचे डॉक्टर व केंद्रे प्राधान्याने दाखवली जातील.')}
                 </p>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  App Language (अ‍ॅपची भाषा)
+                  {tr('App Language', 'ऐप की भाषा', 'अ‍ॅपची भाषा')}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
@@ -231,13 +231,13 @@ export default function ProfileSettings() {
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
               <Heart className="w-5 h-5 text-rose-600" />
-              <span>3. Emergency Contacts & Medical Safety</span>
+              <span>{tr('3. Emergency Contacts & Medical Safety', '3. आपातकालीन संपर्क व चिकित्सा सुरक्षा', '३. आपत्कालीन संपर्क व वैद्यकीय सुरक्षा')}</span>
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Emergency Contact Person
+                  {tr('Emergency Contact Person', 'आपातकालीन संपर्क व्यक्ति', 'आपत्कालीन संपर्क व्यक्ती')}
                 </label>
                 <input
                   type="text"
@@ -251,7 +251,7 @@ export default function ProfileSettings() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Emergency Contact Number (Dialed on SOS)
+                  {tr('Emergency Contact Number (Dialed on SOS)', 'आपातकालीन संपर्क नंबर', 'आपत्कालीन संपर्क क्रमांक')}
                 </label>
                 <input
                   type="tel"
@@ -264,7 +264,7 @@ export default function ProfileSettings() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Known Drug / Food Allergies
+                  {tr('Known Drug / Food Allergies', 'ज्ञात दवा / भोजन एलर्जी', 'औषधे / अन्न अ‍ॅलर्जी')}
                 </label>
                 <input
                   type="text"
@@ -278,7 +278,7 @@ export default function ProfileSettings() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Government ABHA Health Card ID
+                  {tr('Government ABHA Health Card ID', 'सरकारी आभा (ABHA) हेल्थ कार्ड आईडी', 'शासकीय आभा (ABHA) हेल्थ कार्ड आयडी')}
                 </label>
                 <input
                   type="text"
@@ -298,7 +298,7 @@ export default function ProfileSettings() {
               className="px-8 py-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm flex items-center gap-2 shadow-md shadow-sky-600/30 transition-all"
             >
               <Save className="w-4 h-4" />
-              <span>Save Health Profile</span>
+              <span>{tr('Save Health Profile', 'स्वास्थ्य प्रोफ़ाइल सहेजें', 'आरोग्य माहिती जतन करा')}</span>
             </button>
           </div>
         </form>
