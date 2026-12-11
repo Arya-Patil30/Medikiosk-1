@@ -2038,14 +2038,33 @@ export const PROCEDURE_CONFIGS = {
 export function getRecommendedProcedure(record) {
   if (!record) return 'hip_capsule';
 
+  const organ = (record.affected_organ || '').toLowerCase();
+  if (organ === 'bones') return 'hip_capsule';
+  if (organ === 'liver') return 'hepatic_liver';
+  if (organ === 'kidneys') return 'renal_kidney';
+  if (organ === 'heart') return 'cardiac_stent';
+  if (organ === 'lungs') return 'pulmonary_lungs';
+  if (organ === 'brain') return 'brain_neuro';
+  if (organ === 'stomach' || organ === 'intestines') return 'gastric_stomach';
+
   const text = (
     (record.title || '') + ' ' +
     (record.report_type || '') + ' ' +
+    (record.condition_name || '') + ' ' +
     (record.summary || '') + ' ' +
     (record.extracted_text || '')
-  ).toLowerCase();
+  ).toLowerCase().replace(/[_\-]+/g, ' ');
 
   const params = (record.parameters || []).map(p => (p.key || p.name || '').toLowerCase());
+
+  // Orthopedic / Bone Fracture
+  if (
+    text.includes('fracture') || text.includes('bone') || text.includes('hand') ||
+    text.includes('wrist') || text.includes('forearm') || text.includes('femur') ||
+    text.includes('ortho') || text.includes('knee') || text.includes('spine')
+  ) {
+    return 'hip_capsule';
+  }
 
   // Hepatic / Liver
   if (

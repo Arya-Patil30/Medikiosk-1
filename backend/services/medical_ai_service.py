@@ -59,12 +59,17 @@ MODALITY_PATTERNS = {
 }
 
 
+def _normalize_medical_tokens(text: str) -> str:
+    """Normalizes snake_case/kebab-case filenames and punctuation so word boundaries match."""
+    return re.sub(r'[_\-/\\.]+', ' ', (text or '').lower())
+
+
 def detect_report_modality(text: str, filename: str = "", is_radiograph: bool = False) -> str:
     """
     Detects whether a medical file is an X-ray, MRI, CT scan, Ultrasound,
     Blood test, or ECG using textual, filename, and visual radiograph heuristics.
     """
-    combined = f"{filename.lower()} {text.lower()}"
+    combined = f"{_normalize_medical_tokens(filename)} {_normalize_medical_tokens(text)} {filename.lower()} {text.lower()}"
 
     scores = {modality: 0 for modality in MODALITY_PATTERNS}
     for modality, patterns in MODALITY_PATTERNS.items():
@@ -77,18 +82,20 @@ def detect_report_modality(text: str, filename: str = "", is_radiograph: bool = 
         scores['xray'] += 8
 
     # Check filename specifically as high-confidence hint
-    fname_lower = filename.lower()
+    fname_lower = _normalize_medical_tokens(filename)
     if any(k in fname_lower for k in [
-        'xray', 'x-ray', 'cxr', 'radiograph', 'pa_view', 'ap_view', 'fracture',
-        'hand', 'wrist', 'finger', 'humerus', 'radius', 'ulna', 'femur', 'tibia',
-        'fibula', 'ankle', 'knee', 'bone', 'break', 'broken'
+        'xray', 'x ray', 'cxr', 'radiograph', 'pa view', 'ap view', 'fracture',
+        'hand', 'wrist', 'finger', 'thumb', 'palm', 'metacarpal', 'phalanx',
+        'humerus', 'radius', 'ulna', 'forearm', 'elbow', 'shoulder', 'clavicle',
+        'femur', 'tibia', 'fibula', 'ankle', 'knee', 'foot', 'spine', 'rib', 'skull',
+        'bone', 'break', 'broken', 'ortho'
     ]):
         scores['xray'] += 5
-    if any(k in fname_lower for k in ['mri', 'magnetic_resonance', 'brain_mri', 'spine_mri']):
+    if any(k in fname_lower for k in ['mri', 'magnetic resonance', 'brain mri', 'spine mri']):
         scores['mri'] += 5
-    if any(k in fname_lower for k in ['ct', 'ctscan', 'computed_tomography', 'cect']):
+    if any(k in fname_lower for k in ['ct', 'ctscan', 'computed tomography', 'cect']):
         scores['ct_scan'] += 5
-    if any(k in fname_lower for k in ['usg', 'ultrasound', 'sonography', 'sonogram', 'abdomen_usg']):
+    if any(k in fname_lower for k in ['usg', 'ultrasound', 'sonography', 'sonogram', 'abdomen usg']):
         scores['ultrasound'] += 5
     if any(k in fname_lower for k in ['ecg', 'ekg', 'cardiogram']):
         scores['ecg'] += 5
@@ -119,7 +126,8 @@ def analyze_xray(
     visual_bone_part: Optional[str] = None
 ) -> Dict[str, Any]:
     """Analyzes Chest & Musculoskeletal X-Ray documents/images."""
-    txt = f"{text}\n{filename}".lower()
+    raw_txt = f"{text}\n{filename}".lower()
+    txt = f"{_normalize_medical_tokens(text)} {_normalize_medical_tokens(filename)} {raw_txt}"
 
     bone_part_labels = {
         'hand': 'Hand (Metacarpals / Phalanges)',
@@ -170,14 +178,17 @@ def analyze_xray(
         'crack', 'fissure', 'avulsion', 'greenstick', 'colles', 'boxer', 'thebone'
     ]
     bone_region_pat = r'\b(hand|finger|fingers|thumb|palm|metacarpal|metacarpals|phalanx|phalanges|carpal|carpals|scaphoid|wrist|radius|ulna|forearm|humerus|upper arm|elbow|shoulder|clavicle|collarbone|femur|thigh|hip|tibia|fibula|shin|lower leg|knee|patella|ankle|foot|heel|calcaneus|metatarsal|toe|spine|vertebra|rib|ribs|skull|mandible|jaw)\b'
+    has_explicit_chest_cue = any(k in txt for k in ['chest', 'cxr', 'cardiomegaly', 'enlarged heart', 'cardiac silhouette', 'pericardial', 'lung field', 'costophrenic'])
+    has_bone_or_fracture_word = any(k in txt for k in fracture_triggers) or bool(re.search(bone_region_pat, txt)) or ('bone' in txt)
     has_fracture_cue = (
         bool(valid_hint)
         or any(k in txt for k in fracture_triggers)
-        or ('bone' in txt and any(k in txt for k in ['x-ray', 'xray', 'radiograph', 'picture', 'break', 'pain', 'ortho']) or is_radiograph)
+        or ('bone' in txt and any(k in txt for k in ['x ray', 'x-ray', 'xray', 'radiograph', 'picture', 'break', 'pain', 'ortho']))
         or (
             bool(re.search(bone_region_pat, txt))
-            and (is_radiograph or any(k in txt for k in ['x-ray', 'xray', 'radiograph', 'ap', 'pa', 'oblique', 'lateral', 'break', 'pain', 'ortho', 'swelling']))
+            and (is_radiograph or any(k in txt for k in ['x ray', 'x-ray', 'xray', 'radiograph', 'ap', 'pa', 'oblique', 'lateral', 'break', 'pain', 'ortho', 'swelling', 'injury', 'cast']))
         )
+        or (is_radiograph and (not has_explicit_chest_cue or has_bone_or_fracture_word))
     )
     if has_fracture_cue:
         bone_name = 'Unspecified Bone (Select Injured Bone in 3D)'
@@ -1714,13 +1725,15 @@ def analyze_blood_test(text: str, filename: str = "", manual_data: Optional[Dict
     best_organ = max(organ_scores, key=organ_scores.get)
     if organ_scores[best_organ] > 0:
         affected_organ = best_organ
+    elif len(parameters) > 0:
+        affected_organ = parameters[0].get('associated_organ') or 'general'
     else:
-        affected_organ = 'heart'
+        affected_organ = 'general'
 
     # Severity decision
     if len(parameters) == 0:
         severity = 'Verification Needed'
-        urgency = 'Image received. Please confirm numeric values in Quick Biomarker Entry for instant 3D twin analysis.'
+        urgency = 'Image received. Select the scan type (e.g. X-Ray / Fracture) or confirm lab values in Quick Biomarker Entry.'
     elif high_critical:
         severity = 'Critical'
         urgency = 'CRITICAL: Urgent physician evaluation required immediately'
@@ -1738,12 +1751,16 @@ def analyze_blood_test(text: str, filename: str = "", manual_data: Optional[Dict
         urgency = 'All evaluated biomarkers are within standard reference intervals'
 
     if len(parameters) == 0:
-        condition_name = 'Laboratory Report Received - Biomarker Entry Required'
+        condition_name = 'Report Received - Scan Type or Biomarker Entry Required'
     else:
         condition_name = condition_candidates[0] if condition_candidates else 'Optimal Baseline Health Profile'
 
-    # Map specialist based on exact affected body part
-    if affected_organ == 'bones':
+    # Map specialist based on exact affected body part (never blame heart on empty/general docs)
+    if len(parameters) == 0 or affected_organ == 'general':
+        specialist = 'General Physician (Report Review)'
+        qualification = 'MBBS or MD (General Medicine)'
+        reason = 'Automated text/biomarker extraction was limited for this image. Choose the X-Ray / body region or enter numeric values in Quick Entry.'
+    elif affected_organ == 'bones':
         specialist = 'Orthopedic Surgeon / Bone Specialist'
         qualification = 'MBBS + MS (Orthopaedics) or DNB (Orthopaedics)'
         reason = 'Comprehensive bone density evaluation, calcium-vitamin D homeostasis, and skeletal fracture prevention.'
@@ -1795,7 +1812,8 @@ def analyze_blood_test(text: str, filename: str = "", manual_data: Optional[Dict
         'pancreas': {'en': 'Pancreas (Endocrine System)', 'hi': 'अग्न्याशय (पैंक्रियाज)', 'mr': 'स्वादुपिंड (इन्सुलिन नियंत्रण)'},
         'heart': {'en': 'Cardiovascular System (Heart & Vessels)', 'hi': 'हृदय व रक्तवाहिनियां', 'mr': 'हृदय व रक्तवाहिन्या'},
         'lungs': {'en': 'Respiratory System (Lungs)', 'hi': 'श्वसन तंत्र (फेफड़े)', 'mr': 'श्वसन संस्था (फुफ्फुसे)'},
-        'brain': {'en': 'Neurological & Endocrine System (Brain / Thyroid)', 'hi': 'मस्तिष्क व तंत्रिका तंत्र', 'mr': 'मेंदू व मज्जासंस्था'}
+        'brain': {'en': 'Neurological & Endocrine System (Brain / Thyroid)', 'hi': 'मस्तिष्क व तंत्रिका तंत्र', 'mr': 'मेंदू व मज्जासंस्था'},
+        'general': {'en': 'General Clinical Evaluation (Verification Needed)', 'hi': 'सामान्य चिकित्सा जांच (सत्यापन आवश्यक)', 'mr': 'सामान्य वैद्यकीय तपासणी (पडताळणी आवश्यक)'}
     }
 
     display_organ = organ_names_display.get(affected_organ, {'en': affected_organ.capitalize(), 'hi': affected_organ, 'mr': affected_organ})
@@ -1813,12 +1831,12 @@ def analyze_blood_test(text: str, filename: str = "", manual_data: Optional[Dict
     primary_finding = (
         f"Evaluated {len(parameters)} biomarkers in {display_organ['en']}: {abnormal_count} parameter(s) outside standard physiological intervals."
         if len(parameters) > 0 else
-        "Document uploaded successfully; please enter test values in the Quick Entry form."
+        "Document uploaded successfully; select an imaging modality / bone region or enter numeric test values in Quick Entry."
     )
 
     return {
         'modality': 'blood_test',
-        'modality_display': 'Blood Investigation / Clinical Pathology',
+        'modality_display': 'Clinical Report Review' if len(parameters) == 0 else 'Blood Investigation / Clinical Pathology',
         'condition_name': condition_name,
         'affected_organ': affected_organ,
         'organ_display': display_organ['en'],
@@ -1835,7 +1853,7 @@ def analyze_blood_test(text: str, filename: str = "", manual_data: Optional[Dict
         'care_level': care_level,
         'consultation_window': consultation_window,
         'severity_tier': severity_tier,
-        'recommended_organ_3d': affected_organ,
+        'recommended_organ_3d': None if affected_organ == 'general' else affected_organ,
         'ocr_status': ocr_status
     }
 
@@ -1904,7 +1922,7 @@ def process_medical_report(
 
     if 'severity_tier' not in result:
         sev_tuned = resolve_severity_specialist_text(
-            affected_organ=result.get('affected_organ', 'heart'),
+            affected_organ=result.get('affected_organ') or 'general',
             severity=result.get('severity', 'Moderate'),
             default_specialist=result.get('specialist_recommended', 'General Physician'),
             default_qualification=result.get('specialist_qualification', 'MBBS / MD (General Medicine)'),
@@ -1914,7 +1932,7 @@ def process_medical_report(
 
     rec_payload = get_severity_based_doctor_recommendations(
         severity=result.get('severity', 'Moderate'),
-        affected_organ=result.get('affected_organ', 'heart'),
+        affected_organ=result.get('affected_organ') or 'general',
         specialization=result.get('specialist_recommended', ''),
         condition=result.get('condition_name', ''),
         limit=4,

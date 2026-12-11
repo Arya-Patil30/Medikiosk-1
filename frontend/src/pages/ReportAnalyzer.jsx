@@ -51,7 +51,7 @@ export default function ReportAnalyzer() {
   const [analysisResult, setAnalysisResult] = useState(null);
   const [show3DVisualizer, setShow3DVisualizer] = useState(true);
   const [visualizerType, setVisualizerType] = useState('organs'); // 'organs' or 'procedure'
-  const [highlightedOrgan, setHighlightedOrgan] = useState('heart');
+  const [highlightedOrgan, setHighlightedOrgan] = useState('general');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -112,7 +112,10 @@ export default function ReportAnalyzer() {
   // Helper to trigger 3D anatomy view on the primary affected organ and auto-open issues view
   const syncAnatomyWithResult = (reportData) => {
     if (!reportData) return;
-    const organ = reportData.affected_organ || reportData.recommended_organ_3d || 'heart';
+    const rawOrgan = reportData.affected_organ || reportData.recommended_organ_3d;
+    const organ = (rawOrgan && rawOrgan !== 'general')
+      ? rawOrgan
+      : (reportData.modality === 'xray' ? 'bones' : 'general');
     setHighlightedOrgan(organ);
     setShow3DVisualizer(true);
     setVisualizerType('organs');
@@ -509,7 +512,7 @@ export default function ReportAnalyzer() {
 
   // Focus specific organ in 3D visualizer
   const handleInspectOrganIn3D = (organCode, param = null) => {
-    const targetOrgan = organCode || 'heart';
+    const targetOrgan = organCode || 'general';
     setHighlightedOrgan(targetOrgan);
     setShow3DVisualizer(true);
     const element = document.getElementById('anatomy-3d-section');
@@ -519,7 +522,9 @@ export default function ReportAnalyzer() {
   };
 
   // Build active pathology object for 3D canvas
-  const primaryOrgan = highlightedOrgan || analysisResult?.affected_organ || 'heart';
+  const primaryOrgan = (highlightedOrgan && highlightedOrgan !== 'general')
+    ? highlightedOrgan
+    : (analysisResult?.affected_organ || (analysisResult?.modality === 'xray' ? 'bones' : 'general'));
   const organAbnormalParams = analysisResult?.parameters?.filter(
     p => p.associated_organ === primaryOrgan && p.status !== 'Normal'
   ) || [];
@@ -533,7 +538,8 @@ export default function ReportAnalyzer() {
     lungs: { en: 'Respiratory Lungs', hi: 'श्वसन तंत्र (फेफड़े)', mr: 'फुफ्फुसे', icon: '🫁' },
     brain: { en: 'Neurological Brain', hi: 'मस्तिष्क व नर्वस सिस्टम', mr: 'मेंदू व मज्जासंस्था', icon: '🧠' },
     stomach: { en: 'Gastric Stomach', hi: 'आमाशय (पेट)', mr: 'जठर (पोट)', icon: '🟢' },
-    intestines: { en: 'Intestines & Colon', hi: 'आंतें', mr: 'आतडे', icon: '🪱' }
+    intestines: { en: 'Intestines & Colon', hi: 'आंतें', mr: 'आतडे', icon: '🪱' },
+    general: { en: 'Full Body / Clinical Review', hi: 'सामान्य शारीरिक जांच', mr: 'संपूर्ण शरीर / वैद्यकीय तपासणी', icon: '🩺' }
   };
 
   const activeOrganInfo = organNamesMap[primaryOrgan] || { en: primaryOrgan, hi: primaryOrgan, mr: primaryOrgan, icon: '🫀' };

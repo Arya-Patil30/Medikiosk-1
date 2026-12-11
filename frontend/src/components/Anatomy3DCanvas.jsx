@@ -52,7 +52,9 @@ function detectTargetBonePart(pathologyData) {
   const detailsStr = Array.isArray(pathologyData.pathological_details)
     ? pathologyData.pathological_details.map(d => `${d.region || ''} ${d.finding || ''}`).join(' ')
     : '';
-  const txt = `${pathologyData.organ_display || ''} ${pathologyData.condition_name || ''} ${pathologyData.primary_finding || ''} ${detailsStr}`.toLowerCase();
+  const txt = `${pathologyData.organ_display || ''} ${pathologyData.condition_name || ''} ${pathologyData.primary_finding || ''} ${detailsStr}`
+    .toLowerCase()
+    .replace(/[_\-/\\.]+/g, ' ');
 
   if (/\b(hand|finger|fingers|thumb|palm|metacarpal|metacarpals|phalanx|phalanges|carpal|carpals|scaphoid|lunate|knuckle|boxer)\b/.test(txt)) return 'hand';
   if (/\b(wrist|radius|ulna|forearm|colles)\b/.test(txt)) return 'forearm';

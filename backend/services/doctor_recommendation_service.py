@@ -169,7 +169,7 @@ def resolve_severity_specialist_text(
     """
     sev_key = normalize_severity_key(severity)
     profile = SEVERITY_PROFILES[sev_key]
-    organ_specs = ORGAN_SPEC_MAP.get((affected_organ or 'heart').lower(), ['General Physician'])
+    organ_specs = ORGAN_SPEC_MAP.get((affected_organ or 'general').lower(), ['General Physician'])
     primary_organ_spec = organ_specs[0]
 
     if sev_key == 'normal':

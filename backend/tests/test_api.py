@@ -446,3 +446,70 @@ def test_patient_privacy_isolation(client):
         err = unauthorized_res.get_json()
         assert 'Unauthorized' in err.get('error', '')
 
+
+# 15. X-Ray Fracture & Non-Heart Fallback Regression Checks
+def test_hand_fracture_upload_never_defaults_to_heart(client, tmp_path):
+    import io
+    from PIL import Image, ImageDraw
+    from routes.report_routes import is_radiograph_image, infer_xray_bone_part_from_image
+
+    # Create a synthetic dark grayscale hand X-ray image (black background, 5 bright bone rays)
+    xray_img = Image.new('RGB', (220, 240), (12, 12, 12))
+    draw = ImageDraw.Draw(xray_img)
+    for x in (45, 78, 110, 142, 175):
+        draw.line([(110, 210), (x, 120), (x, 30)], fill=(215, 215, 215), width=8)
+    xray_path = tmp_path / 'raw_xray.png'
+    xray_img.save(xray_path)
+
+    assert is_radiograph_image(str(xray_path)) is True
+    assert infer_xray_bone_part_from_image(str(xray_path)) == 'hand'
+
+    # Case A: Generic screenshot filename + dark radiograph image (even without OCR text)
+    buf_a = io.BytesIO()
+    xray_img.save(buf_a, format='PNG')
+    buf_a.seek(0)
+    res_a = client.post(
+        '/api/reports/upload',
+        data={'file': (buf_a, 'Screenshot_20261211_1320.png')},
+        content_type='multipart/form-data'
+    )
+    assert res_a.status_code == 200
+    rep_a = res_a.get_json()['report']
+    assert rep_a['modality'] == 'xray'
+    assert rep_a['affected_organ'] == 'bones'
+    assert rep_a['bone_part'] == 'hand'
+    assert 'Orthopedic' in rep_a['specialist_recommended']
+
+    # Case B: Snake-case filename hand_fracture.png
+    buf_b = io.BytesIO()
+    xray_img.save(buf_b, format='PNG')
+    buf_b.seek(0)
+    res_b = client.post(
+        '/api/reports/upload',
+        data={'file': (buf_b, 'hand_fracture.png')},
+        content_type='multipart/form-data'
+    )
+    assert res_b.status_code == 200
+    rep_b = res_b.get_json()['report']
+    assert rep_b['modality'] == 'xray'
+    assert rep_b['affected_organ'] == 'bones'
+    assert rep_b['bone_part'] == 'hand'
+    assert 'Hand' in rep_b['condition_name']
+
+    # Case C: Blank white non-radiograph image with zero OCR params must NOT blame heart
+    blank_img = Image.new('RGB', (200, 200), (248, 248, 248))
+    buf_c = io.BytesIO()
+    blank_img.save(buf_c, format='PNG')
+    buf_c.seek(0)
+    res_c = client.post(
+        '/api/reports/upload',
+        data={'file': (buf_c, 'IMG_unknown.png')},
+        content_type='multipart/form-data'
+    )
+    assert res_c.status_code == 200
+    rep_c = res_c.get_json()['report']
+    assert rep_c['affected_organ'] != 'heart'
+    assert rep_c['affected_organ'] == 'general'
+    assert 'Cardiologist' not in rep_c['specialist_recommended']
+
+

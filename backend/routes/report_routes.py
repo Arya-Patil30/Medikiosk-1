@@ -15,71 +15,181 @@ def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in current_app.config['ALLOWED_EXTENSIONS']
 
 
+def _compute_rgb_stats(raw_bytes):
+    """Computes luminance, saturation, and contrast fractions from packed RGB bytes."""
+    total_px = len(raw_bytes) // 3
+    if total_px <= 0:
+        return None
+    sum_l = 0.0
+    sum_s = 0.0
+    dark_cnt = 0
+    white_cnt = 0
+    bone_bright_cnt = 0
+    for i in range(0, total_px * 3, 3):
+        r = raw_bytes[i]
+        g = raw_bytes[i + 1]
+        b = raw_bytes[i + 2]
+        lum = (r * 299 + g * 587 + b * 114) / 1000.0
+        mx = r if r >= g and r >= b else (g if g >= b else b)
+        mn = r if r <= g and r <= b else (g if g <= b else b)
+        sat = (255.0 * (mx - mn) / mx) if mx > 0 else 0.0
+        sum_l += lum
+        sum_s += sat
+        if lum < 75.0:
+            dark_cnt += 1
+        elif lum > 205.0:
+            white_cnt += 1
+        if lum > 110.0:
+            bone_bright_cnt += 1
+    return {
+        'mean_l': sum_l / total_px,
+        'mean_s': sum_s / total_px,
+        'dark_frac': dark_cnt / total_px,
+        'white_frac': white_cnt / total_px,
+        'bone_bright_frac': bone_bright_cnt / total_px,
+    }
+
+
 def is_radiograph_image(file_path):
-    """Lightweight visual check to distinguish dark grayscale X-ray/MRI images from white lab sheets."""
+    """
+    Lightweight Pillow-based visual check to distinguish dark grayscale/low-sat
+    X-ray/MRI images from white paper lab sheets (works without OpenCV/NumPy).
+    """
     ext = os.path.splitext(file_path or '')[1].lower()
-    if ext not in {'.png', '.jpg', '.jpeg', '.webp'}:
+    if ext not in {'.png', '.jpg', '.jpeg', '.webp', '.bmp', '.tiff'}:
         return False
     try:
-        import cv2
-        import numpy as np
-        img = cv2.imread(file_path)
-        if img is None:
-            return False
-        hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
-        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        mean_sat = float(np.mean(hsv[:, :, 1]))
-        dark_frac = float(np.mean(gray < 70))
-        mean_gray = float(np.mean(gray))
-        return mean_sat < 18.0 and dark_frac > 0.35 and mean_gray < 145.0
+        from PIL import Image
+        with Image.open(file_path) as im:
+            rgb = im.convert('RGB')
+            rgb.thumbnail((160, 160))
+            w, h = rgb.size
+            if w < 16 or h < 16:
+                return False
+            raw = rgb.tobytes()
+            stats = _compute_rgb_stats(raw)
+            if not stats:
+                return False
+
+            # Direct dark grayscale radiograph check (includes subtle blue X-ray film tint)
+            if (
+                stats['mean_s'] < 30.0
+                and stats['dark_frac'] >= 0.28
+                and stats['mean_l'] < 155.0
+                and stats['white_frac'] < 0.55
+                and stats['bone_bright_frac'] >= 0.05
+            ):
+                return True
+
+            # Handle X-ray screenshots with white paper borders / caption bars:
+            # inspect the sub-region excluding outer bright rows (row mean > 195).
+            if stats['white_frac'] < 0.70 and stats['dark_frac'] >= 0.20:
+                row_stride = w * 3
+                kept_rows = []
+                for y in range(h):
+                    row_start = y * row_stride
+                    row_lum_sum = 0.0
+                    for x in range(row_start, row_start + row_stride, 3):
+                        row_lum_sum += (raw[x] * 299 + raw[x + 1] * 587 + raw[x + 2] * 114) / 1000.0
+                    if (row_lum_sum / w) < 195.0:
+                        kept_rows.append(raw[row_start:row_start + row_stride])
+                if len(kept_rows) >= max(12, int(h * 0.35)):
+                    roi_stats = _compute_rgb_stats(b''.join(kept_rows))
+                    if (
+                        roi_stats
+                        and roi_stats['mean_s'] < 28.0
+                        and roi_stats['dark_frac'] >= 0.32
+                        and roi_stats['mean_l'] < 150.0
+                        and roi_stats['bone_bright_frac'] >= 0.05
+                    ):
+                        return True
+        return False
     except Exception:
         return False
 
 
 def infer_xray_bone_part_from_image(file_path):
     """
-    Lightweight structural cue detector for raw X-ray images lacking body-part captions:
-    distinguishes dual-shaft forearm/wrist radiographs vs multi-ray hand radiographs.
+    Lightweight Pillow-based structural cue detector for raw X-ray images lacking
+    body-part captions: distinguishes dual-shaft forearm/wrist radiographs vs
+    multi-ray hand radiographs without requiring OpenCV or NumPy.
     """
     try:
-        import cv2
-        import numpy as np
-        img = cv2.imread(file_path, cv2.IMREAD_GRAYSCALE)
-        if img is None:
+        from PIL import Image
+        with Image.open(file_path) as im:
+            gray = im.convert('L')
+            gray.thumbnail((260, 260))
+            w, h = gray.size
+            if w < 40 or h < 40:
+                return None
+            raw = gray.tobytes()
+            rows = [raw[y * w:(y + 1) * w] for y in range(h)]
+
+            # Trim bright non-radiograph caption strips at top/bottom
+            xray_row_indices = [y for y, row in enumerate(rows) if (sum(row) / w) < 190.0]
+            if len(xray_row_indices) > 10:
+                roi_rows = rows[xray_row_indices[0]:xray_row_indices[-1] + 1]
+            else:
+                roi_rows = rows
+            rh = len(roi_rows)
+            if rh < 40:
+                return None
+
+            # Only split side-by-side views if there is a true full-height dark vertical seam
+            col_start = w // 3
+            col_end = (2 * w) // 3
+            best_min = 256.0
+            best_col = col_start
+            best_bright_frac = 1.0
+            for x in range(col_start, col_end):
+                col_vals = [r[x] for r in roi_rows]
+                col_mean = sum(col_vals) / rh
+                if col_mean < best_min:
+                    best_min = col_mean
+                    best_col = x
+                    best_bright_frac = sum(1 for v in col_vals if v > 85) / rh
+
+            has_full_divider = (best_min < 40.0 and best_bright_frac <= 0.12)
+            sub_rows = [r[best_col:] for r in roi_rows] if has_full_divider else roi_rows
+            sh = len(sub_rows)
+            sw = len(sub_rows[0]) if sh > 0 else 0
+            if sh < 30 or sw < 30:
+                return None
+
+            flat = sorted(px for r in sub_rows for px in r)
+            p72 = float(flat[min(len(flat) - 1, int(0.72 * len(flat)))])
+            thresh = max(p72, 85.0)
+
+            # Trim empty dark air-margin rows above fingertips / below wrist so ratios align to anatomy
+            active_y = [y for y, row in enumerate(sub_rows) if any(px > thresh for px in row)]
+            if len(active_y) >= 30:
+                sub_rows = sub_rows[active_y[0]:active_y[-1] + 1]
+                sh = len(sub_rows)
+
+            def _runs(y0, y1):
+                counts = []
+                for y in range(y0, y1):
+                    row = sub_rows[y]
+                    c = 0
+                    prev_on = False
+                    for px in row:
+                        on = px > thresh
+                        if on and not prev_on:
+                            c += 1
+                        prev_on = on
+                    counts.append(c)
+                if not counts:
+                    return 0.0, 0
+                return (sum(counts) / len(counts)), max(counts)
+
+            top_avg, top_max = _runs(0, max(1, int(0.30 * sh)))
+            mid_avg, _ = _runs(int(0.35 * sh), max(int(0.35 * sh) + 1, int(0.75 * sh)))
+
+            if top_avg >= 3.2 and top_max >= 5 and 1.7 <= mid_avg <= 3.15:
+                return 'forearm'
+            if top_avg >= 3.4 and mid_avg >= 3.15:
+                return 'hand'
             return None
-        row_means = np.mean(img, axis=1)
-        xray_rows = np.where(row_means < 190)[0]
-        roi = img[xray_rows[0]:xray_rows[-1] + 1, :] if len(xray_rows) > 10 else img
-        _, rw = roi.shape
-        if rw < 40 or roi.shape[0] < 40:
-            return None
-
-        mid_band = np.mean(roi[:, rw // 3:2 * rw // 3], axis=0)
-        min_col = int(np.argmin(mid_band)) + rw // 3
-        sub = roi[:, min_col:] if float(np.min(mid_band)) < 40.0 else roi
-        sh = sub.shape[0]
-        if sh < 30 or sub.shape[1] < 30:
-            return None
-
-        thresh = max(float(np.percentile(sub, 72)), 85.0)
-        mask = (sub > thresh).astype(np.uint8)
-
-        def _runs(y0, y1):
-            counts = []
-            for y in range(y0, y1):
-                row = mask[y]
-                c = int(np.sum((row[1:] == 1) & (row[:-1] == 0)) + (1 if row[0] == 1 else 0))
-                counts.append(c)
-            return (float(np.mean(counts)) if counts else 0.0), (int(np.max(counts)) if counts else 0)
-
-        top_avg, top_max = _runs(0, int(0.30 * sh))
-        mid_avg, _ = _runs(int(0.35 * sh), int(0.75 * sh))
-
-        if top_avg >= 3.2 and top_max >= 5 and 1.7 <= mid_avg <= 3.3:
-            return 'forearm'
-        if top_avg >= 3.6 and mid_avg >= 3.2:
-            return 'hand'
-        return None
     except Exception:
         return None
 
@@ -142,7 +252,7 @@ def upload_and_analyze_report(current_user):
 
     detected_modality = analysis.get('modality', 'blood_test')
     severity = analysis.get('severity', 'Normal')
-    affected_organ = analysis.get('affected_organ', 'heart')
+    affected_organ = analysis.get('affected_organ') or 'general'
     condition_name = analysis.get('condition_name', 'Medical Report Finding')
     specialist_recommended = analysis.get('specialist_recommended', 'General Physician')
     parameters = analysis.get('parameters', [])
