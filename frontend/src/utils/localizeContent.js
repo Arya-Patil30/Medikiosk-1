@@ -693,6 +693,7 @@ const TERM_TRANSLATIONS = {
   'Lumbosacral Spine MRI': { hi: 'रीढ़ की हड्डी का MRI', mr: 'पाठीच्या कण्याचा MRI' },
   'Musculoskeletal Knee MRI': { hi: 'घुटने का MRI स्कैन', mr: 'गुडघ्याचा MRI स्कॅन' },
   '12-Lead Electrocardiogram (ECG)': { hi: '12-लीड ईसीजी (ECG) रिपोर्ट', mr: '१२-लीड ईसीजी (ECG) अहवाल' },
+  'Thumb (1st Metacarpal / Phalanx)': { hi: 'अंगूठा (1st Metacarpal / Phalanx)', mr: 'अंगठा (१ला मेटाकार्पल / फॅलेंक्स)' },
   'Hand (Metacarpals / Phalanges)': { hi: 'हाथ और उंगलियां (Metacarpals / Phalanges)', mr: 'हात व बोटे (मेटाकार्पल्स / फॅलेंजेस)' },
   'Wrist / Forearm (Radius & Ulna)': { hi: 'कलाई / अग्रबाहु (Radius & Ulna)', mr: 'मनगट / हात (रेडियस व अल्ना)' },
   'Upper Arm / Shoulder (Humerus / Clavicle)': { hi: 'ऊपरी बांह / कंधा (Humerus / Clavicle)', mr: 'दंड / खांदा (ह्युमरस / कॉलरबोन)' },

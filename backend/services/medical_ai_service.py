@@ -349,6 +349,7 @@ def analyze_xray(
     txt = f"{_normalize_medical_tokens(text)} {_normalize_medical_tokens(filename)} {raw_txt}"
 
     bone_part_labels = {
+        'thumb': 'Thumb (1st Metacarpal / Phalanx)',
         'hand': 'Hand (Metacarpals / Phalanges)',
         'forearm': 'Wrist / Forearm (Radius & Ulna)',
         'arm': 'Upper Arm / Shoulder (Humerus / Clavicle)',
@@ -415,7 +416,10 @@ def analyze_xray(
         if valid_hint:
             bone_part = valid_hint
             bone_name = bone_part_labels[valid_hint]
-        elif re.search(r'\b(hand|finger|fingers|thumb|palm|metacarpal|metacarpals|phalanx|phalanges|carpal|carpals|scaphoid|lunate|knuckle|boxer)\b', txt):
+        elif re.search(r'\b(thumb|first metacarpal|1st metacarpal|bennett|rolando|gamekeeper)\b', txt):
+            bone_name = 'Thumb (1st Metacarpal / Phalanx)'
+            bone_part = 'thumb'
+        elif re.search(r'\b(hand|finger|fingers|palm|metacarpal|metacarpals|phalanx|phalanges|carpal|carpals|scaphoid|lunate|knuckle|boxer)\b', txt):
             bone_name = 'Hand (Metacarpals / Phalanges)'
             bone_part = 'hand'
         elif re.search(r'\b(wrist|radius|ulna|forearm|colles|distal radius)\b', txt):

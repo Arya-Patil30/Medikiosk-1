@@ -663,8 +663,20 @@ def test_hand_with_watermark_overlay_detected(client):
     # Wrist carpals + bottom badge artifacts
     draw.rectangle([(70, 235), (200, 305)], fill=(195, 195, 195))
 
+    # B. Thumb X-ray with red lateral thumb highlight (like Screenshot 115653) -> detects 'thumb'
+    thumb_img = Image.new('RGB', (280, 320), (8, 8, 8))
+    tdraw = ImageDraw.Draw(thumb_img)
+    tdraw.line([(125, 210), (125, 18)], fill=(215, 215, 215), width=12)
+    tdraw.line([(165, 210), (170, 28)], fill=(215, 215, 215), width=12)
+    tdraw.line([(85, 220), (65, 55)], fill=(215, 215, 215), width=11)
+    tdraw.line([(45, 235), (22, 110)], fill=(215, 215, 215), width=10)
+    # Lateral thumb ray with focused red fracture glow on outer thumb (x ~ 0.80)
+    tdraw.ellipse([(205, 140), (255, 195)], fill=(210, 35, 35))
+    tdraw.line([(205, 230), (245, 125)], fill=(230, 175, 175), width=12)
+    tdraw.rectangle([(70, 235), (200, 305)], fill=(195, 195, 195))
+
     buf = io.BytesIO()
-    img.save(buf, format='PNG')
+    thumb_img.save(buf, format='PNG')
     buf.seek(0)
     res = client.post(
         '/api/reports/upload',
@@ -675,8 +687,9 @@ def test_hand_with_watermark_overlay_detected(client):
     rep = res.get_json()['report']
     assert rep['modality'] == 'xray'
     assert rep['affected_organ'] == 'bones'
-    assert rep['bone_part'] == 'hand'
-    assert 'Hand' in rep['condition_name']
+    assert rep['bone_part'] == 'thumb'
+    assert 'Thumb' in rep['condition_name']
+
 
 
 

@@ -210,13 +210,33 @@ def infer_xray_bone_part_from_image(file_path):
             mid_avg, _, mid_w = _runs(int(0.35 * sh), max(int(0.35 * sh) + 1, int(0.70 * sh)))
             bot_avg, bot_max, bot_w = _runs(int(0.70 * sh), sh)
 
-            # 1. Dual-view or upward-facing forearm/wrist vs multi-ray hand
+            # Helper: detect red/orange fracture highlight centroid inside active ROI
+            def _red_highlight_centroid():
+                xs = []
+                ys = []
+                x0 = best_col if has_full_divider else 0
+                span_x = max(1, w - x0)
+                for y in range(y_offset, min(h, y_offset + sh)):
+                    row_idx = y * w * 3
+                    for x in range(x0, w):
+                        p = row_idx + x * 3
+                        if rgb_raw[p] > 110 and (rgb_raw[p] - max(rgb_raw[p + 1], rgb_raw[p + 2])) > 45:
+                            xs.append((x - x0) / float(span_x))
+                            ys.append((y - y_offset) / float(sh))
+                if len(xs) < 40:
+                    return None
+                return (sum(xs) / len(xs)), (sum(ys) / len(ys)), len(xs)
+
+            # 1. Dual-view or upward-facing forearm/wrist vs multi-ray hand (or thumb)
             if top_avg >= 3.2 and top_max >= 5 and 1.7 <= mid_avg <= 3.15:
                 return 'forearm'
             if (
                 (top_avg >= 3.4 and mid_avg >= 3.15)
                 or (mid_avg >= 3.8 and top_avg >= 2.2 and top_max >= 4 and mid_avg >= bot_avg)
             ):
+                hotspot = _red_highlight_centroid()
+                if hotspot and abs(hotspot[0] - 0.5) >= 0.16 and 0.25 <= hotspot[1] <= 0.80:
+                    return 'thumb'
                 return 'hand'
 
             # 2. Vertical ankle/foot AP X-ray with downward-fanned metatarsals/toes (rays monotonically widen down to bottom)
@@ -225,17 +245,9 @@ def infer_xray_bone_part_from_image(file_path):
 
             # 3. Lateral lower-leg shaft flaring horizontally into ankle/calcaneus/foot base
             if top_max <= 3 and top_avg <= 2.4 and mid_w > 0 and bot_w >= mid_w * 1.55:
-                red_ys = []
-                for y in range(y_offset, min(h, y_offset + sh)):
-                    row_idx = y * w * 3
-                    for x in range(best_col if has_full_divider else 0, w):
-                        p = row_idx + x * 3
-                        if rgb_raw[p] > 110 and (rgb_raw[p] - max(rgb_raw[p + 1], rgb_raw[p + 2])) > 45:
-                            red_ys.append((y - y_offset) / float(sh))
-                if len(red_ys) >= 40:
-                    red_y_mean = sum(red_ys) / len(red_ys)
-                    if red_y_mean >= 0.70:
-                        return 'foot'
+                hotspot = _red_highlight_centroid()
+                if hotspot and hotspot[1] >= 0.70:
+                    return 'foot'
                 return 'lower_leg'
 
             # 4. Dual parallel shafts (standalone forearm without hand/foot flare)

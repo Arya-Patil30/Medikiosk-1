@@ -56,7 +56,8 @@ function detectTargetBonePart(pathologyData) {
     .toLowerCase()
     .replace(/[_\-/\\.]+/g, ' ');
 
-  if (/\b(hand|finger|fingers|thumb|palm|metacarpal|metacarpals|phalanx|phalanges|carpal|carpals|scaphoid|lunate|knuckle|boxer)\b/.test(txt)) return 'hand';
+  if (/\b(thumb|first metacarpal|1st metacarpal|bennett|rolando|gamekeeper)\b/.test(txt)) return 'thumb';
+  if (/\b(hand|finger|fingers|palm|metacarpal|metacarpals|phalanx|phalanges|carpal|carpals|scaphoid|lunate|knuckle|boxer)\b/.test(txt)) return 'hand';
   if (/\b(wrist|radius|ulna|forearm|colles)\b/.test(txt)) return 'forearm';
   if (/\b(humerus|upper arm|arm|elbow|shoulder|clavicle|collarbone|scapula)\b/.test(txt)) return 'arm';
   if (/\b(femur|thigh|hip|femoral)\b/.test(txt)) return 'femur';
@@ -72,6 +73,7 @@ function detectTargetBonePart(pathologyData) {
 function getBoneCameraPreset(bonePart, isLeftSide) {
   const sx = isLeftSide ? 1 : -1;
   const presets = {
+    thumb: { target: [sx * 0.84, -0.27, 0.02], pos: [sx * 1.08, -0.18, 0.92] },
     hand: { target: [sx * 0.82, -0.25, 0], pos: [sx * 1.15, -0.08, 1.42] },
     forearm: { target: [sx * 0.82, 0.08, 0], pos: [sx * 1.22, 0.22, 1.55] },
     arm: { target: [sx * 0.82, 0.62, 0], pos: [sx * 1.35, 0.78, 1.9] },
@@ -88,6 +90,7 @@ function getBoneCameraPreset(bonePart, isLeftSide) {
 }
 
 const BONE_REGION_OPTIONS = [
+  { id: 'thumb', label: 'Thumb (1st Ray)', label_hi: 'अंगूठा (Thumb)', label_mr: 'अंगठा (Thumb)', display: 'Thumb (1st Metacarpal / Phalanx)', display_hi: 'अंगूठा (1st Metacarpal)', display_mr: 'अंगठा (१ला मेटाकार्पल)' },
   { id: 'hand', label: 'Hand / Fingers', label_hi: 'हाथ / उंगलियां', label_mr: 'हात / बोटे', display: 'Hand (Metacarpals / Phalanges)', display_hi: 'हाथ (Metacarpals / Phalanges)', display_mr: 'हात व बोटे (मेटाकार्पल्स)' },
   { id: 'forearm', label: 'Wrist / Forearm', label_hi: 'कलाई / अग्रबाहु', label_mr: 'मनगट / हात', display: 'Wrist / Forearm (Radius & Ulna)', display_hi: 'कलाई / अग्रबाहु (Radius & Ulna)', display_mr: 'मनगट / हात (रेडियस व अल्ना)' },
   { id: 'arm', label: 'Upper Arm', label_hi: 'ऊपरी बांह', label_mr: 'दंड / खांदा', display: 'Upper Arm / Shoulder (Humerus / Clavicle)', display_hi: 'ऊपरी बांह / कंधा (Humerus)', display_mr: 'दंड / खांदा (ह्युमरस)' },
@@ -1576,6 +1579,7 @@ function SkeletalMesh({ visible = true, isSelected, showPathology, onSelect, onS
         const armStyle = partStyle('arm', isLeft);
         const forearmStyle = partStyle('forearm', isLeft);
         const handStyle = partStyle('hand', isLeft);
+        const thumbStyle = targetBonePart === 'thumb' ? partStyle('thumb', isLeft) : handStyle;
         return (
           <group key={`arm_${i}`} position={[x, 0.75, 0]}>
             {/* Glenohumeral Humeral Head seated under Acromion */}
@@ -1704,26 +1708,33 @@ function SkeletalMesh({ visible = true, isSelected, showPathology, onSelect, onS
                 );
               })}
               {/* Articulated Opposable Thumb */}
-              <group position={[isLeft ? 0.044 : -0.044, -0.022, 0.012]} rotation={[0.1, 0, isLeft ? 0.58 : -0.58]}>
+              <group
+                position={[isLeft ? 0.044 : -0.044, -0.022, 0.012]}
+                rotation={[0.1, 0, isLeft ? 0.58 : -0.58]}
+                onClick={(e) => handleBoneClick(e, 'thumb', isLeft)}
+              >
                 <mesh position={[0, -0.025, 0]} scale={[0.010, 0.032, 0.010]}>
                   <capsuleGeometry args={[0.85, 1.4, 6, 10]} />
                   <meshPhysicalMaterial
-                    color={handStyle.color}
+                    color={thumbStyle.color}
                     roughness={boneRoughness}
-                    emissive={handStyle.emissive}
-                    emissiveIntensity={handStyle.emissiveIntensity}
+                    emissive={thumbStyle.emissive}
+                    emissiveIntensity={thumbStyle.emissiveIntensity}
                   />
                 </mesh>
                 <mesh position={[0, -0.062, 0.003]} scale={[0.0085, 0.025, 0.0085]}>
                   <capsuleGeometry args={[0.8, 1.3, 6, 8]} />
                   <meshPhysicalMaterial
-                    color={handStyle.color}
+                    color={thumbStyle.color}
                     roughness={boneRoughness}
-                    emissive={handStyle.emissive}
-                    emissiveIntensity={handStyle.emissiveIntensity}
+                    emissive={thumbStyle.emissive}
+                    emissiveIntensity={thumbStyle.emissiveIntensity}
                   />
                 </mesh>
               </group>
+              {isTargetPart('thumb', isLeft) && (
+                <BoneFractureMarker position={[isLeft ? 0.068 : -0.068, -0.055, 0.045]} label="Thumb (1st Ray) Fracture" />
+              )}
               {isTargetPart('hand', isLeft) && (
                 <BoneFractureMarker position={[0, -0.075, 0.05]} label="Hand Bone Fracture" />
               )}

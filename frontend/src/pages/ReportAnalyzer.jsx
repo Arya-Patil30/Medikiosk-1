@@ -753,6 +753,7 @@ export default function ReportAnalyzer() {
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 text-slate-800"
                     >
                       <option value="">{tr('Auto-Detect from Scan Text / Image', 'स्कैन इमेज से स्वचालित पहचान', 'स्कॅन फोटोवरून स्वयंचलित ओळख')}</option>
+                      <option value="thumb">{tr('Thumb (1st Metacarpal / Phalanx)', 'अंगूठा (1st Metacarpal)', 'अंगठा (Thumb)')}</option>
                       <option value="hand">{tr('Hand / Fingers (Metacarpals & Phalanges)', 'हाथ / उंगलियां (Metacarpals)', 'हात / बोटे (मेटाकार्पल्स)')}</option>
                       <option value="forearm">{tr('Wrist / Forearm (Radius & Ulna)', 'कलाई / अग्रबाहु (Radius & Ulna)', 'मनगट / हात (रेडियस व अल्ना)')}</option>
                       <option value="arm">{tr('Upper Arm / Shoulder (Humerus & Clavicle)', 'ऊपरी बांह / कंधा (Humerus)', 'दंड / खांदा (ह्युमरस)')}</option>
@@ -816,6 +817,7 @@ export default function ReportAnalyzer() {
                         <div className="flex flex-wrap gap-1.5">
                           {[
                             { id: '', label: tr('Auto-Detect', 'ऑटो-डिटेक्ट', 'स्वयंचलित ओळख') },
+                            { id: 'thumb', label: tr('Thumb', 'अंगूठा', 'अंगठा') },
                             { id: 'hand', label: tr('Hand / Fingers', 'हाथ / उंगलियां', 'हात / बोटे') },
                             { id: 'forearm', label: tr('Wrist / Forearm', 'कलाई / अग्रबाहु', 'मनगट / हात') },
                             { id: 'arm', label: tr('Upper Arm / Shoulder', 'कंधा / ऊपरी बांह', 'खांदा / दंड') },
@@ -1253,6 +1255,7 @@ export default function ReportAnalyzer() {
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
                     >
                       <option value="">{tr('Auto-Detect from Text', 'टेक्स्ट से स्वचालित पहचान', 'मजकुरावरून स्वयंचलित ओळख')}</option>
+                      <option value="thumb">{tr('Thumb', 'अंगूठा', 'अंगठा')}</option>
                       <option value="hand">{tr('Hand / Fingers', 'हाथ / उंगलियां', 'हात / बोटे')}</option>
                       <option value="forearm">{tr('Wrist / Forearm', 'कलाई / अग्रबाहु', 'मनगट / हात')}</option>
                       <option value="arm">{tr('Upper Arm / Shoulder', 'कंधा / बांह', 'खांदा / दंड')}</option>
