@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { localizeName, translateTerm } from '../utils/localizeContent';
 import { apiUrl } from '../utils/api';
 
 // ABO / Rh compatibility donor rules
@@ -649,7 +650,7 @@ export default function BloodFinder() {
                         Request Registered Successfully
                       </span>
                       <h3 className="text-base sm:text-lg font-black text-slate-900 mt-1">
-                        Stock Matches & Donor Dispatch for {submissionResult.request.patient_name} ({submissionResult.request.required_blood_group})
+                        {tr('Stock Matches & Donor Dispatch for', 'रक्त स्टॉक मिलान एवं दाता विवरण:', 'रक्तसाठा व रक्तदाता तपशील:')} {localizeName(submissionResult.request.patient_name, language)} ({submissionResult.request.required_blood_group})
                       </h3>
                     </div>
                   </div>
@@ -987,7 +988,7 @@ export default function BloodFinder() {
                         </span>
                       </div>
 
-                      <h4 className="font-extrabold text-base text-slate-900">{donor.name}</h4>
+                      <h4 className="font-extrabold text-base text-slate-900">{localizeName(donor.name, language)}</h4>
                       <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                         <MapPin className="w-3 h-3 text-slate-400" />
                         <span>{donor.location}, Sangli District</span>
@@ -1051,11 +1052,11 @@ export default function BloodFinder() {
                         <span className="text-xs font-black px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-mono">
                           {req.required_blood_group}
                         </span>
-                        <h4 className="font-extrabold text-sm text-slate-900">{req.patient_name}</h4>
+                        <h4 className="font-extrabold text-sm text-slate-900">{localizeName(req.patient_name, language)}</h4>
                         <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
                           req.urgency?.includes('Emergency') ? 'bg-rose-100 text-rose-800 animate-pulse' : 'bg-amber-100 text-amber-800'
                         }`}>
-                          {req.urgency}
+                          {translateTerm(req.urgency, language)}
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mt-1">

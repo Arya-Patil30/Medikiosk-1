@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { translateTerm } from '../utils/localizeContent';
+import { translateTerm, localizeName } from '../utils/localizeContent';
 import { apiUrl } from '../utils/api';
 
 export default function Doctors() {
@@ -519,7 +519,7 @@ export default function Doctors() {
                             </span>
                           </div>
 
-                          <h4 className="font-extrabold text-base text-slate-900">{doc.name}</h4>
+                          <h4 className="font-extrabold text-base text-slate-900">{localizeName(doc.name, language)}</h4>
                           <p className="text-xs text-slate-500 font-medium">{doc.qualification}</p>
                           <p className="text-xs text-slate-700 font-bold mt-2">{doc.hospital_affiliation}</p>
                         </div>
@@ -610,7 +610,7 @@ export default function Doctors() {
                       </div>
                       <div>
                         <h3 className="font-black text-lg text-slate-900 leading-snug">
-                          {doc.name}
+                          {localizeName(doc.name, language)}
                         </h3>
                         <p className="text-xs font-semibold text-slate-500">
                           {doc.qualification}
@@ -712,7 +712,7 @@ export default function Doctors() {
                     <h3 className="font-black text-base text-slate-900">
                       {language === 'mr' ? 'डॉक्टर भेट बुक करा' : language === 'hi' ? 'डॉक्टर अपॉइंटमेंट बुक करें' : 'Book Doctor Consultation'}
                     </h3>
-                    <p className="text-xs font-bold text-sky-700">{bookingDoctor.name}</p>
+                    <p className="text-xs font-bold text-sky-700">{localizeName(bookingDoctor.name, language)}</p>
                   </div>
                 </div>
                 <button
@@ -733,7 +733,7 @@ export default function Doctors() {
                   </h4>
                   <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs text-slate-700 max-w-sm mx-auto space-y-1">
                     <p>
-                      <strong>{bookingSuccess.doctor_name}</strong>
+                      <strong>{localizeName(bookingSuccess.doctor_name, language)}</strong>
                     </p>
                     <p>
                       {language === 'mr' ? 'दिनांक:' : language === 'hi' ? 'तारीख:' : 'Date:'} <strong>{bookingSuccess.appointment_date}</strong> &bull; {language === 'mr' ? 'वेळ:' : language === 'hi' ? 'समय:' : 'Time:'} <strong>{bookingSuccess.time_slot}</strong>

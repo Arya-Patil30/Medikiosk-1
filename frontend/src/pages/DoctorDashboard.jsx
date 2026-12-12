@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { DoctorPortalLogo, UrgencyBadge } from '../components/RoleBadges';
 import { apiUrl } from '../utils/api';
-import { localizeReport, translateTerm } from '../utils/localizeContent';
+import { localizeReport, translateTerm, localizeName } from '../utils/localizeContent';
 
 export default function DoctorDashboard() {
   const { user, token, isDoctor, isAdmin, isAuthenticated } = useAuth();
@@ -142,15 +142,15 @@ export default function DoctorDashboard() {
 
             <div className="flex items-center gap-3 bg-teal-50 border border-teal-200/80 rounded-2xl p-3">
               <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-black">
-                {doctor.name ? doctor.name[0] : 'D'}
+                {doctor.name ? doctor.name.replace(/^Dr\.\s*/i, '').charAt(0) : 'D'}
               </div>
               <div>
-                <h2 className="text-sm font-bold text-slate-900 leading-tight">{doctor.name}</h2>
+                <h2 className="text-sm font-bold text-slate-900 leading-tight">{localizeName(doctor.name, language)}</h2>
                 <p className="text-xs text-teal-700 font-medium">
-                  {doctor.specialization} &bull; {doctor.hospital_affiliation}
+                  {translateTerm(doctor.specialization, language)} &bull; {doctor.hospital_affiliation}
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  {doctor.location}, {doctor.district} &bull; {tr('Consultation Fee:', 'परामर्श शुल्क:', 'तपासणी शुल्क:')} &#8377;{doctor.consultation_fee}
+                  {translateTerm(doctor.location, language)}, {translateTerm(doctor.district, language)} &bull; {tr('Consultation Fee:', 'परामर्श शुल्क:', 'तपासणी शुल्क:')} &#8377;{doctor.consultation_fee}
                 </p>
               </div>
             </div>
@@ -294,7 +294,7 @@ export default function DoctorDashboard() {
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-bold text-base text-slate-900">{p.full_name}</h3>
+                        <h3 className="font-bold text-base text-slate-900">{localizeName(p.full_name, language)}</h3>
                         <p className="text-xs text-slate-500">
                           {translateTerm(p.gender, language)} &bull; {tr('Blood:', 'रक्त:', 'रक्तगट:')} <span className="font-semibold text-slate-800">{p.blood_group}</span>
                         </p>
@@ -305,7 +305,7 @@ export default function DoctorDashboard() {
                     <div className="text-xs text-slate-600 space-y-1 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                       <p className="flex items-center gap-1.5">
                         <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{p.village_town || tr('Sangli', 'सांगली', 'सांगली')}, {p.district}</span>
+                        <span>{translateTerm(p.village_town || 'Sangli', language)}, {translateTerm(p.district, language)}</span>
                       </p>
                       <p className="flex items-center gap-1.5">
                         <Phone className="w-3.5 h-3.5 text-slate-400" />
@@ -397,7 +397,7 @@ export default function DoctorDashboard() {
                         </div>
                         <h4 className="font-bold text-base text-slate-900 mt-1">{rep.title}</h4>
                         <p className="text-xs font-semibold text-teal-700">
-                          {tr('Patient:', 'मरीज़:', 'रुग्ण:')} {patient?.full_name || `${tr('Patient #', 'मरीज़ #', 'रुग्ण #')}${rep.patient_id}`}
+                          {tr('Patient:', 'मरीज़:', 'रुग्ण:')} {patient?.full_name ? localizeName(patient.full_name, language) : `${tr('Patient #', 'मरीज़ #', 'रुग्ण #')}${rep.patient_id}`}
                         </p>
                       </div>
                       <UrgencyBadge level={rep.severity} size="sm" />
@@ -514,7 +514,7 @@ export default function DoctorDashboard() {
                     </div>
 
                     <h4 className="text-base font-bold text-slate-900">
-                      {appt.patient_name || `${tr('Patient #', 'मरीज़ #', 'रुग्ण #')}${appt.patient_id}`}
+                      {appt.patient_name ? localizeName(appt.patient_name, language) : `${tr('Patient #', 'मरीज़ #', 'रुग्ण #')}${appt.patient_id}`}
                     </h4>
 
                     {appt.symptoms_description && (
@@ -578,7 +578,7 @@ export default function DoctorDashboard() {
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-slate-900">
-                    {patientHistory?.patient?.full_name || tr('Patient Clinical Dossier', 'मरीज़ क्लीनिकल डोजियर', 'रुग्णाचा वैद्यकीय तपशील')}
+                    {patientHistory?.patient?.full_name ? localizeName(patientHistory.patient.full_name, language) : tr('Patient Clinical Dossier', 'मरीज़ क्लीनिकल डोजियर', 'रुग्णाचा वैद्यकीय तपशील')}
                   </h3>
                   <p className="text-xs text-slate-500">
                     {tr('Comprehensive Health History & Lab Investigations', 'संपूर्ण स्वास्थ्य इतिहास और लैब जांच', 'संपूर्ण आरोग्य इतिहास आणि लॅब तपासण्या')}
@@ -761,7 +761,7 @@ export default function DoctorDashboard() {
               <div>
                 <h3 className="font-bold text-base text-slate-900">{tr('Update Clinical Consultation', 'क्लीनिकल परामर्श अपडेट करें', 'वैद्यकीय तपासणी अद्ययावत करा')}</h3>
                 <p className="text-xs text-slate-500">
-                  {tr('Patient:', 'मरीज़:', 'रुग्ण:')} {editingAppt.patient_name} &bull; {editingAppt.appointment_date}
+                  {tr('Patient:', 'मरीज़:', 'रुग्ण:')} {localizeName(editingAppt.patient_name, language)} &bull; {editingAppt.appointment_date}
                 </p>
               </div>
               <button

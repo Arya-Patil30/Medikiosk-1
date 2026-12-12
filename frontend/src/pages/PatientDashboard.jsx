@@ -9,7 +9,7 @@ import { useLanguage } from '../context/LanguageContext';
 import MedicalRecord3DVisualizer, { getRecommendedProcedure } from '../components/MedicalRecord3DVisualizer';
 import { PatientPortalLogo } from '../components/RoleBadges';
 import { apiUrl } from '../utils/api';
-import { localizeReport, translateTerm } from '../utils/localizeContent';
+import { localizeReport, translateTerm, localizeName } from '../utils/localizeContent';
 
 export default function PatientDashboard() {
   const { user, token, isAuthenticated, updateProfile } = useAuth();
@@ -140,7 +140,7 @@ export default function PatientDashboard() {
                 )}
               </div>
               <h1 className="text-2xl sm:text-3xl font-black tracking-tight mt-1">
-                {user?.full_name}
+                {localizeName(user?.full_name, language)}
               </h1>
               <p className="text-xs sm:text-sm text-sky-100 flex items-center gap-2 mt-1">
                 <span>{user?.email}</span>
@@ -296,10 +296,10 @@ export default function PatientDashboard() {
 
                       <div>
                         <h3 className="font-extrabold text-base text-slate-900">
-                          {appt.doctor_name}
+                          {localizeName(appt.doctor_name, language)}
                         </h3>
                         <p className="text-xs font-semibold text-slate-500">
-                          {appt.doctor_specialization} • {appt.doctor_location}
+                          {translateTerm(appt.doctor_specialization, language)} • {translateTerm(appt.doctor_location, language)}
                         </p>
                       </div>
 
@@ -411,13 +411,21 @@ export default function PatientDashboard() {
               <div>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-50 text-sky-800 text-xs font-bold mb-2">
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>BioDigital / Anatomage Interactive Patient 3D Twin</span>
+                  <span>{tr('Interactive Patient 3D Health Twin', 'इंटरैक्टिव मरीज़ 3D स्वास्थ्य ट्विन', 'इंटरअॅक्टिव्ह रुग्ण 3D आरोग्य ट्विन')}</span>
                 </div>
                 <h3 className="text-xl sm:text-2xl font-black text-slate-900">
-                  {user?.full_name}'s 3D Anatomical Health Record
+                  {tr(
+                    `${user?.full_name}'s 3D Anatomical Health Record`,
+                    `${localizeName(user?.full_name, language)} का 3D शारीरिक स्वास्थ्य रिकॉर्ड`,
+                    `${localizeName(user?.full_name, language)} यांचा 3D शारीरिक आरोग्य अहवाल`
+                  )}
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl">
-                  Interactive procedural 3D anatomy for all major organs (Brain, Heart, Lungs, Liver, Kidneys, Stomach, and Joints) with surgical structures and interactive (+) callout pins.
+                  {tr(
+                    'Interactive procedural 3D anatomy for all major organs (Brain, Heart, Lungs, Liver, Kidneys, Stomach, and Joints) with surgical structures and interactive (+) callout pins.',
+                    'सभी प्रमुख अंगों (मस्तिष्क, हृदय, फेफड़े, यकृत, गुर्दे, पेट और जोड़) के लिए इंटरैक्टिव 3D शरीर रचना और (+) कॉलआउट पिन।',
+                    'सर्व प्रमुख अवयवांसाठी (मेंदू, हृदय, फुफ्फुस, यकृत, मूत्रपिंड, पोट आणि सांधे) इंटरअॅक्टिव्ह 3D शरीर रचना व (+) कॉलआउट पिन्स.'
+                  )}
                 </p>
               </div>
 

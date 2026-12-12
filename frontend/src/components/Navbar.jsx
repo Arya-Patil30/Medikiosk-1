@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { localizeName } from '../utils/localizeContent';
 
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -181,10 +182,12 @@ export default function Navbar() {
                 )}
 
                 <div className="text-right pl-1 hidden xl:block">
-                  <p className="text-xs font-bold text-slate-800 leading-none truncate max-w-[100px]">
-                    {user?.full_name?.split(' ')[0]}
+                  <p className="text-xs font-bold text-slate-800 leading-none truncate max-w-[120px]">
+                    {localizeName(user?.full_name, language)?.split(' ')[0] === 'डॉ.'
+                      ? localizeName(user?.full_name, language)?.split(' ').slice(0, 2).join(' ')
+                      : localizeName(user?.full_name, language)?.split(' ')[0]}
                   </p>
-                  <span className="text-[10px] text-slate-500 capitalize">{user?.role}</span>
+                  <span className="text-[10px] text-slate-500 capitalize">{tr(user?.role, user?.role === 'admin' ? 'प्रशासक' : user?.role === 'doctor' ? 'डॉक्टर' : 'मरीज़', user?.role === 'admin' ? 'प्रशासक' : user?.role === 'doctor' ? 'डॉक्टर' : 'रुग्ण')}</span>
                 </div>
 
                 <button
@@ -257,7 +260,7 @@ export default function Navbar() {
                   className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold bg-sky-50 text-sky-800"
                 >
                   <User className="w-4 h-4" />
-                  <span>{isAdmin ? t('nav_admin') : isDoctor ? 'Doctor Portal' : t('nav_dashboard')} ({user?.full_name})</span>
+                  <span>{isAdmin ? t('nav_admin') : isDoctor ? tr('Doctor Portal', 'डॉक्टर पोर्टल', 'डॉक्टर पोर्टल') : t('nav_dashboard')} ({localizeName(user?.full_name, language)})</span>
                 </Link>
                 <button
                   onClick={() => {

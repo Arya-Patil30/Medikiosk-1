@@ -12,7 +12,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { AdminPortalLogo, UrgencyBadge } from '../components/RoleBadges';
-import { localizeScheme, localizeInsurance, localizeGoldenCard, translateTerm } from '../utils/localizeContent';
+import { localizeScheme, localizeInsurance, localizeGoldenCard, translateTerm, localizeName } from '../utils/localizeContent';
 import { apiUrl } from '../utils/api';
 
 export default function AdminDashboard() {
@@ -721,14 +721,14 @@ export default function AdminDashboard() {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="text-[10px] font-bold text-slate-400">{tr('PATIENT', 'मरीज', 'रुग्ण')} #{p.id}</span>
-                        <h3 className="font-bold text-base text-slate-900">{p.full_name}</h3>
+                        <h3 className="font-bold text-base text-slate-900">{localizeName(p.full_name, language)}</h3>
                         <p className="text-xs text-slate-500">{p.email}</p>
                       </div>
                       <UrgencyBadge level={p.urgency} size="sm" />
                     </div>
 
                     <div className="text-xs text-slate-600 space-y-1 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      <p><span className="font-semibold text-slate-700">{tr('Demographics:', 'विवरण:', 'माहिती:')}</span> {p.gender} &bull; {tr('Blood:', 'रक्त:', 'रक्तगट:')} {p.blood_group}</p>
+                      <p><span className="font-semibold text-slate-700">{tr('Demographics:', 'विवरण:', 'माहिती:')}</span> {translateTerm(p.gender, language)} &bull; {tr('Blood:', 'रक्त:', 'रक्तगट:')} {p.blood_group}</p>
                       <p><span className="font-semibold text-slate-700">{tr('Location:', 'स्थान:', 'ठिकाण:')}</span> {translateTerm(p.village_town || 'Sangli', language)}, {translateTerm(p.district, language)}</p>
                       <p><span className="font-semibold text-slate-700">{tr('Phone:', 'फोन:', 'फोन:')}</span> {p.phone || tr('None', 'उपलब्ध नहीं', 'नाही')}</p>
                       <p><span className="font-semibold text-slate-700">{tr('Chronic:', 'पुरानी बीमारी:', 'जुने आजार:')}</span> {p.chronic_conditions || tr('None', 'कोई नहीं', 'काहीही नाही')}</p>
@@ -844,7 +844,7 @@ export default function AdminDashboard() {
                     <option value="">{tr('-- Choose an enrolled patient --', '-- पंजीकृत मरीज चुनें --', '-- नोंदणीकृत रुग्ण निवडा --')}</option>
                     {enrolledPatients.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {tr('Patient', 'मरीज', 'रुग्ण')} #{p.id}: {p.full_name} ({p.gender}, {tr('Blood', 'रक्त', 'रक्तगट')}: {p.blood_group}, {translateTerm(p.urgency, language)})
+                        {tr('Patient', 'मरीज', 'रुग्ण')} #{p.id}: {localizeName(p.full_name, language)} ({translateTerm(p.gender, language)}, {tr('Blood', 'रक्त', 'रक्तगट')}: {p.blood_group}, {translateTerm(p.urgency, language)})
                       </option>
                     ))}
                   </select>
@@ -1088,12 +1088,12 @@ export default function AdminDashboard() {
                   {usersList.map((u) => (
                     <tr key={u.id} className="hover:bg-slate-50">
                       <td className="py-3 px-3 font-bold text-slate-800">
-                        {u.full_name}
+                        {localizeName(u.full_name, language)}
                         <span className="block text-[10px] font-normal text-slate-500">{u.email}</span>
                       </td>
                       <td className="py-3 px-3">
                         <span className="capitalize px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
-                          {u.role}
+                          {translateTerm(u.role, language)}
                         </span>
                       </td>
                       <td className="py-3 px-3">{u.phone || 'N/A'}</td>
@@ -1508,7 +1508,7 @@ export default function AdminDashboard() {
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-slate-900">
-                    {patientHistory?.patient?.full_name || tr('Enrolled Patient Record', 'पंजीकृत मरीज रिकॉर्ड', 'नोंदणीकृत रुग्ण नोंद')}
+                    {patientHistory?.patient?.full_name ? localizeName(patientHistory.patient.full_name, language) : tr('Enrolled Patient Record', 'पंजीकृत मरीज रिकॉर्ड', 'नोंदणीकृत रुग्ण नोंद')}
                   </h3>
                   <p className="text-xs text-slate-500">
                     {tr('Clinical Overview & Stored Medical Reports', 'क्लिनिकल विवरण व सहेजी गई रिपोर्ट्स', 'वैद्यकीय माहिती व जतन केलेले अहवाल')}
@@ -1533,14 +1533,14 @@ export default function AdminDashboard() {
               {historyLoading ? (
                 <div className="py-12 flex flex-col items-center justify-center gap-2">
                   <div className="w-8 h-8 border-4 border-purple-600 border-t-transparent rounded-full animate-spin" />
-                  <p className="text-xs text-slate-500 font-semibold">Loading dossier...</p>
+                  <p className="text-xs text-slate-500 font-semibold">{tr('Loading dossier...', 'रिकॉर्ड लोड हो रहा है...', 'तपशील लोड होत आहे...')}</p>
                 </div>
               ) : (
                 <>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                       <span className="text-[10px] uppercase font-bold text-slate-400 block">{tr('Gender & DOB', 'लिंग व जन्म तिथि', 'लिंग व जन्मतारीख')}</span>
-                      <span className="font-bold text-slate-900">{patientHistory?.profile?.gender || 'N/A'} ({patientHistory?.profile?.date_of_birth || 'N/A'})</span>
+                      <span className="font-bold text-slate-900">{translateTerm(patientHistory?.profile?.gender, language) || 'N/A'} ({patientHistory?.profile?.date_of_birth || 'N/A'})</span>
                     </div>
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                       <span className="text-[10px] uppercase font-bold text-slate-400 block">{tr('Blood Group', 'रक्त समूह', 'रक्तगट')}</span>
@@ -1548,7 +1548,7 @@ export default function AdminDashboard() {
                     </div>
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                       <span className="text-[10px] uppercase font-bold text-slate-400 block">{tr('Location', 'स्थान', 'ठिकाण')}</span>
-                      <span className="font-bold text-slate-900 truncate block">{patientHistory?.profile?.village_town || 'Sangli'}, {patientHistory?.profile?.district}</span>
+                      <span className="font-bold text-slate-900 truncate block">{translateTerm(patientHistory?.profile?.village_town || 'Sangli', language)}, {translateTerm(patientHistory?.profile?.district, language)}</span>
                     </div>
                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                       <span className="text-[10px] uppercase font-bold text-slate-400 block">{tr('Emergency Contact', 'आपातकालीन संपर्क', 'आपत्कालीन संपर्क')}</span>
@@ -1567,7 +1567,7 @@ export default function AdminDashboard() {
                         {patientHistory.reports.map((rep) => (
                           <div key={rep.id} className="border border-slate-200 rounded-xl p-3 bg-white space-y-1 text-xs">
                             <div className="flex items-center justify-between">
-                              <span className="font-bold text-slate-900">{rep.title}</span>
+                              <span className="font-bold text-slate-900">{translateTerm(rep.title, language)}</span>
                               <UrgencyBadge level={rep.severity} size="sm" />
                             </div>
                             <p className="text-slate-600">

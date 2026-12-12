@@ -734,6 +734,229 @@ export function translateTerm(term, lang) {
   return out;
 }
 
+// ============================================================================
+// PERSON & DOCTOR NAME LOCALIZATION (EN -> HI / MR Devanagari)
+// ============================================================================
+
+const EXACT_NAME_MAP = {
+  'Dr. Sneha Kulkarni (Administrator)': {
+    hi: 'डॉ. स्नेहा कुलकर्णी (प्रशासक)',
+    mr: 'डॉ. स्नेहा कुलकर्णी (प्रशासक)',
+  },
+  'Dr. Rajesh Deshmukh, MD': {
+    hi: 'डॉ. राजेश देशमुख, एमडी',
+    mr: 'डॉ. राजेश देशमुख, एमडी',
+  },
+  'Ramesh Tukaram Patil': { hi: 'रमेश तुकाराम पाटील', mr: 'रमेश तुकाराम पाटील' },
+  'Shri Ramesh Patil': { hi: 'श्री रमेश पाटील', mr: 'श्री रमेश पाटील' },
+  'Anita Sharma': { hi: 'अनीता शर्मा', mr: 'अनिता शर्मा' },
+  'Arya Patil': { hi: 'आर्या पाटील', mr: 'आर्या पाटील' },
+  'Savitri Patil (Wife)': { hi: 'सावित्री पाटील (पत्नी)', mr: 'सावित्री पाटील (पत्नी)' },
+  'Vikas Jadhav (Brother)': { hi: 'विकास जाधव (भाई)', mr: 'विकास जाधव (भाऊ)' },
+  'Sunita Patil (Spouse)': { hi: 'सुनीता पाटील (पत्नी)', mr: 'सुनीता पाटील (पत्नी)' },
+  'Dr. Anant S. Kulkarni': { hi: 'डॉ. अनंत एस. कुलकर्णी', mr: 'डॉ. अनंत एस. कुलकर्णी' },
+  'Dr. Snehal P. Patil': { hi: 'डॉ. स्नेहल पी. पाटील', mr: 'डॉ. स्नेहल पी. पाटील' },
+  'Dr. Pravin R. Deshmukh': { hi: 'डॉ. प्रवीण आर. देशमुख', mr: 'डॉ. प्रवीण आर. देशमुख' },
+  'Dr. Rajesh V. Kadam': { hi: 'डॉ. राजेश वी. कदम', mr: 'डॉ. राजेश व्ही. कदम' },
+  'Dr. Mahesh A. Shinde': { hi: 'डॉ. महेश ए. शिंदे', mr: 'डॉ. महेश ए. शिंदे' },
+  'Dr. Amit S. Vaze': { hi: 'डॉ. अमित एस. वझे', mr: 'डॉ. अमित एस. वझे' },
+  'Dr. Sachin Ghorpade': { hi: 'डॉ. सचिन घोरपडे', mr: 'डॉ. सचिन घोरपडे' },
+  'Dr. Sunita Kulkarni': { hi: 'डॉ. सुनीता कुलकर्णी', mr: 'डॉ. सुनीता कुलकर्णी' },
+  'Dr. Vidya Joshi': { hi: 'डॉ. विद्या जोशी', mr: 'डॉ. विद्या जोशी' },
+  'Dr. Neha Deshpande': { hi: 'डॉ. नेहा देशपांडे', mr: 'डॉ. नेहा देशपांडे' },
+  'Dr. Kavita S. Kulkarni': { hi: 'डॉ. कविता एस. कुलकर्णी', mr: 'डॉ. कविता एस. कुलकर्णी' },
+  'Dr. Siddharth Patwardhan': { hi: 'डॉ. सिद्धार्थ पटवर्धन', mr: 'डॉ. सिद्धार्थ पटवर्धन' },
+  'Dr. Ramesh Thorat': { hi: 'डॉ. रमेश थोरात', mr: 'डॉ. रमेश थोरात' },
+  'Dr. Suhasini Jadhav': { hi: 'डॉ. सुहासिनी जाधव', mr: 'डॉ. सुहासिनी जाधव' },
+  'Dr. Sanjay Khot': { hi: 'डॉ. संजय खोत', mr: 'डॉ. संजय खोत' },
+  'Dr. Amol Shinde': { hi: 'डॉ. अमोल शिंदे', mr: 'डॉ. अमोल शिंदे' },
+  'Dr. Deepak S. Mane': { hi: 'डॉ. दीपक एस. माने', mr: 'डॉ. दीपक एस. माने' },
+  'Dr. Rohini Kadam': { hi: 'डॉ. रोहिणी कदम', mr: 'डॉ. रोहिणी कदम' },
+  'Dr. Vikas Nalawade': { hi: 'डॉ. विकास नलावडे', mr: 'डॉ. विकास नलावडे' },
+};
+
+const NAME_TOKEN_MAP = {
+  // Titles & credentials
+  dr: 'डॉ.',
+  shri: 'श्री',
+  smt: 'श्रीमती',
+  mr: 'श्री',
+  mrs: 'श्रीमती',
+  ms: 'कु.',
+  md: 'एमडी',
+  mbbs: 'एमबीबीएस',
+  dm: 'डीएम',
+  ms_deg: 'एमएस',
+  administrator: 'प्रशासक',
+  admin: 'प्रशासक',
+  wife: 'पत्नी',
+  spouse: 'पत्नी',
+  husband: 'पती',
+  brother: 'भाऊ',
+  father: 'वडील',
+  mother: 'आई',
+  sister: 'बहीण',
+  patient: 'रुग्ण',
+  doctor: 'डॉक्टर',
+  friend: 'मित्र',
+  // Common initials
+  a: 'ए', b: 'बी', c: 'सी', d: 'डी', e: 'ई', f: 'एफ', g: 'जी',
+  h: 'एच', i: 'आय', j: 'जे', k: 'के', l: 'एल', m: 'एम', n: 'एन',
+  o: 'ओ', p: 'पी', q: 'क्यू', r: 'आर', s: 'एस', t: 'टी', u: 'यू',
+  v: 'व्ही', w: 'डब्ल्यू', x: 'एक्स', y: 'वाय', z: 'झेड',
+  // Given names & surnames
+  ramesh: 'रमेश', tukaram: 'तुकाराम', patil: 'पाटील', anita: 'अनिता',
+  sharma: 'शर्मा', arya: 'आर्या', savitri: 'सावित्री', vikas: 'विकास',
+  jadhav: 'जाधव', sneha: 'स्नेहा', kulkarni: 'कुलकर्णी', rajesh: 'राजेश',
+  deshmukh: 'देशमुख', anant: 'अनंत', snehal: 'स्नेहल', pravin: 'प्रवीण',
+  kadam: 'कदम', mahesh: 'महेश', shinde: 'शिंदे', amit: 'अमित',
+  vaze: 'वझे', sachin: 'सचिन', ghorpade: 'घोरपडे', sunita: 'सुनीता',
+  vidya: 'विद्या', joshi: 'जोशी', neha: 'नेहा', deshpande: 'देशपांडे',
+  kavita: 'कविता', siddharth: 'सिद्धार्थ', patwardhan: 'पटवर्धन',
+  thorat: 'थोरात', suhasini: 'सुहासिनी', sanjay: 'संजय', khot: 'खोत',
+  amol: 'अमोल', deepak: 'दीपक', mane: 'माने', rohini: 'रोहिणी',
+  nalawade: 'नलावडे', pooja: 'पूजा', vikram: 'विक्रम', pawar: 'पवार',
+  nitin: 'नितीन', ganesh: 'गणेश', salunkhe: 'साळुंखे', sujata: 'सुजाता',
+  more: 'मोरे', rahul: 'राहुल', chavan: 'चव्हाण', abhi: 'अभि',
+  abhishek: 'अभिषेक', abhijit: 'अभिजीत', priya: 'प्रिया', suresh: 'सुरेश',
+  sunil: 'सुनील', anil: 'अनिल', kiran: 'किरण', rohan: 'रोहन',
+  prasad: 'प्रसाद', swati: 'स्वाती', omkar: 'ओंकार', aarav: 'आरव',
+  aditi: 'अदिती', nikhil: 'निखिल', trupti: 'तृप्ती', vaishali: 'वैशाली',
+  ashwini: 'अश्विनी', yogesh: 'योगेश', mangesh: 'मंगेश', santosh: 'संतोष',
+  dinesh: 'दिनेश', ganpat: 'गणपत', raju: 'राजू', seema: 'सीमा',
+  meena: 'मीना', lata: 'लता', gita: 'गीता', rekha: 'रेखा',
+  shrikant: 'श्रीकांत', shubham: 'शुभम', pratik: 'प्रतीक', pranav: 'प्रणव',
+  tejas: 'तेजस', mayur: 'मयूर', harshad: 'हर्षद', akash: 'आकाश',
+  rutuja: 'ऋतुजा', komal: 'कोमल', pallavi: 'पल्लवी', manisha: 'मनीषा',
+  bhosale: 'भोसले', gaikwad: 'गायकवाड', sawant: 'सावंत', kamble: 'कांबळे',
+  yadav: 'यादव', jain: 'जैन', gupta: 'गुप्ता', verma: 'वर्मा',
+  singh: 'सिंग', kumar: 'कुमार', rao: 'राव', naik: 'नाईक',
+  kale: 'काळे', gokhale: 'गोखले', apte: 'आपटे', bapat: 'बापट',
+  dixit: 'दीक्षित', meera: 'मीरा', ajay: 'अजय', vijay: 'विजय',
+  arjun: 'अर्जुन', krishna: 'कृष्ण', prakash: 'प्रकाश', pramod: 'प्रमोद',
+  satish: 'सतीश', nilesh: 'निलेश', sandeep: 'संदीप', manoj: 'मनोज',
+  vinod: 'विनोद', dilip: 'दिलीप', ashok: 'अशोक', mohan: 'मोहन',
+  keshav: 'केशव', madhav: 'माधव', vitthal: 'विठ्ठल', datta: 'दत्ता',
+  dattatray: 'दत्तात्रय', balasaheb: 'बाळासाहेब', shankarrao: 'शंकरराव',
+  sangli: 'सांगली', tasgaon: 'तासगाव', budhgaon: 'बुधगाव', miraj: 'मिरज',
+};
+
+const HI_ONLY_TOKENS = {
+  brother: 'भाई',
+  husband: 'पति',
+  father: 'पिता',
+  mother: 'माता',
+  sister: 'बहन',
+  patient: 'मरीज़',
+  patil: 'पाटिल',
+  arya: 'आर्या',
+  anita: 'अनीता',
+  salunkhe: 'सालुंखे',
+  kamble: 'कांबले',
+  kale: 'काले',
+  tasgaon: 'तासगांव',
+  budhgaon: 'बुधगांव',
+};
+
+const DEVA_CONS = [
+  ['ksh', 'क्ष'], ['gny', 'ज्ञ'], ['dny', 'ज्ञ'], ['shri', 'श्री'], ['shree', 'श्री'],
+  ['chh', 'छ'], ['kh', 'ख'], ['gh', 'घ'], ['ch', 'च'], ['jh', 'झ'],
+  ['th', 'थ'], ['dh', 'ध'], ['ph', 'फ'], ['bh', 'भ'], ['sh', 'श'],
+  ['k', 'क'], ['g', 'ग'], ['j', 'ज'], ['t', 'त'], ['d', 'द'],
+  ['n', 'न'], ['p', 'प'], ['f', 'फ'], ['b', 'ब'], ['m', 'म'],
+  ['y', 'य'], ['r', 'र'], ['l', 'ल'], ['v', 'व'], ['w', 'व'],
+  ['s', 'स'], ['h', 'ह'], ['c', 'क'], ['q', 'क'], ['z', 'झ'], ['x', 'क्स'],
+];
+
+const DEVA_VOWELS = [
+  ['aa', 'आ', 'ा'], ['ee', 'ई', 'ी'], ['ii', 'ई', 'ी'],
+  ['oo', 'ऊ', 'ू'], ['uu', 'ऊ', 'ू'], ['ai', 'ऐ', 'ै'],
+  ['au', 'औ', 'ौ'], ['ou', 'औ', 'ौ'], ['a', 'अ', ''],
+  ['i', 'इ', 'ि'], ['u', 'उ', 'ु'], ['e', 'ए', 'े'], ['o', 'ओ', 'ो'],
+];
+
+function latinWordToDevanagari(word) {
+  if (!word || !/[A-Za-z]/.test(word)) return word;
+  const s = word.toLowerCase();
+  let i = 0;
+  let out = '';
+  let pendingCons = false;
+
+  while (i < s.length) {
+    const rest = s.slice(i);
+    const vMatch = DEVA_VOWELS.find(([pat]) => rest.startsWith(pat));
+    if (vMatch) {
+      const [pat, indep, matra] = vMatch;
+      if (pendingCons) {
+        // Word-final 'a' -> 'ा', word-final 'i' -> 'ी' in Indian names (e.g. Neha, Salvi)
+        if (pat === 'a' && i + pat.length === s.length) {
+          out += 'ा';
+        } else if (pat === 'i' && i + pat.length === s.length) {
+          out += 'ी';
+        } else {
+          out += matra;
+        }
+      } else {
+        out += indep;
+      }
+      pendingCons = false;
+      i += pat.length;
+      continue;
+    }
+
+    const cMatch = DEVA_CONS.find(([pat]) => rest.startsWith(pat));
+    if (cMatch) {
+      const [pat, glyph] = cMatch;
+      if (pendingCons) {
+        out += '्';
+      }
+      out += glyph;
+      pendingCons = true;
+      i += pat.length;
+      continue;
+    }
+
+    pendingCons = false;
+    out += s[i];
+    i += 1;
+  }
+  return out;
+}
+
+export function localizeName(name, lang) {
+  if (!name || lang === 'en') return name;
+  const raw = String(name).trim();
+  if (!raw) return name;
+
+  if (EXACT_NAME_MAP[raw]?.[lang]) {
+    return EXACT_NAME_MAP[raw][lang];
+  }
+
+  // Split preserving punctuation & whitespace so titles like "(Wife)", ",", "." stay intact
+  return raw
+    .split(/([A-Za-z]+|\.)/g)
+    .filter(Boolean)
+    .map((part, idx, arr) => {
+      if (part === '.') {
+        const prev = (arr[idx - 1] || '').toLowerCase();
+        // 'Dr.' already includes the dot in 'डॉ.'
+        return prev === 'dr' ? '' : '.';
+      }
+      if (!/^[A-Za-z]+$/.test(part)) return part;
+      const lower = part.toLowerCase();
+      if (lang === 'hi' && HI_ONLY_TOKENS[lower]) return HI_ONLY_TOKENS[lower];
+      if (NAME_TOKEN_MAP[lower]) {
+        if (lower === 'ms' && arr[idx + 1] !== '.') {
+          // Distinguishes degree 'MS' from title 'Ms.'
+          return 'एमएस';
+        }
+        return NAME_TOKEN_MAP[lower];
+      }
+      return latinWordToDevanagari(part);
+    })
+    .join('');
+}
+
 export function localizeReport(report, lang) {
   if (!report || lang === 'en') return report;
   const localizedDetails = Array.isArray(report.pathological_details)
@@ -747,6 +970,7 @@ export function localizeReport(report, lang) {
 
   return {
     ...report,
+    title: translateTerm(report.title, lang),
     modality_display: translateTerm(report.modality_display, lang),
     condition_name: translateTerm(report.condition_name, lang),
     organ_display: translateTerm(report.organ_display, lang),
@@ -768,6 +992,7 @@ export function localizeDoctor(doc, lang) {
       : doc.specialization_mr || translateTerm(doc.specialization, lang);
   return {
     ...doc,
+    name_display: localizeName(doc.name, lang),
     specialization_display: specDisplay,
     location_display: translateTerm(doc.location, lang),
     match_badge_display: translateTerm(doc.match_badge, lang),

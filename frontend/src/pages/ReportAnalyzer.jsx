@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
-import { translateTerm, localizeReport, localizeDoctor } from '../utils/localizeContent';
+import { translateTerm, localizeReport, localizeDoctor, localizeName } from '../utils/localizeContent';
 import { apiUrl } from '../utils/api';
 import { uploadFileToStorage, db } from '../firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
@@ -1957,7 +1957,7 @@ export default function ReportAnalyzer() {
                                         <span className={`inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border mb-1 ${tierBadgeClass}`}>
                                           {doc.match_badge_display || translateTerm(severityTriage?.badge_label, language) || tr('Verified Match', 'सत्यापित विशेषज्ञ', 'प्रमाणित डॉक्टर')}
                                         </span>
-                                        <h4 className="text-sm font-black text-slate-900">{doc.name}</h4>
+                                        <h4 className="text-sm font-black text-slate-900">{doc.name_display || localizeName(doc.name, language)}</h4>
                                         <p className="text-xs font-bold text-teal-700">{doc.specialization_display || doc.specialization}</p>
                                       </div>
                                       <div className="text-right shrink-0">
@@ -2077,10 +2077,10 @@ export default function ReportAnalyzer() {
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
                 <span className="text-[10px] font-black uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full">
-                  {bookingDoctor.match_badge || 'Priority Consultation'}
+                  {translateTerm(bookingDoctor.match_badge, language) || tr('Priority Consultation', 'प्राथमिकता परामर्श', 'प्राधान्य तपासणी')}
                 </span>
-                <h3 className="text-lg font-black text-slate-900 mt-1">{bookingDoctor.name}</h3>
-                <p className="text-xs font-bold text-slate-600">{bookingDoctor.specialization} &bull; {bookingDoctor.location}</p>
+                <h3 className="text-lg font-black text-slate-900 mt-1">{localizeName(bookingDoctor.name, language)}</h3>
+                <p className="text-xs font-bold text-slate-600">{translateTerm(bookingDoctor.specialization, language)} &bull; {translateTerm(bookingDoctor.location, language)}</p>
               </div>
               <button
                 type="button"
@@ -2097,9 +2097,9 @@ export default function ReportAnalyzer() {
                   <CheckCircle2 className="w-7 h-7" />
                 </div>
                 <div>
-                  <h4 className="text-base font-black text-slate-900">Appointment Confirmed!</h4>
+                  <h4 className="text-base font-black text-slate-900">{tr('Appointment Confirmed!', 'अपॉइंटमेंट तय हो गई!', 'अपॉइंटमेंट निश्चित झाली!')}</h4>
                   <p className="text-xs text-slate-600 mt-1">
-                    Booked with <strong>{bookingDoctor.name}</strong> on <strong>{bookingDate}</strong> at <strong>{selectedSlot}</strong>.
+                    {tr('Booked with', 'इनके साथ बुक किया गया:', 'यांच्यासोबत बुक झाले:')} <strong>{localizeName(bookingDoctor.name, language)}</strong> &bull; <strong>{bookingDate}</strong> &bull; <strong>{selectedSlot}</strong>.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 justify-center">
@@ -2108,14 +2108,14 @@ export default function ReportAnalyzer() {
                     onClick={() => navigate('/dashboard')}
                     className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold"
                   >
-                    View My Appointments
+                    {tr('View My Appointments', 'मेरी अपॉइंटमेंट्स देखें', 'माझ्या भेटी पहा')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setBookingDoctor(null)}
                     className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
                   >
-                    Close
+                    {tr('Close', 'बंद करें', 'बंद करा')}
                   </button>
                 </div>
               </div>
