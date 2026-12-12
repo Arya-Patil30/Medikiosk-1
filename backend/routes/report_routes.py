@@ -210,6 +210,37 @@ def infer_xray_bone_part_from_image(file_path):
             mid_avg, _, mid_w = _runs(int(0.35 * sh), max(int(0.35 * sh) + 1, int(0.70 * sh)))
             bot_avg, bot_max, bot_w = _runs(int(0.70 * sh), sh)
 
+            # Interior span and air-gap helper: solid cranial/thoracic structures lack dark inter-finger gaps
+            def _dome_stats(r0, r1):
+                spans = []
+                gaps = []
+                for y in range(max(0, r0), min(sh, r1)):
+                    row = sub_rows[y]
+                    xs = [x for x, v in enumerate(row) if v > 70]
+                    if len(xs) < 2:
+                        continue
+                    x0, x1 = xs[0], xs[-1]
+                    seg = row[x0:x1 + 1]
+                    spans.append(len(seg) / float(sw))
+                    gaps.append(sum(1 for v in seg if v < 55) / float(len(seg)))
+                if not spans:
+                    return 0.0, 1.0
+                return (sum(spans) / len(spans)), (sum(gaps) / len(gaps))
+
+            d_top_span, d_top_gap = _dome_stats(int(0.10 * sh), max(int(0.10 * sh) + 1, int(0.45 * sh)))
+            d_mid_span, d_mid_gap = _dome_stats(int(0.30 * sh), max(int(0.30 * sh) + 1, int(0.65 * sh)))
+
+            # 0. Wide air-free cranial dome (skull) or solid thoracic cage (ribs)
+            if (
+                d_top_span >= 0.60
+                and d_mid_span >= 0.65
+                and d_top_gap <= 0.15
+                and d_mid_gap <= 0.15
+            ):
+                if bot_w <= mid_w * 0.75:
+                    return 'skull'
+                return 'ribs'
+
             # Helper: detect red/orange fracture highlight centroid inside active ROI
             def _red_highlight_centroid():
                 xs = []

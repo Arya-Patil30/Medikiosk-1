@@ -691,8 +691,59 @@ def test_hand_with_watermark_overlay_detected(client):
     assert 'Thumb' in rep['condition_name']
 
 
+def test_skull_fracture_detected(client):
+    """Lateral skull X-rays with a solid cranial dome and red fracture arrows classify as skull."""
+    from PIL import Image, ImageDraw
+    import io
 
+    img = Image.new('RGB', (360, 340), (14, 16, 18))
+    draw = ImageDraw.Draw(img)
 
+    # Wide solid cranium dome across upper and mid rows, tapering down toward neck/jaw
+    draw.ellipse((30, 22, 330, 238), fill=(165, 168, 170))
+    draw.ellipse((46, 38, 314, 215), fill=(135, 138, 142))
+    # Bright cortical skull rim & facial/neck column below
+    draw.arc((30, 22, 330, 238), start=170, end=10, fill=(228, 230, 232), width=10)
+    draw.rectangle((148, 225, 205, 325), fill=(150, 152, 155))
+    # Dark outer hairline fracture line + red pointer arrows on left parietal side
+    draw.line([(65, 95), (105, 150)], fill=(45, 45, 45), width=2)
+    draw.line([(40, 110), (75, 125)], fill=(235, 32, 32), width=5)
+    draw.line([(45, 155), (82, 145)], fill=(235, 32, 32), width=5)
 
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    img_bytes = buf.getvalue()
+
+    # 1. User report upload route
+    p_res = client.post('/api/auth/login', json={'email': 'patient@medikiosk.com', 'password': 'patient123'})
+    assert p_res.status_code == 200
+    p_tok = p_res.get_json()['token']
+    res = client.post(
+        '/api/reports/upload',
+        headers={'Authorization': f'Bearer {p_tok}'},
+        data={'file': (io.BytesIO(img_bytes), 'Screenshot_20261212_skull_test.png')},
+        content_type='multipart/form-data',
+    )
+    assert res.status_code in (200, 201), res.get_json()
+    rep = res.get_json()['report']
+    assert rep['modality'] == 'xray'
+    assert rep['affected_organ'] == 'bones'
+    assert rep['bone_part'] == 'skull'
+    assert 'Skull' in rep['condition_name'] or 'Cranium' in rep['condition_name']
+
+    # 2. Admin upload-for-patient route also recognizes skull accurately
+    admin_res = client.post('/api/auth/login', json={'email': 'admin@medikiosk.com', 'password': 'admin123'})
+    assert admin_res.status_code == 200
+    admin_tok = admin_res.get_json()['token']
+    res2 = client.post(
+        '/api/admin/reports/upload-for-patient',
+        headers={'Authorization': f'Bearer {admin_tok}'},
+        data={'file': (io.BytesIO(img_bytes), 'Screenshot_20261212_skull_admin.png'), 'patient_id': '3'},
+        content_type='multipart/form-data',
+    )
+    assert res2.status_code in (200, 201), res2.get_json()
+    rep2 = res2.get_json()['report']
+    assert rep2['modality'] == 'xray'
+    assert rep2['bone_part'] == 'skull'
 
 
