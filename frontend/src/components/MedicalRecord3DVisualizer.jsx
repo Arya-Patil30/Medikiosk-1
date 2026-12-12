@@ -2374,7 +2374,7 @@ export default function MedicalRecord3DVisualizer({
             M
           </div>
           <div className="text-white/90 text-xs font-black tracking-wider uppercase">
-            MEDIKIOSK <span className="font-light text-white/50 text-[10px] lowercase">{tr('3d anatomical visualizer', '3d शारीरिक विज़ुअलाइज़र', '3d शारीरिक व्हिज्युअलायझर')}</span>
+            {tr('MEDIKIOSK', 'मेडीकियोस्क', 'मेडीकिओस्क')} <span className="font-light text-white/50 text-[10px] lowercase">{tr('3d anatomical visualizer', '3d शारीरिक विज़ुअलाइज़र', '3d शारीरिक व्हिज्युअलायझर')}</span>
           </div>
         </div>
       </div>

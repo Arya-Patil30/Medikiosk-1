@@ -377,6 +377,8 @@ export const LanguageProvider = ({ children }) => {
     localStorage.setItem('medikiosk_lang', language);
     if (typeof document !== 'undefined') {
       document.documentElement.lang = language;
+      const dict = translations[language] || translations.en;
+      document.title = `${dict.platform_name} — ${dict.hero_title}`;
     }
   }, [language]);
 

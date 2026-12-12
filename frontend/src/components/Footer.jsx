@@ -32,7 +32,13 @@ export default function Footer() {
                 <Activity className="w-5 h-5" />
               </div>
               <span className="font-black text-lg text-white">
-                Medi<span className="text-sky-400">kiosk</span>
+                {language === 'mr' ? (
+                  <>मेडी<span className="text-sky-400">किओस्क</span></>
+                ) : language === 'hi' ? (
+                  <>मेडी<span className="text-sky-400">कियोस्क</span></>
+                ) : (
+                  <>Medi<span className="text-sky-400">kiosk</span></>
+                )}
               </span>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">

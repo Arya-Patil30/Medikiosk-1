@@ -6,7 +6,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 
 export function DoctorPortalLogo({ size = 'md', className = '' }) {
-  const { tr } = useLanguage();
+  const { language, tr } = useLanguage();
   const isSm = size === 'sm';
   const isLg = size === 'lg';
 
@@ -23,7 +23,7 @@ export function DoctorPortalLogo({ size = 'md', className = '' }) {
       <div>
         <div className="flex items-center gap-1.5">
           <span className={`font-black tracking-tight text-slate-900 ${titleSizes}`}>
-            Doctor<span className="text-teal-600">Portal</span>
+            {language === 'mr' ? <>डॉक्टर<span className="text-teal-600">पोर्टल</span></> : language === 'hi' ? <>डॉक्टर<span className="text-teal-600">पोर्टल</span></> : <>Doctor<span className="text-teal-600">Portal</span></>}
           </span>
           <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full font-bold bg-teal-100 text-teal-800 ${badgeSizes}`}>
             {tr('Clinical', 'क्लिनिकल', 'वैद्यकीय')}
@@ -38,7 +38,7 @@ export function DoctorPortalLogo({ size = 'md', className = '' }) {
 }
 
 export function PatientPortalLogo({ size = 'md', className = '' }) {
-  const { tr } = useLanguage();
+  const { language, tr } = useLanguage();
   const isSm = size === 'sm';
   const isLg = size === 'lg';
 
@@ -55,7 +55,7 @@ export function PatientPortalLogo({ size = 'md', className = '' }) {
       <div>
         <div className="flex items-center gap-1.5">
           <span className={`font-black tracking-tight text-slate-900 ${titleSizes}`}>
-            Patient<span className="text-sky-600">Health</span>
+            {language === 'mr' ? <>रुग्ण<span className="text-sky-600">आरोग्य</span></> : language === 'hi' ? <>रोगी<span className="text-sky-600">स्वास्थ्य</span></> : <>Patient<span className="text-sky-600">Health</span></>}
           </span>
           <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full font-bold bg-sky-100 text-sky-800 ${badgeSizes}`}>
             {tr('Personal', 'व्यक्तिगत', 'वैयक्तिक')}
@@ -70,7 +70,7 @@ export function PatientPortalLogo({ size = 'md', className = '' }) {
 }
 
 export function AdminPortalLogo({ size = 'md', className = '' }) {
-  const { tr } = useLanguage();
+  const { language, tr } = useLanguage();
   const isSm = size === 'sm';
   const isLg = size === 'lg';
 
@@ -87,7 +87,7 @@ export function AdminPortalLogo({ size = 'md', className = '' }) {
       <div>
         <div className="flex items-center gap-1.5">
           <span className={`font-black tracking-tight text-slate-900 ${titleSizes}`}>
-            Admin<span className="text-purple-600">Command</span>
+            {language === 'mr' ? <>प्रशासक<span className="text-purple-600">केंद्र</span></> : language === 'hi' ? <>प्रशासन<span className="text-purple-600">कमांड</span></> : <>Admin<span className="text-purple-600">Command</span></>}
           </span>
           <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full font-bold bg-purple-100 text-purple-800 ${badgeSizes}`}>
             {tr('Ops & Data', 'प्रबंधन', 'व्यवस्थापन')}

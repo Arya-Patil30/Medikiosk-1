@@ -77,7 +77,13 @@ export default function Navbar() {
               </div>
               <div>
                 <span className="font-extrabold text-lg tracking-tight text-slate-900 block leading-none">
-                  Medi<span className="text-sky-600">kiosk</span>
+                  {language === 'mr' ? (
+                    <>मेडी<span className="text-sky-600">किओस्क</span></>
+                  ) : language === 'hi' ? (
+                    <>मेडी<span className="text-sky-600">कियोस्क</span></>
+                  ) : (
+                    <>Medi<span className="text-sky-600">kiosk</span></>
+                  )}
                 </span>
                 <span className="text-[10px] uppercase font-semibold text-teal-600 tracking-wider whitespace-nowrap">
                   {tr('Smart Healthcare', 'स्मार्ट स्वास्थ्य सेवा', 'स्मार्ट आरोग्य सेवा')}
