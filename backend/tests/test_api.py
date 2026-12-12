@@ -647,6 +647,39 @@ def test_downward_foot_ankle_fracture_detected(client):
     assert 'Foot' in rep['condition_name'] or 'Ankle' in rep['condition_name']
 
 
+def test_hand_with_watermark_overlay_detected(client):
+    import io
+    from PIL import Image, ImageDraw
+
+    # Hand/thumb X-ray where finger tips vary in height (top_avg ~ 2.8) and carpals+badges sit at bottom
+    img = Image.new('RGB', (280, 320), (8, 8, 8))
+    draw = ImageDraw.Draw(img)
+    # Central tall fingers + shorter outer fingers/thumb spreading across mid
+    draw.line([(125, 210), (125, 18)], fill=(215, 215, 215), width=12)
+    draw.line([(165, 210), (170, 28)], fill=(215, 215, 215), width=12)
+    draw.line([(85, 220), (65, 55)], fill=(215, 215, 215), width=11)
+    draw.line([(45, 235), (22, 110)], fill=(215, 215, 215), width=10)
+    draw.line([(215, 230), (255, 125)], fill=(220, 120, 120), width=12)
+    # Wrist carpals + bottom badge artifacts
+    draw.rectangle([(70, 235), (200, 305)], fill=(195, 195, 195))
+
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    buf.seek(0)
+    res = client.post(
+        '/api/reports/upload',
+        data={'file': (buf, 'Screenshot_20261212_hand_thumb.png')},
+        content_type='multipart/form-data'
+    )
+    assert res.status_code == 200
+    rep = res.get_json()['report']
+    assert rep['modality'] == 'xray'
+    assert rep['affected_organ'] == 'bones'
+    assert rep['bone_part'] == 'hand'
+    assert 'Hand' in rep['condition_name']
+
+
+
 
 
 

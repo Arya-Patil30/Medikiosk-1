@@ -213,11 +213,14 @@ def infer_xray_bone_part_from_image(file_path):
             # 1. Dual-view or upward-facing forearm/wrist vs multi-ray hand
             if top_avg >= 3.2 and top_max >= 5 and 1.7 <= mid_avg <= 3.15:
                 return 'forearm'
-            if top_avg >= 3.4 and mid_avg >= 3.15 and bot_avg <= top_avg:
+            if (
+                (top_avg >= 3.4 and mid_avg >= 3.15)
+                or (mid_avg >= 3.8 and top_avg >= 2.2 and top_max >= 4 and mid_avg >= bot_avg)
+            ):
                 return 'hand'
 
-            # 2. Vertical ankle/foot AP X-ray with downward-fanned metatarsals/toes (e.g. ankle ORIF + 5 toes at bottom)
-            if bot_avg >= 3.2 and bot_max >= 5 and bot_avg > top_avg:
+            # 2. Vertical ankle/foot AP X-ray with downward-fanned metatarsals/toes (rays monotonically widen down to bottom)
+            if bot_avg >= 3.2 and bot_max >= 5 and bot_avg > mid_avg and bot_avg > top_avg:
                 return 'foot'
 
             # 3. Lateral lower-leg shaft flaring horizontally into ankle/calcaneus/foot base
