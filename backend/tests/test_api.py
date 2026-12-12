@@ -750,3 +750,45 @@ def test_skull_fracture_detected(client):
     assert rep2['bone_part'] == 'skull'
 
 
+def test_pinky_hand_with_bottom_banner_detected(client):
+    """Splayed hand X-ray with upper-left orange finger fracture and bottom dark UI text bar classifies as hand."""
+    import io
+    from PIL import Image, ImageDraw
+
+    img = Image.new('RGB', (280, 340), (8, 8, 8))
+    draw = ImageDraw.Draw(img)
+    # Four fingers upper-to-mid + thumb angled right
+    draw.line([(60, 215), (38, 65)], fill=(205, 205, 205), width=12)
+    draw.line([(98, 205), (90, 28)], fill=(205, 205, 205), width=13)
+    draw.line([(135, 200), (138, 18)], fill=(205, 205, 205), width=14)
+    draw.line([(170, 210), (186, 38)], fill=(205, 205, 205), width=13)
+    draw.line([(175, 235), (255, 160)], fill=(205, 205, 205), width=13)
+    # Wide metacarpal palm & wrist forearm base
+    draw.polygon([(55, 195), (185, 195), (170, 260), (75, 260)], fill=(195, 195, 195))
+    draw.rectangle([(78, 288), (110, 338)], fill=(210, 210, 210))
+    draw.rectangle([(125, 288), (165, 338)], fill=(210, 210, 210))
+    # Upper-left orange/red fracture highlight on 5th (pinky) finger (y ~ 0.28)
+    draw.ellipse([(22, 68), (54, 122)], fill=(235, 85, 25))
+    # Dark browser pill across wrist with bright glyph blocks simulating storage.googleapis.com banner
+    draw.rounded_rectangle([(8, 238), (272, 284)], radius=18, fill=(28, 30, 34))
+    for gx in range(40, 248, 12):
+        draw.rectangle([(gx, 254), (gx + 5, 268)], fill=(242, 244, 248))
+
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    buf.seek(0)
+
+    res = client.post(
+        '/api/reports/upload',
+        data={'file': (buf, 'Screenshot_20261212_133104_check.png')},
+        content_type='multipart/form-data',
+    )
+    assert res.status_code in (200, 201), res.get_json()
+    rep = res.get_json()['report']
+    assert rep['modality'] == 'xray'
+    assert rep['affected_organ'] == 'bones'
+    assert rep['bone_part'] == 'hand'
+    assert 'Hand' in rep['condition_name']
+
+
+

@@ -153,12 +153,15 @@ def infer_xray_bone_part_from_image(file_path):
             if rh < 40:
                 return None
 
-            # Only split side-by-side views if there is a true full-height dark vertical seam
+            # Only split side-by-side views if there is a true empty black seam through the center band
             col_start = w // 3
             col_end = (2 * w) // 3
             best_min = 256.0
             best_col = col_start
             best_bright_frac = 1.0
+            best_mid_bright = 1.0
+            mid_y0 = int(0.20 * rh)
+            mid_y1 = max(mid_y0 + 1, int(0.80 * rh))
             for x in range(col_start, col_end):
                 col_vals = [r[x] for r in roi_rows]
                 col_mean = sum(col_vals) / rh
@@ -166,8 +169,10 @@ def infer_xray_bone_part_from_image(file_path):
                     best_min = col_mean
                     best_col = x
                     best_bright_frac = sum(1 for v in col_vals if v > 85) / rh
+                    mid_cv = col_vals[mid_y0:mid_y1]
+                    best_mid_bright = sum(1 for v in mid_cv if v > 75) / max(1, len(mid_cv))
 
-            has_full_divider = (best_min < 40.0 and best_bright_frac <= 0.12)
+            has_full_divider = (best_min < 22.0 and best_bright_frac <= 0.06 and best_mid_bright == 0.0)
             sub_rows = [r[best_col:] for r in roi_rows] if has_full_divider else roi_rows
             sh = len(sub_rows)
             sw = len(sub_rows[0]) if sh > 0 else 0
@@ -188,6 +193,8 @@ def infer_xray_bone_part_from_image(file_path):
             def _runs(y0, y1):
                 counts = []
                 widths = []
+                raw_counts = []
+                raw_widths = []
                 for y in range(y0, y1):
                     row = sub_rows[y]
                     c = 0
@@ -200,14 +207,20 @@ def infer_xray_bone_part_from_image(file_path):
                             if not prev_on:
                                 c += 1
                         prev_on = on
-                    counts.append(c)
-                    widths.append(on_px / float(sw))
-                if not counts:
+                    raw_counts.append(c)
+                    raw_widths.append(on_px / float(sw))
+                    # Skip rows dominated by high-frequency UI text/watermarks (>=10 tiny glyphs)
+                    if c < 10:
+                        counts.append(c)
+                        widths.append(on_px / float(sw))
+                use_counts = counts if counts else raw_counts
+                use_widths = widths if widths else raw_widths
+                if not use_counts:
                     return 0.0, 0, 0.0
-                return (sum(counts) / len(counts)), max(counts), (sum(widths) / len(widths))
+                return (sum(use_counts) / len(use_counts)), max(use_counts), (sum(use_widths) / len(use_widths))
 
             top_avg, top_max, top_w = _runs(0, max(1, int(0.30 * sh)))
-            mid_avg, _, mid_w = _runs(int(0.35 * sh), max(int(0.35 * sh) + 1, int(0.70 * sh)))
+            mid_avg, mid_max, mid_w = _runs(int(0.35 * sh), max(int(0.35 * sh) + 1, int(0.70 * sh)))
             bot_avg, bot_max, bot_w = _runs(int(0.70 * sh), sh)
 
             # Interior span and air-gap helper: solid cranial/thoracic structures lack dark inter-finger gaps
@@ -251,22 +264,31 @@ def infer_xray_bone_part_from_image(file_path):
                     row_idx = y * w * 3
                     for x in range(x0, w):
                         p = row_idx + x * 3
-                        if rgb_raw[p] > 110 and (rgb_raw[p] - max(rgb_raw[p + 1], rgb_raw[p + 2])) > 45:
+                        r_c, g_c, b_c = rgb_raw[p], rgb_raw[p + 1], rgb_raw[p + 2]
+                        if r_c > 110 and (r_c - b_c) > 55 and (r_c - g_c) >= 12:
                             xs.append((x - x0) / float(span_x))
                             ys.append((y - y_offset) / float(sh))
-                if len(xs) < 40:
+                if len(xs) < 60:
                     return None
                 return (sum(xs) / len(xs)), (sum(ys) / len(ys)), len(xs)
 
             # 1. Dual-view or upward-facing forearm/wrist vs multi-ray hand (or thumb)
-            if top_avg >= 3.2 and top_max >= 5 and 1.7 <= mid_avg <= 3.15:
+            # Standalone forearm has narrow mid shafts (mid_max <= 4, mid_w <= 0.26) rather than a wide palm
+            if top_avg >= 3.2 and top_max >= 5 and 1.7 <= mid_avg <= 3.15 and mid_max <= 4 and mid_w <= 0.26:
                 return 'forearm'
             if (
                 (top_avg >= 3.4 and mid_avg >= 3.15)
                 or (mid_avg >= 3.8 and top_avg >= 2.2 and top_max >= 4 and mid_avg >= bot_avg)
+                or (
+                    top_avg >= 2.6
+                    and top_max >= 4
+                    and (mid_w >= 0.28 or mid_max >= 5)
+                    and not (bot_avg > mid_avg > top_avg and bot_max >= 5)
+                )
             ):
                 hotspot = _red_highlight_centroid()
-                if hotspot and abs(hotspot[0] - 0.5) >= 0.16 and 0.25 <= hotspot[1] <= 0.80:
+                # Lateral lower-mid glow (0.42 <= y <= 0.80) pinpoints thumb; upper-zone glow (y < 0.42) is a finger on the hand
+                if hotspot and abs(hotspot[0] - 0.5) >= 0.16 and 0.42 <= hotspot[1] <= 0.80:
                     return 'thumb'
                 return 'hand'
 
