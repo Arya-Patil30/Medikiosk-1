@@ -24,13 +24,13 @@ ORGAN_SPEC_MAP = {
 
 SPECIALIST_KEYWORD_ALIASES = {
     'Cardiologist': ['cardiologist', 'cardiology', 'heart', 'electrophysiologist', 'interventional cardiologist'],
-    'Orthopedic Surgeon': ['orthopedic', 'orthopaedic', 'ortho', 'bone', 'spine'],
+    'Orthopedic Surgeon': ['orthopedic', 'orthopaedic', 'ortho', 'bone', 'spine', 'craniofacial'],
     'Pulmonologist': ['pulmonologist', 'chest', 'respiratory', 'pulmonary'],
-    'Neurologist': ['neurologist', 'neurosurgeon', 'neurology', 'stroke'],
+    'Neurologist': ['neurologist', 'neurosurgeon', 'neurology', 'neuro-trauma', 'stroke', 'cranium', 'skull'],
     'Gastroenterologist': ['gastroenterologist', 'hepatologist', 'gastro', 'liver', 'digestive'],
     'Nephrologist': ['nephrologist', 'urologist', 'renal', 'kidney'],
     'Diabetologist': ['diabetologist', 'endocrinologist', 'diabetes', 'endocrine'],
-    'General Surgeon': ['general surgeon', 'laparoscopic surgeon', 'surgeon', 'surgery'],
+    'General Surgeon': ['general surgeon', 'laparoscopic surgeon', 'laparoscop'],
     'Radiologist': ['radiologist', 'radiodiagnosis', 'imaging'],
     'General Physician': ['general physician', 'family physician', 'family medicine', 'general medicine', 'preventive', 'medical officer'],
 }
@@ -137,6 +137,11 @@ def extract_canonical_specializations(spec_query: str) -> List[str]:
     for canonical, keywords in SPECIALIST_KEYWORD_ALIASES.items():
         if any(kw in q for kw in keywords):
             matched.append(canonical)
+    # Only fall back to bare 'surgeon'/'surgery' -> General Surgeon when no specific surgical specialty matched
+    if ('surgeon' in q or 'surgery' in q) and not any(
+        s in matched for s in ('Orthopedic Surgeon', 'Neurologist', 'Cardiologist', 'Gastroenterologist', 'General Surgeon')
+    ):
+        matched.append('General Surgeon')
     return matched
 
 

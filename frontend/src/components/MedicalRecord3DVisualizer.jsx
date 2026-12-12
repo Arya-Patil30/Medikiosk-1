@@ -2039,7 +2039,14 @@ export function getRecommendedProcedure(record) {
   if (!record) return 'hip_capsule';
 
   const organ = (record.affected_organ || '').toLowerCase();
-  if (organ === 'bones') return 'hip_capsule';
+  const bonePart = (record.bone_part || '').toLowerCase();
+  const boneHintText = `${record.title || ''} ${record.condition_name || ''} ${record.organ_display || ''}`.toLowerCase();
+  if (organ === 'bones') {
+    if (bonePart === 'skull' || /\b(skull|cranium|cranial|facial bone|mandible|jaw)\b/.test(boneHintText)) {
+      return 'brain_neuro';
+    }
+    return 'hip_capsule';
+  }
   if (organ === 'liver') return 'hepatic_liver';
   if (organ === 'kidneys') return 'renal_kidney';
   if (organ === 'heart') return 'cardiac_stent';
@@ -2400,7 +2407,11 @@ export default function MedicalRecord3DVisualizer({
               <span className="text-slate-400 font-medium">
                 {activeMetric.name}:
               </span>
-              <span className="font-black text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-800/40">
+              <span className={`font-black px-2 py-0.5 rounded-md border ${
+                /normal|optimal/i.test(String(activeMetric.status || ''))
+                  ? 'text-emerald-400 bg-emerald-950/60 border-emerald-800/40'
+                  : 'text-rose-300 bg-rose-950/60 border-rose-800/50'
+              }`}>
                 {activeMetric.value} ({activeMetric.status})
               </span>
             </div>

@@ -730,6 +730,9 @@ def test_skull_fracture_detected(client):
     assert rep['affected_organ'] == 'bones'
     assert rep['bone_part'] == 'skull'
     assert 'Skull' in rep['condition_name'] or 'Cranium' in rep['condition_name']
+    doc_specs = [d['specialization'] for d in rep.get('suggested_doctors', [])]
+    assert doc_specs and doc_specs[0] in ('Orthopedic Surgeon', 'Neurologist'), doc_specs
+    assert 'General Surgeon' not in doc_specs, doc_specs
 
     # 2. Admin upload-for-patient route also recognizes skull accurately
     admin_res = client.post('/api/auth/login', json={'email': 'admin@medikiosk.com', 'password': 'admin123'})

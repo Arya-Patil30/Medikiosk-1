@@ -83,7 +83,7 @@ function getBoneCameraPreset(bonePart, isLeftSide) {
     foot: { target: [sx * 0.26, -2.20, 0.06], pos: [sx * 0.5, -1.95, 1.85] },
     spine: { target: [0, 0.5, -0.15], pos: [0.9, 0.65, -2.2] },
     ribs: { target: [0, 0.68, 0.15], pos: [0.4, 0.85, 2.2] },
-    skull: { target: [0, 1.66, 0], pos: [0.3, 1.75, 2.0] },
+    skull: { target: [0, 1.66, -0.02], pos: [0.58, 1.78, 1.85] },
     general: { target: [0, 0.2, 0], pos: [0, 0.8, 4.4] }
   };
   return presets[bonePart] || presets.general;
@@ -426,7 +426,7 @@ function BrainMesh({ isSelected, isHovered, onSelect, onHover, showPathology, la
   return (
     <group
       ref={meshRef}
-      position={[0, 1.85, 0]}
+      position={[0, 1.93, -0.02]}
       onClick={(e) => {
         e.stopPropagation();
         onSelect('brain');
@@ -437,10 +437,10 @@ function BrainMesh({ isSelected, isHovered, onSelect, onHover, showPathology, la
       }}
       onPointerOut={() => onHover(null)}
     >
-      {/* Left & Right Cerebral Hemispheres with Multi-Lobe Gyral Folds */}
-      {[-0.145, 0.145].map((hx, sideIdx) => (
+      {/* Left & Right Cerebral Hemispheres fitted inside the Cranial Vault */}
+      {[-0.10, 0.10].map((hx, sideIdx) => (
         <group key={`hemi_${sideIdx}`} position={[hx, 0.01, 0]}>
-          <mesh scale={[0.24, 0.32, 0.39]}>
+          <mesh scale={[0.165, 0.24, 0.30]}>
             <sphereGeometry args={[1, 32, 32]} />
             <meshPhysicalMaterial
               color={brainColor}
@@ -454,19 +454,19 @@ function BrainMesh({ isSelected, isHovered, onSelect, onHover, showPathology, la
             />
           </mesh>
           {/* Temporal Lobe lateral bulge */}
-          <mesh position={[hx > 0 ? 0.08 : -0.08, -0.10, 0.06]} scale={[0.13, 0.12, 0.24]} rotation={[0.15, 0, 0]}>
-            <capsuleGeometry args={[0.8, 0.9, 8, 16]} />
+          <mesh position={[hx > 0 ? 0.035 : -0.035, -0.08, 0.04]} scale={[0.085, 0.085, 0.17]} rotation={[0.15, 0, 0]}>
+            <capsuleGeometry args={[0.75, 0.85, 8, 16]} />
             <meshPhysicalMaterial color={brainColor} roughness={0.36} clearcoat={0.34} bumpMap={tissueBump} bumpScale={0.016} />
           </mesh>
           {/* Convoluted Cortical Gyri Loops */}
           {[
-            { pos: [0, 0.14, 0.14], rot: [0.3, 0.2, 0.2], r: 0.17 },
-            { pos: [0, 0.18, -0.02], rot: [0.1, -0.3, 0], r: 0.19 },
-            { pos: [0, 0.12, -0.18], rot: [-0.3, 0.25, -0.2], r: 0.16 },
-            { pos: [hx > 0 ? 0.08 : -0.08, 0.02, 0.05], rot: [0.4, 0.6, 0.4], r: 0.18 }
+            { pos: [0, 0.10, 0.10], rot: [0.3, 0.2, 0.2], r: 0.115 },
+            { pos: [0, 0.13, -0.02], rot: [0.1, -0.3, 0], r: 0.13 },
+            { pos: [0, 0.09, -0.13], rot: [-0.3, 0.25, -0.2], r: 0.11 },
+            { pos: [hx > 0 ? 0.045 : -0.045, 0.01, 0.03], rot: [0.4, 0.6, 0.4], r: 0.12 }
           ].map((g, gi) => (
             <mesh key={`gyr_${gi}`} position={g.pos} rotation={g.rot}>
-              <torusGeometry args={[g.r, 0.030, 10, 22, Math.PI * 0.92]} />
+              <torusGeometry args={[g.r, 0.022, 10, 22, Math.PI * 0.92]} />
               <meshPhysicalMaterial color="#db2777" roughness={0.35} clearcoat={0.3} />
             </mesh>
           ))}
@@ -474,14 +474,14 @@ function BrainMesh({ isSelected, isHovered, onSelect, onHover, showPathology, la
       ))}
 
       {/* Bilateral Cerebellum with Folia Ridges */}
-      {[-0.12, 0.12].map((cx, ci) => (
-        <mesh key={`cereb_${ci}`} position={[cx, -0.26, -0.17]} scale={[0.15, 0.13, 0.16]}>
+      {[-0.085, 0.085].map((cx, ci) => (
+        <mesh key={`cereb_${ci}`} position={[cx, -0.20, -0.13]} scale={[0.105, 0.095, 0.12]}>
           <sphereGeometry args={[1, 20, 20]} />
           <meshPhysicalMaterial color="#be185d" roughness={0.44} clearcoat={0.22} bumpMap={tissueBump} bumpScale={0.022} />
         </mesh>
       ))}
       {/* Pons & Brainstem */}
-      <mesh position={[0, -0.31, -0.04]} scale={[0.095, 0.09, 0.095]}>
+      <mesh position={[0, -0.25, -0.03]} scale={[0.075, 0.075, 0.075]}>
         <sphereGeometry args={[1, 18, 18]} />
         <meshPhysicalMaterial color="#9d174d" roughness={0.38} clearcoat={0.25} />
       </mesh>
@@ -1145,13 +1145,15 @@ function SkeletalMesh({ visible = true, isSelected, showPathology, onSelect, onS
         ySternum: rb.y - rb.droop + 0.04
       })),
       mandibleCurve: new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.155, 0.11, -0.10),
-        new THREE.Vector3(-0.145, -0.02, -0.02),
+        new THREE.Vector3(-0.20, 0.22, -0.14),
+        new THREE.Vector3(-0.17, 0.06, -0.07),
+        new THREE.Vector3(-0.14, -0.03, -0.01),
         new THREE.Vector3(-0.085, -0.075, 0.08),
         new THREE.Vector3(0, -0.088, 0.125),
         new THREE.Vector3(0.085, -0.075, 0.08),
-        new THREE.Vector3(0.145, -0.02, -0.02),
-        new THREE.Vector3(0.155, 0.11, -0.10)
+        new THREE.Vector3(0.14, -0.03, -0.01),
+        new THREE.Vector3(0.17, 0.06, -0.07),
+        new THREE.Vector3(0.20, 0.22, -0.14)
       ]),
       zygomaticLeft: new THREE.CatmullRomCurve3([
         new THREE.Vector3(-0.12, 0.02, 0.27),
@@ -1262,19 +1264,19 @@ function SkeletalMesh({ visible = true, isSelected, showPathology, onSelect, onS
           />
         </mesh>
         {isTargetPart('skull') && (
-          <BoneFractureMarker position={[0.2, 0.12, 0.32]} label="Cranial / Facial Bone Fracture" />
+          <BoneFractureMarker position={[0.24, 0.18, 0.06]} label="Cranial / Skull Fracture" />
         )}
 
         {/* Supraorbital Brow Arch & Glabella */}
         <mesh position={[0, 0.09, 0.29]} rotation={[0, 0, Math.PI / 2]} scale={[0.036, 0.14, 0.052]}>
           <capsuleGeometry args={[1, 1.8, 8, 16]} />
-          <meshPhysicalMaterial color={partStyle('skull', null, boneIvory).color} map={boneAlbedoMap} roughness={boneRoughness} bumpMap={boneBumpMap} bumpScale={0.01} />
+          <meshPhysicalMaterial color={partStyle('skull', null, boneIvory).color} map={boneAlbedoMap} roughness={boneRoughness} bumpMap={boneBumpMap} bumpScale={0.01} emissive={partStyle('skull').emissive} emissiveIntensity={partStyle('skull').emissiveIntensity * 0.75} />
         </mesh>
 
         {/* Integrated Facial Plate & Recessed Orbital Sockets */}
         <mesh position={[0, -0.03, 0.21]} scale={[0.22, 0.15, 0.14]}>
           <sphereGeometry args={[1, 24, 20]} />
-          <meshPhysicalMaterial color={partStyle('skull', null, detailBone).color} roughness={boneRoughness} />
+          <meshPhysicalMaterial color={partStyle('skull', null, detailBone).color} roughness={boneRoughness} emissive={partStyle('skull').emissive} emissiveIntensity={partStyle('skull').emissiveIntensity * 0.75} />
         </mesh>
         {[-0.105, 0.105].map((x, i) => (
           <group key={i} position={[x, 0.02, 0.275]} rotation={[0.06, x > 0 ? 0.14 : -0.14, 0]}>
@@ -2747,7 +2749,7 @@ export default function Anatomy3DCanvas({
           <div className="mt-3 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[10px] text-slate-400 uppercase font-semibold">{tr('Suggested Doctor', 'सुझाए गए डॉक्टर', 'शिफारस डॉक्टर')}</p>
-              <p className="text-xs font-bold text-sky-400 truncate">{pathologyData.specialist_recommended || tr('General Physician', 'सामान्य चिकित्सक', 'फिजिशियन')}</p>
+              <p className="text-xs font-bold text-sky-400 leading-snug">{pathologyData.specialist_recommended || tr('General Physician', 'सामान्य चिकित्सक', 'फिजिशियन')}</p>
             </div>
             <button
               type="button"

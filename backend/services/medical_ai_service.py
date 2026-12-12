@@ -453,6 +453,47 @@ def analyze_xray(
             bone_part = visual_bone_part.strip().lower()
             bone_name = bone_part_labels[bone_part]
 
+        bone_part_hi_mr = {
+            'thumb': ('अंगूठे (1st Metacarpal / Phalanx)', 'अंगठ्याच्या हाडाचे (1st Metacarpal)'),
+            'hand': ('हाथ व उंगलियों (Metacarpals)', 'हाताच्या व बोटांच्या हाडांचे'),
+            'forearm': ('कलाई / अग्रबाहु (Radius & Ulna)', 'मनगट व हाताच्या हाडांचे'),
+            'arm': ('ऊपरी बांह / कंधे (Humerus)', 'दंड / खांद्याच्या हाडाचे'),
+            'femur': ('जांघ की हड्डी (Femur)', 'मांडीच्या हाडाचे (Femur)'),
+            'knee': ('घुटने के जोड़ (Patella)', 'गुडघ्याच्या हाडाचे (Patella)'),
+            'lower_leg': ('निचले पैर (Tibia / Fibula)', 'नडगीच्या हाडाचे (Tibia / Fibula)'),
+            'foot': ('पैर / टखने की हड्डी', 'पाऊल व घोट्याच्या हाडाचे'),
+            'spine': ('रीढ़ की हड्डी (Vertebrae)', 'पाठीच्या कण्याचे (Vertebrae)'),
+            'ribs': ('पसलियों / छाती की हड्डी', 'बरगड्यांच्या हाडांचे'),
+            'skull': ('खोपड़ी / चेहरे की हड्डी (Cranium)', 'कवटी / चेहऱ्याच्या हाडांचे (Cranium)'),
+            'general': ('संबंधित हड्डी', 'संबंधित हाडाचे'),
+        }
+        bone_hi, bone_mr = bone_part_hi_mr.get(bone_part, (bone_name, bone_name))
+
+        if bone_part == 'skull':
+            urgency_msg = 'Urgent CT head and neuro-trauma / craniofacial surgical evaluation required'
+            exp_en = 'The X-ray indicates a cranial/skull fracture line in the Cranium / Facial Bones. Urgent CT head and neurosurgical trauma evaluation are needed to rule out underlying intracranial injury.'
+            exp_hi = f'एक्स-रे में {bone_hi} में फ्रैक्चर (दरार) का संकेत है। मस्तिष्क पर किसी भी अंदरूनी दबाव की जांच के लिए तुरंत सीटी स्कैन और न्यूरो-ट्रॉमा विशेषज्ञ से मूल्यांकन आवश्यक है।'
+            exp_mr = f'एक्स-रे मध्ये {bone_mr} फ्रॅक्चर (तडा) झाल्याचे स्पष्ट दिसत आहे. मेंदूवर कोणताही अंतर्गत परिणाम होऊ नये म्हणून तात्काळ सीटी स्कॅन व न्यूरो-ट्रॉमा तज्ज्ञांची तपासणी गरजेची आहे.'
+            spec_title = 'Neurosurgeon / Orthopedic Craniofacial Trauma Surgeon'
+            spec_qual = 'MBBS + MS (Orthopaedics / Neuro-Trauma) or MCh (Neurosurgery)'
+            spec_reason = 'Urgent cranial imaging (CT Head), neurological monitoring, and craniofacial trauma stabilization within 24 hours.'
+        elif bone_part in ('ribs', 'spine'):
+            urgency_msg = 'Urgent spinal / thoracic orthopedic stabilization and imaging correlation required'
+            exp_en = f'The X-ray indicates a fracture line in the {bone_name}. Prompt specialist immobilization and imaging review are needed to prevent secondary nerve or thoracic irritation.'
+            exp_hi = f'एक्स-रे में {bone_hi} में फ्रैक्चर का संकेत है। तंत्रिका या अंदरूनी अंगों की सुरक्षा के लिए तुरंत विशेषज्ञ जांच और स्थिरीकरण आवश्यक है।'
+            exp_mr = f'एक्स-रे मध्ये {bone_mr} फ्रॅक्चर झाल्याचे दिसत आहे. नसा व अंतर्गत अवयवांच्या सुरक्षिततेसाठी तात्काळ तज्ज्ञ डॉक्टरांची तपासणी आवश्यक आहे.'
+            spec_title = 'Orthopedic Surgeon'
+            spec_qual = 'MBBS + MS (Orthopaedics) or DNB (Orthopaedics)'
+            spec_reason = 'Urgent axial skeletal assessment, pain control, and protective bracing/stabilization.'
+        else:
+            urgency_msg = 'Urgent orthopedic evaluation and immobilization required'
+            exp_en = f'The X-ray indicates a crack or break (fracture) in the {bone_name}. The bone needs immediate stabilization to heal properly.'
+            exp_hi = f'एक्स-रे में {bone_hi} में हड्डी टूटने (फ्रैक्चर) का संकेत है। इसे तुरंत प्लास्टर या पट्टी से स्थिर करना आवश्यक है।'
+            exp_mr = f'एक्स-रे मध्ये {bone_mr} फ्रॅक्चर (तुकडा/तडा) झाल्याचे स्पष्ट दिसत असून तात्काळ ऑर्थोपेडिक उपचारांची गरज आहे.'
+            spec_title = 'Orthopedic Surgeon'
+            spec_qual = 'MBBS + MS (Orthopaedics) or DNB (Orthopaedics)'
+            spec_reason = 'Requires specialized anatomical reduction, splinting/casting, or surgical fixation to ensure correct bone alignment.'
+
         return {
             'modality': 'xray',
             'modality_display': 'Musculoskeletal X-Ray',
@@ -461,21 +502,21 @@ def analyze_xray(
             'organ_display': bone_name,
             'bone_part': bone_part,
             'severity': 'Severe',
-            'urgency': 'Urgent orthopedic evaluation and immobilization required',
+            'urgency': urgency_msg,
             'primary_finding': f'Cortical discontinuity and fracture line visualized in the {bone_name}.',
             'simple_explanation': {
-                'en': f'The X-ray indicates a crack or break (fracture) in the {bone_name}. The bone needs immediate stabilization to heal properly.',
-                'hi': f'एक्स-रे में {bone_name} में हड्डी टूटने (फ्रैक्चर) का संकेत है। इसे तुरंत प्लास्टर या पट्टी से स्थिर करना आवश्यक है।',
-                'mr': f'एक्स-रे मध्ये {bone_name} चे हाड फ्रॅक्चर (तुकडा/तडा) झाल्याचे स्पष्ट दिसत असून तात्काळ ऑर्थोपेडिक उपचारांची गरज आहे.'
+                'en': exp_en,
+                'hi': exp_hi,
+                'mr': exp_mr,
             },
             'pathological_details': [
                 {'region': bone_name, 'finding': 'Cortical discontinuity / fracture line localized', 'status': 'Abnormal'},
                 {'region': 'Adjacent Soft Tissue', 'finding': 'Localized soft tissue swelling evident', 'status': 'Abnormal'},
-                {'region': 'Adjacent Articulation', 'finding': 'Surrounding bone alignment evaluated', 'status': 'Normal'}
+                {'region': 'Adjacent Articulation', 'finding': 'Surrounding structural alignment evaluated', 'status': 'Normal'}
             ],
-            'specialist_recommended': 'Orthopedic Surgeon',
-            'specialist_qualification': 'MBBS + MS (Orthopaedics) or DNB (Orthopaedics)',
-            'specialist_reason': 'Requires specialized anatomical reduction, splinting/casting, or surgical fixation to ensure correct bone alignment.',
+            'specialist_recommended': spec_title,
+            'specialist_qualification': spec_qual,
+            'specialist_reason': spec_reason,
             'recommended_organ_3d': 'bones'
         }
 

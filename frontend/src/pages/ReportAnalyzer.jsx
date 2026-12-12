@@ -514,12 +514,25 @@ export default function ReportAnalyzer() {
     setIsSpeaking(true);
   };
 
-  // Compute overall Health Index Score (0 - 100)
+  // Compute overall Health Index Score (0 - 100) accounting for severity on imaging/clinical scans
   const calculateHealthScore = () => {
-    if (!analysisResult || !analysisResult.parameters || analysisResult.parameters.length === 0) return 85;
-    const total = analysisResult.parameters.length;
-    const abnormal = analysisResult.parameters.filter(p => p.status !== 'Normal').length;
-    const score = Math.max(30, Math.round(100 - (abnormal / total) * 55));
+    if (!analysisResult) return 85;
+    const sev = (analysisResult.severity || '').toLowerCase();
+    const params = analysisResult.parameters || [];
+    if (params.length === 0) {
+      if (sev.includes('critical')) return 32;
+      if (sev.includes('severe')) return 46;
+      if (sev.includes('moderate')) return 64;
+      if (sev.includes('mild')) return 76;
+      if (sev.includes('verification')) return 75;
+      return 92;
+    }
+    const total = params.length;
+    const abnormal = params.filter(p => p.status !== 'Normal').length;
+    let score = Math.max(30, Math.round(100 - (abnormal / total) * 55));
+    if (sev.includes('critical')) score = Math.min(score, 44);
+    else if (sev.includes('severe')) score = Math.min(score, 58);
+    else if (sev.includes('moderate')) score = Math.min(score, 74);
     return score;
   };
 
@@ -1483,10 +1496,17 @@ export default function ReportAnalyzer() {
 
                 {/* Multilingual Plain-Language Explanation */}
                 <div className="md:col-span-8 space-y-3.5">
-                  <div className="flex items-center justify-between">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-full">
-                      <Sparkles className="w-3.5 h-3.5 text-teal-600" />
-                      <span>{language === 'mr' ? 'आरोग्य अहवाल सारांश' : language === 'hi' ? 'स्वास्थ्य सारांश' : 'Executive Clinical Summary'}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-800 bg-teal-50 px-2.5 py-1 rounded-full">
+                        <Sparkles className="w-3.5 h-3.5 text-teal-600" />
+                        <span>{language === 'mr' ? 'आरोग्य अहवाल सारांश' : language === 'hi' ? 'स्वास्थ्य सारांश' : 'Executive Clinical Summary'}</span>
+                      </div>
+                      {(analysisResult.modality_display || analysisResult.modality) && (
+                        <span className="text-[11px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                          {translateTerm(analysisResult.modality_display || analysisResult.modality, language)}
+                        </span>
+                      )}
                     </div>
 
                     <button
@@ -1713,7 +1733,9 @@ export default function ReportAnalyzer() {
               )}
             </div>
 
-            {/* Biomarker Category Filter Tabs */}
+            {/* Biomarker Category Filter Tabs & Intervals (only when numeric lab markers exist) */}
+            {analysisResult.parameters && analysisResult.parameters.length > 0 && (
+              <>
             <div className="flex flex-wrap items-center gap-1.5 bg-white p-2.5 rounded-2xl border border-slate-200 shadow-xs">
               {[
                 { id: 'all', label: tr('All Biomarkers', 'सभी घटक', 'सर्व घटक') },
@@ -1864,6 +1886,8 @@ export default function ReportAnalyzer() {
                 })}
               </div>
             </div>
+              </>
+            )}
 
             {/* COMPREHENSIVE CLINICAL GUIDANCE SUITE (NOT A ONE-LINE SUMMARY) */}
             {(() => {
@@ -2212,6 +2236,13 @@ export default function ReportAnalyzer() {
                                 {comp.doctor_questions.map((q, idx) => (
                                   <li key={idx} className="leading-relaxed">{q}</li>
                                 ))}
+                              </ul>
+                            ) : analysisResult?.modality && analysisResult.modality !== 'blood_test' ? (
+                              <ul className="space-y-1.5 text-xs text-slate-700 font-medium list-disc list-inside">
+                                <li>{tr('What specific anatomical region is affected and how severe is the finding?', 'प्रभावित शारीरिक भाग की गंभीरता कितनी है?', 'प्रभावित अवयवाची तीव्रता किती आहे?')}</li>
+                                <li>{tr('Do I need urgent confirmatory imaging (such as CT or MRI) or specialist referral?', 'क्या मुझे तुरंत सीटी/एमआरआई या विशेषज्ञ जांच की आवश्यकता है?', 'मला तात्काळ सीटी/एमआरआय किंवा तज्ज्ञांच्या सल्ल्याची गरज आहे का?')}</li>
+                                <li>{tr('What immobilization, rest, or immediate precautions should I follow safely?', 'मुझे कौन-सी सावधानियां और आराम का पालन करना चाहिए?', 'मी कोणती काळजी व विश्रांती घ्यावी?')}</li>
+                                <li>{tr('When should follow-up imaging be scheduled to monitor healing?', 'सुधार देखने के लिए अगली जांच कब करवानी होगी?', 'तपासणीतील सुधारणा पाहण्यासाठी पुढील स्कॅन केव्हा करावा?')}</li>
                               </ul>
                             ) : (
                               <ul className="space-y-1.5 text-xs text-slate-700 font-medium list-disc list-inside">

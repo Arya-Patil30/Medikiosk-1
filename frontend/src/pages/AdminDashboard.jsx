@@ -42,7 +42,8 @@ export default function AdminDashboard() {
   const [loadMode, setLoadMode] = useState('scenario'); // 'scenario', 'file', 'text'
   const [selectedScenario, setSelectedScenario] = useState('blood_diabetic_panel');
   const [uploadTitle, setUploadTitle] = useState('');
-  const [uploadModality, setUploadModality] = useState('blood_test');
+  const [uploadModality, setUploadModality] = useState('');
+  const [uploadBonePart, setUploadBonePart] = useState('');
   const [uploadFile, setUploadFile] = useState(null);
   const [manualText, setManualText] = useState('');
   const [isSubmittingData, setIsSubmittingData] = useState(false);
@@ -277,9 +278,15 @@ export default function AdminDashboard() {
         }
       } else {
         const formData = new FormData();
+        const resolvedTitle = uploadTitle.trim() || (loadMode === 'file' && uploadFile ? uploadFile.name.replace(/\.[^/.]+$/, '') : 'Medical Investigation Report');
         formData.append('patient_id', targetPatientId);
-        formData.append('title', uploadTitle || 'Medical Investigation Report');
-        formData.append('modality', uploadModality);
+        formData.append('title', resolvedTitle);
+        if (uploadModality) {
+          formData.append('modality', uploadModality);
+        }
+        if (uploadBonePart) {
+          formData.append('bone_part', uploadBonePart);
+        }
         if (loadMode === 'file' && uploadFile) {
           formData.append('file', uploadFile);
         } else if (loadMode === 'text') {
@@ -302,6 +309,7 @@ export default function AdminDashboard() {
           setUploadFile(null);
           setManualText('');
           setUploadTitle('');
+          setUploadBonePart('');
           loadDashboardData();
         } else {
           setDataLoadResult({ success: false, message: json.error || 'Upload failed' });
@@ -818,12 +826,22 @@ export default function AdminDashboard() {
                   ) : (
                     <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                   )}
-                  <div className="space-y-1">
+                  <div className="space-y-1 flex-1">
                     <p className="font-bold">{dataLoadResult.message}</p>
                     {dataLoadResult.report && (
-                      <p className="text-[11px] text-emerald-800">
-                        Saved: #{dataLoadResult.report.id} - {dataLoadResult.report.title} ({dataLoadResult.report.modality}, Severity: {dataLoadResult.report.severity})
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-emerald-800 pt-1">
+                        <span>
+                          {tr('Saved:', 'सहेजा गया:', 'जतन केले:')} #{dataLoadResult.report.id} &bull; {translateTerm(dataLoadResult.report.condition_name || dataLoadResult.report.title, language)} ({dataLoadResult.report.modality?.toUpperCase()}, {tr('Severity', 'गंभीरता', 'तीव्रता')}: {translateTerm(dataLoadResult.report.severity, language)})
+                        </span>
+                        <Link
+                          to={`/analysis/${dataLoadResult.report.id}`}
+                          state={{ report: dataLoadResult.report }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 text-white font-bold hover:bg-emerald-800 transition-colors"
+                        >
+                          <Eye className="w-3 h-3" />
+                          <span>{tr('Inspect in 3D', '3D में देखें', '3D मध्ये पहा')}</span>
+                        </Link>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -938,32 +956,55 @@ export default function AdminDashboard() {
                 {loadMode === 'file' && (
                   <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
                     <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">{tr('Report Title', 'रिपोर्ट शीर्षक', 'अहवालाचे शीर्षक')}</label>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">{tr('Report Title (Optional)', 'रिपोर्ट शीर्षक (वैकल्पिक)', 'अहवालाचे शीर्षक (ऐच्छिक)')}</label>
                       <input
                         type="text"
-                        placeholder="e.g. Fasting Lipid Profile & Renal Screen"
+                        placeholder="e.g. Skull / Hand X-Ray or Lipid Profile (defaults to file name)"
                         value={uploadTitle}
                         onChange={(e) => setUploadTitle(e.target.value)}
                         className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
-                        required={loadMode === 'file'}
                       />
                     </div>
 
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">{tr('Diagnostic Modality', 'जांच प्रकार', 'तपासणी प्रकार')}</label>
-                      <select
-                        value={uploadModality}
-                        onChange={(e) => setUploadModality(e.target.value)}
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
-                      >
-                        <option value="">{tr('Auto-Detect (Smart AI)', 'स्वचालित पहचान (Smart AI)', 'स्वयंचलित ओळख (Smart AI)')}</option>
-                        <option value="blood_test">{tr('Blood Test / Biochemistry', 'रक्त जांच / पैथोलॉजी', 'रक्त तपासणी / पॅथॉलॉजी')}</option>
-                        <option value="ecg">{tr('Electrocardiogram (ECG)', 'ईसीजी (ECG)', 'ईसीजी (ECG)')}</option>
-                        <option value="xray">{tr('Digital X-Ray', 'डिजिटल एक्स-रे (X-Ray)', 'डिजिटल एक्स-रे (X-Ray)')}</option>
-                        <option value="mri">{tr('Magnetic Resonance Imaging (MRI)', 'एमआरआई (MRI)', 'एमआरआय (MRI)')}</option>
-                        <option value="ct_scan">{tr('Computed Tomography (CT)', 'सीटी (CT) स्कैन', 'सीटी (CT) स्कॅन')}</option>
-                        <option value="ultrasound">{tr('Ultrasound (USG)', 'अल्ट्रासाउंड (USG)', 'सोनोग्राफी (USG)')}</option>
-                      </select>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-xs font-bold text-slate-700 block mb-1">{tr('Diagnostic Modality', 'जांच प्रकार', 'तपासणी प्रकार')}</label>
+                        <select
+                          value={uploadModality}
+                          onChange={(e) => setUploadModality(e.target.value)}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+                        >
+                          <option value="">{tr('Auto-Detect (Smart AI)', 'स्वचालित पहचान (Smart AI)', 'स्वयंचलित ओळख (Smart AI)')}</option>
+                          <option value="blood_test">{tr('Blood Test / Biochemistry', 'रक्त जांच / पैथोलॉजी', 'रक्त तपासणी / पॅथॉलॉजी')}</option>
+                          <option value="ecg">{tr('Electrocardiogram (ECG)', 'ईसीजी (ECG)', 'ईसीजी (ECG)')}</option>
+                          <option value="xray">{tr('Digital X-Ray', 'डिजिटल एक्स-रे (X-Ray)', 'डिजिटल एक्स-रे (X-Ray)')}</option>
+                          <option value="mri">{tr('Magnetic Resonance Imaging (MRI)', 'एमआरआई (MRI)', 'एमआरआय (MRI)')}</option>
+                          <option value="ct_scan">{tr('Computed Tomography (CT)', 'सीटी (CT) स्कैन', 'सीटी (CT) स्कॅन')}</option>
+                          <option value="ultrasound">{tr('Ultrasound (USG)', 'अल्ट्रासाउंड (USG)', 'सोनोग्राफी (USG)')}</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="text-xs font-bold text-slate-700 block mb-1">{tr('Bone Region (If X-Ray)', 'हड्डी का हिस्सा (यदि एक्स-रे हो)', 'हाडाचा भाग (एक्स-रे असल्यास)')}</label>
+                        <select
+                          value={uploadBonePart}
+                          onChange={(e) => setUploadBonePart(e.target.value)}
+                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+                        >
+                          <option value="">{tr('Auto-Detect Bone Site (AI)', 'स्वचालित पहचान (AI)', 'स्वयंचलित ओळख (AI)')}</option>
+                          <option value="skull">{tr('Skull / Jaw (Cranium)', 'खोपड़ी / जबड़ा', 'कवटी / जबडा')}</option>
+                          <option value="thumb">{tr('Thumb (1st Ray)', 'अंगूठा (Thumb)', 'अंगठा (Thumb)')}</option>
+                          <option value="hand">{tr('Hand / Fingers', 'हाथ / उंगलियां', 'हात / बोटे')}</option>
+                          <option value="forearm">{tr('Wrist / Forearm', 'कलाई / अग्रबाहु', 'मनगट / हात')}</option>
+                          <option value="arm">{tr('Upper Arm / Shoulder', 'ऊपरी बांह / कंधा', 'दंड / खांदा')}</option>
+                          <option value="spine">{tr('Spine (Vertebrae)', 'रीढ़ की हड्डी', 'पाठीचा कणा')}</option>
+                          <option value="ribs">{tr('Ribs / Thoracic Cage', 'पसलियां / छाती', 'बरगड्या / छाती')}</option>
+                          <option value="femur">{tr('Femur / Thigh / Hip', 'जांघ / कूल्हा', 'मांडी / कंबर')}</option>
+                          <option value="knee">{tr('Knee (Patella)', 'घुटना', 'गुडघा')}</option>
+                          <option value="lower_leg">{tr('Lower Leg (Tibia / Fibula)', 'निचला पैर', 'नडगी / पाय')}</option>
+                          <option value="foot">{tr('Foot / Ankle', 'पैर / टखना', 'पाऊल / घोटा')}</option>
+                        </select>
+                      </div>
                     </div>
 
                     <div>
@@ -971,7 +1012,13 @@ export default function AdminDashboard() {
                       <input
                         type="file"
                         accept=".pdf,.png,.jpg,.jpeg,.webp"
-                        onChange={(e) => setUploadFile(e.target.files[0])}
+                        onChange={(e) => {
+                          const f = e.target.files[0];
+                          setUploadFile(f || null);
+                          if (f && !uploadTitle) {
+                            setUploadTitle(f.name.replace(/\.[^/.]+$/, ''));
+                          }
+                        }}
                         className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-100 file:text-purple-800 hover:file:bg-purple-200"
                         required={loadMode === 'file'}
                       />
@@ -1567,14 +1614,24 @@ export default function AdminDashboard() {
                     {patientHistory?.reports && patientHistory.reports.length > 0 ? (
                       <div className="space-y-2">
                         {patientHistory.reports.map((rep) => (
-                          <div key={rep.id} className="border border-slate-200 rounded-xl p-3 bg-white space-y-1 text-xs">
-                            <div className="flex items-center justify-between">
+                          <div key={rep.id} className="border border-slate-200 rounded-xl p-3 bg-white space-y-1.5 text-xs">
+                            <div className="flex items-center justify-between gap-2">
                               <span className="font-bold text-slate-900">{translateTerm(rep.title, language)}</span>
                               <UrgencyBadge level={rep.severity} size="sm" />
                             </div>
-                            <p className="text-slate-600">
-                              {tr('Modality:', 'प्रकार:', 'प्रकार:')} <span className="font-semibold uppercase">{rep.modality}</span> &bull; {tr('Condition:', 'स्थिति:', 'आजार:')} {translateTerm(rep.condition_name, language)}
-                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-slate-600">
+                                {tr('Modality:', 'प्रकार:', 'प्रकार:')} <span className="font-semibold uppercase">{rep.modality}</span> &bull; {tr('Condition:', 'स्थिति:', 'आजार:')} {translateTerm(rep.condition_name, language)}
+                              </p>
+                              <Link
+                                to={`/analysis/${rep.id}`}
+                                state={{ report: rep }}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-50 text-purple-700 font-bold hover:bg-purple-100 border border-purple-200"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>{tr('Inspect 3D', '3D देखें', '3D पहा')}</span>
+                              </Link>
+                            </div>
                           </div>
                         ))}
                       </div>
