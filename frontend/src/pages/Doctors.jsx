@@ -231,7 +231,7 @@ export default function Doctors() {
                 onChange={(e) => setSelectedSpecialization(e.target.value)}
                 className="w-full py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-800"
               >
-                <option value="">All Specializations (सर्व तज्ज्ञ)</option>
+                <option value="">{tr('All Specializations', 'सभी विशेषज्ञ', 'सर्व तज्ज्ञ')}</option>
                 {specializations.map(spec => (
                   <option key={spec.id} value={spec.id}>
                     {language === 'mr' ? spec.name_mr : language === 'hi' ? spec.name_hi : spec.name}
@@ -247,10 +247,10 @@ export default function Doctors() {
                 onChange={(e) => setLocationFilter(e.target.value)}
                 className="w-full py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 text-slate-800"
               >
-                <option value="">All Regions (तासगाव, बुधगाव, सांगली)</option>
-                <option value="Tasgaon">Tasgaon (तासगाव)</option>
-                <option value="Budhgaon">Budhgaon (बुधगाव)</option>
-                <option value="Sangli">Sangli (सांगली)</option>
+                <option value="">{tr('All Regions (Tasgaon, Budhgaon, Sangli)', 'सभी क्षेत्र (तासगांव, बुधगांव, सांगली)', 'सर्व परिसर (तासगाव, बुधगाव, सांगली)')}</option>
+                <option value="Tasgaon">{tr('Tasgaon', 'तासगांव', 'तासगाव')}</option>
+                <option value="Budhgaon">{tr('Budhgaon', 'बुधगांव', 'बुधगाव')}</option>
+                <option value="Sangli">{tr('Sangli', 'सांगली', 'सांगली')}</option>
               </select>
             </div>
           </form>
@@ -376,12 +376,12 @@ export default function Doctors() {
         {/* Doctors Directory: Card Grid vs Interactive Map Location View */}
         {loading ? (
           <div className="p-12 text-center text-slate-500 text-sm">
-            Searching available doctors in Sangli, Tasgaon & Budhgaon...
+            {tr('Searching available doctors in Sangli, Tasgaon & Budhgaon...', 'सांगली, तासगांव और बुधगांव में उपलब्ध डॉक्टर खोजे जा रहे हैं...', 'सांगली, तासगाव आणि बुधगावमधील उपलब्ध डॉक्टर शोधत आहोत...')}
           </div>
         ) : doctors.length === 0 ? (
           <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 text-slate-500 space-y-2">
-            <p className="font-bold text-base text-slate-700">No doctors found matching criteria.</p>
-            <p className="text-xs">Try clearing the filters or searching for general medicine.</p>
+            <p className="font-bold text-base text-slate-700">{tr('No doctors found matching criteria.', 'चुने गए फ़िल्टर के अनुसार कोई डॉक्टर नहीं मिला।', 'निवडलेल्या निकषांनुसार कोणतेही डॉक्टर आढळले नाहीत.')}</p>
+            <p className="text-xs">{tr('Try clearing the filters or searching for general medicine.', 'कृपया फ़िल्टर हटाकर या सामान्य चिकित्सा चुनकर खोजें।', 'कृपया फिल्टर काढून किंवा सर्वसाधारण तपासणी शोधून पहा.')}</p>
             <button
               onClick={() => {
                 setSelectedSpecialization('');
@@ -390,7 +390,7 @@ export default function Doctors() {
               }}
               className="mt-3 px-4 py-2 bg-sky-50 text-sky-700 rounded-xl text-xs font-bold"
             >
-              Reset Filters
+              {tr('Reset Filters', 'फ़िल्टर रीसेट करें', 'फिल्टर रीसेट करा')}
             </button>
           </div>
         ) : viewMode === 'map' ? (
@@ -404,20 +404,24 @@ export default function Doctors() {
                 <div>
                   <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
                     <Compass className="w-5 h-5 text-sky-600" />
-                    <span>Regional Triage Map: Tasgaon &bull; Budhgaon &bull; Sangli</span>
+                    <span>{tr('Regional Triage Map: Tasgaon • Budhgaon • Sangli', 'क्षेत्रीय स्वास्थ्य मानचित्र: तासगांव • बुधगांव • सांगली', 'प्रादेशिक आरोग्य नकाशा: तासगाव • बुधगाव • सांगली')}</span>
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Geographic distribution of specialist clinics, primary health centers, and emergency trauma facilities.
+                    {tr(
+                      'Geographic distribution of specialist clinics, primary health centers, and emergency trauma facilities.',
+                      'विशेषज्ञ क्लिनिक, प्राथमिक स्वास्थ्य केंद्र और आपातकालीन ट्रॉमा अस्पतालों का क्षेत्रीय मानचित्र।',
+                      'तज्ज्ञ क्लिनिक, प्राथमिक आरोग्य केंद्रे आणि आपत्कालीन रुग्णालयांचे भौगोलिक वितरण.'
+                    )}
                   </p>
                 </div>
 
                 {/* Hub Selection Buttons */}
                 <div className="flex flex-wrap items-center gap-1.5">
                   {[
-                    { id: 'all', label: 'All Triangle', coords: '16.92, 74.60' },
-                    { id: 'Tasgaon', label: 'Tasgaon Hub (17.03° N)', coords: '17.0342, 74.6028' },
-                    { id: 'Budhgaon', label: 'Budhgaon Hub (16.88° N)', coords: '16.8835, 74.6291' },
-                    { id: 'Sangli', label: 'Sangli Hub (16.85° N)', coords: '16.8524, 74.5815' }
+                    { id: 'all', label: tr('All Triangle', 'सभी क्षेत्र', 'सर्व केंद्र') },
+                    { id: 'Tasgaon', label: tr('Tasgaon Hub', 'तासगांव केंद्र', 'तासगाव केंद्र') },
+                    { id: 'Budhgaon', label: tr('Budhgaon Hub', 'बुधगांव केंद्र', 'बुधगाव केंद्र') },
+                    { id: 'Sangli', label: tr('Sangli Hub', 'सांगली केंद्र', 'सांगली केंद्र') }
                   ].map(hub => (
                     <button
                       key={hub.id}
@@ -438,23 +442,23 @@ export default function Doctors() {
               {/* Transit Distance Matrix */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3 rounded-2xl bg-sky-50 border border-sky-100 text-xs text-sky-900 flex items-center justify-between">
-                  <span className="font-bold">Sangli &harr; Budhgaon</span>
-                  <span className="font-black px-2 py-0.5 bg-sky-200/80 rounded-lg">~8.5 km (12 min)</span>
+                  <span className="font-bold">{tr('Sangli ↔ Budhgaon', 'सांगली ↔ बुधगांव', 'सांगली ↔ बुधगाव')}</span>
+                  <span className="font-black px-2 py-0.5 bg-sky-200/80 rounded-lg">{tr('~8.5 km (12 min)', '~8.5 किमी (12 मिनट)', '~८.५ किमी (१२ मिनिटे)')}</span>
                 </div>
                 <div className="p-3 rounded-2xl bg-amber-50 border border-amber-100 text-xs text-amber-900 flex items-center justify-between">
-                  <span className="font-bold">Sangli &harr; Tasgaon</span>
-                  <span className="font-black px-2 py-0.5 bg-amber-200/80 rounded-lg">~23.5 km (28 min)</span>
+                  <span className="font-bold">{tr('Sangli ↔ Tasgaon', 'सांगली ↔ तासगांव', 'सांगली ↔ तासगाव')}</span>
+                  <span className="font-black px-2 py-0.5 bg-amber-200/80 rounded-lg">{tr('~23.5 km (28 min)', '~23.5 किमी (28 मिनट)', '~२३.५ किमी (२८ मिनिटे)')}</span>
                 </div>
                 <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-100 text-xs text-emerald-900 flex items-center justify-between">
-                  <span className="font-bold">Budhgaon &harr; Tasgaon</span>
-                  <span className="font-black px-2 py-0.5 bg-emerald-200/80 rounded-lg">~17.2 km (20 min)</span>
+                  <span className="font-bold">{tr('Budhgaon ↔ Tasgaon', 'बुधगांव ↔ तासगांव', 'बुधगाव ↔ तासगाव')}</span>
+                  <span className="font-black px-2 py-0.5 bg-emerald-200/80 rounded-lg">{tr('~17.2 km (20 min)', '~17.2 किमी (20 मिनट)', '~१७.२ किमी (२० मिनिटे)')}</span>
                 </div>
               </div>
 
               {/* Interactive OpenStreetMap Viewport */}
               <div className="relative rounded-2xl overflow-hidden border border-slate-200 h-84 sm:h-96 w-full shadow-inner bg-slate-100">
                 <iframe
-                  title="Tasgaon-Budhgaon-Sangli Healthcare Map"
+                  title={tr('Tasgaon-Budhgaon-Sangli Healthcare Map', 'तासगांव-बुधगांव-सांगली स्वास्थ्य मानचित्र', 'तासगाव-बुधगाव-सांगली आरोग्य नकाशा')}
                   className="w-full h-full border-0"
                   src={`https://www.openstreetmap.org/export/embed.html?bbox=74.50%2C16.80%2C74.68%2C17.08&layer=mapnik&marker=${
                     selectedMapHub === 'Tasgaon' ? '17.0342%2C74.6028' :
@@ -466,23 +470,23 @@ export default function Doctors() {
                 
                 {/* Floating Map Legend Overlay */}
                 <div className="absolute top-3 left-3 bg-slate-900/90 backdrop-blur-md text-white p-3 rounded-2xl border border-slate-700/80 shadow-lg text-xs space-y-1.5 max-w-xs pointer-events-auto">
-                  <p className="font-black text-sky-400 uppercase text-[10px] tracking-wider">Sangli District Triage Triangle</p>
+                  <p className="font-black text-sky-400 uppercase text-[10px] tracking-wider">{tr('Sangli District Triage Triangle', 'सांगली जिला स्वास्थ्य त्रिकोण', 'सांगली जिल्हा आरोग्य केंद्रे')}</p>
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-                    <span className="text-slate-200 font-semibold">Tasgaon: Sub-District Hospitals & Clinics</span>
+                    <span className="text-slate-200 font-semibold">{tr('Tasgaon: Sub-District Hospitals & Clinics', 'तासगांव: उप-जिला अस्पताल व क्लिनिक', 'तासगाव: उपजिल्हा रुग्णालये व क्लिनिक')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-                    <span className="text-slate-200 font-semibold">Budhgaon: PHC & Rural Family Health</span>
+                    <span className="text-slate-200 font-semibold">{tr('Budhgaon: PHC & Rural Family Health', 'बुधगांव: प्राथमिक स्वास्थ्य केंद्र', 'बुधगाव: प्राथमिक आरोग्य केंद्र व दवाखाने')}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
-                    <span className="text-slate-200 font-semibold">Sangli: Civil Hospital & Apex Super-Specialists</span>
+                    <span className="text-slate-200 font-semibold">{tr('Sangli: Civil Hospital & Apex Super-Specialists', 'सांगली: सिविल अस्पताल व सुपर-स्पेशलिस्ट', 'सांगली: सिव्हिल हॉस्पिटल व सुपर-स्पेशालिस्ट')}</span>
                   </div>
                 </div>
 
                 <div className="absolute bottom-3 right-3 bg-white/95 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-300 text-[11px] font-bold text-slate-700 shadow-md">
-                  Active Doctors in View: {doctors.filter(d => selectedMapHub === 'all' || d.location?.toLowerCase().includes(selectedMapHub.toLowerCase())).length}
+                  {tr('Active Doctors in View:', 'दिखाए गए सक्रिय डॉक्टर:', 'नकाशातील सक्रिय डॉक्टर:')} {doctors.filter(d => selectedMapHub === 'all' || d.location?.toLowerCase().includes(selectedMapHub.toLowerCase())).length}
                 </div>
               </div>
             </div>
@@ -493,8 +497,8 @@ export default function Doctors() {
                 <MapPin className="w-4 h-4 text-sky-600" />
                 <span>
                   {selectedMapHub === 'all'
-                    ? 'All Verified Doctors in Tasgaon, Budhgaon & Sangli'
-                    : `Doctors Located in ${selectedMapHub} Hub`}
+                    ? tr('All Verified Doctors in Tasgaon, Budhgaon & Sangli', 'तासगांव, बुधगांव और सांगली के सभी सत्यापित डॉक्टर', 'तासगाव, बुधगाव आणि सांगलीमधील सर्व प्रमाणित डॉक्टर')
+                    : `${tr('Doctors Located in', 'इस क्षेत्र के डॉक्टर:', 'येथील डॉक्टर:')} ${translateTerm(selectedMapHub, language)}`}
                 </span>
               </h4>
 
@@ -598,7 +602,7 @@ export default function Doctors() {
                       <div className="mb-2">
                         <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-200">
                           <Sparkles className="w-3 h-3 text-amber-600" />
-                          <span>{doc.priority_badge}</span>
+                          <span>{translateTerm(doc.priority_badge, language)}</span>
                         </span>
                       </div>
                     )}
@@ -670,7 +674,7 @@ export default function Doctors() {
                         className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold transition-all border border-sky-200"
                       >
                         <Navigation className="w-3.5 h-3.5 text-sky-600" />
-                        <span>Directions</span>
+                        <span>{tr('Directions', 'रास्ता देखें', 'दिशा पहा')}</span>
                         <ExternalLink className="w-3 h-3 text-sky-400" />
                       </a>
                     </div>

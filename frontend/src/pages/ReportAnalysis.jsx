@@ -127,8 +127,8 @@ export default function ReportAnalysis() {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-md text-center max-w-sm w-full space-y-4">
           <RefreshCw className="w-10 h-10 text-sky-600 animate-spin mx-auto" />
-          <h3 className="font-bold text-slate-800">Generating Clinical Analysis...</h3>
-          <p className="text-xs text-slate-500">Evaluating observations, organ impact, and severity grading.</p>
+          <h3 className="font-bold text-slate-800">{tr('Generating Clinical Analysis...', 'क्लिनिकल विश्लेषण तैयार हो रहा है...', 'वैद्यकीय विश्लेषण तयार होत आहे...')}</h3>
+          <p className="text-xs text-slate-500">{tr('Evaluating observations, organ impact, and severity grading.', 'निष्कर्ष, प्रभावित अंग और गंभीरता का आकलन किया जा रहा है।', 'निरीक्षणे, प्रभावित अवयव व तीव्रतेचे मूल्यांकन सुरू आहे.')}</p>
         </div>
       </div>
     );
@@ -139,13 +139,13 @@ export default function ReportAnalysis() {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-md text-center max-w-md w-full space-y-4">
           <AlertCircle className="w-12 h-12 text-amber-500 mx-auto" />
-          <h2 className="text-lg font-bold text-slate-800">No Report Selected</h2>
-          <p className="text-xs text-slate-500">Please upload a medical report or choose from the demo scenarios.</p>
+          <h2 className="text-lg font-bold text-slate-800">{tr('No Report Selected', 'कोई रिपोर्ट चयनित नहीं है', 'कोणताही अहवाल निवडलेला नाही')}</h2>
+          <p className="text-xs text-slate-500">{tr('Please upload a medical report or choose from the demo scenarios.', 'कृपया मेडिकल रिपोर्ट अपलोड करें या डेमो केस चुनें।', 'कृपया वैद्यकीय अहवाल अपलोड करा किंवा नमुना निवडा.')}</p>
           <Link
             to="/upload"
             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-sky-600 text-white font-bold text-xs"
           >
-            <span>Go to Upload Report</span>
+            <span>{tr('Go to Upload Report', 'रिपोर्ट अपलोड पर जाएं', 'अहवाल अपलोडकडे जा')}</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
@@ -223,7 +223,7 @@ export default function ReportAnalysis() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all shadow-2xs"
           >
             <ArrowLeft className="w-4 h-4 text-slate-500" />
-            <span>Upload Another Report</span>
+            <span>{tr('Upload Another Report', 'नई रिपोर्ट अपलोड करें', 'नवीन अहवाल अपलोड करा')}</span>
           </Link>
 
           <div className="flex items-center gap-2">
@@ -236,7 +236,7 @@ export default function ReportAnalysis() {
               } shadow-2xs`}
             >
               {isSpeaking ? <VolumeX className="w-4 h-4 text-rose-600" /> : <Volume2 className="w-4 h-4 text-sky-600" />}
-              <span>{isSpeaking ? 'Stop Audio' : 'Listen Explanation'}</span>
+              <span>{isSpeaking ? tr('Stop Audio', 'ऑडियो रोकें', 'आवाज थांबवा') : tr('Listen Explanation', 'ऑडियो में सुनें', 'आवाजात ऐका')}</span>
             </button>
 
             <button
@@ -244,7 +244,7 @@ export default function ReportAnalysis() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-all shadow-2xs"
             >
               <Printer className="w-4 h-4 text-slate-500" />
-              <span>Print Summary</span>
+              <span>{tr('Print Summary', 'सारांश प्रिंट करें', 'सारांश प्रिंट करा')}</span>
             </button>
           </div>
         </div>
@@ -286,10 +286,10 @@ export default function ReportAnalysis() {
               <div>
                 <div className="flex flex-wrap items-center gap-2 mb-1">
                   <span className={`text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${severityBadgeClass}`}>
-                    Severity: {severity}
+                    {tr('Severity:', 'गंभीरता:', 'तीव्रता:')} {severity}
                   </span>
                   <span className="text-xs font-bold text-slate-600">
-                    Modality: {modality}
+                    {tr('Modality:', 'जांच प्रकार:', 'तपासणी प्रकार:')} {modality}
                   </span>
                 </div>
                 <h1 className="text-xl sm:text-2xl font-black tracking-tight">
@@ -297,12 +297,12 @@ export default function ReportAnalysis() {
                 </h1>
                 <p className="text-xs sm:text-sm mt-0.5 opacity-90">
                   {isCritical
-                    ? '🚨 Immediate Emergency Medical Attention Required! Do not delay.'
+                    ? tr('🚨 Immediate Emergency Medical Attention Required! Do not delay.', '🚨 तुरंत आपातकालीन चिकित्सा की आवश्यकता है! देर न करें।', '🚨 तात्काळ आणीबाणी उपचारांची गरज आहे! उशीर करू नका.')
                     : isSevere
-                    ? '⚠️ Significant clinical abnormality detected. Prompt specialist consultation recommended.'
+                    ? tr('⚠️ Significant clinical abnormality detected. Prompt specialist consultation recommended.', '⚠️ गंभीर समस्या पाई गई है। शीघ्र विशेषज्ञ डॉक्टर से सलाह लें।', '⚠️ गंभीर तफावत आढळली आहे. त्वरित तज्ज्ञ डॉक्टरांचा सल्ला घ्या.')
                     : isModerate
-                    ? 'ℹ️ Moderate pathological findings detected requiring clinical correlation and management.'
-                    : 'Standard physiological evaluation completed.'}
+                    ? tr('ℹ️ Moderate pathological findings detected requiring clinical correlation and management.', 'ℹ️ मध्यम विचलन पाया गया है; डॉक्टर से परामर्श लें।', 'ℹ️ मध्यम तफावत आढळली असून डॉक्टरांच्या सल्ल्याची गरज आहे.')
+                    : tr('Standard physiological evaluation completed.', 'सामान्य शारीरिक मूल्यांकन पूर्ण हुआ।', 'सामान्य वैद्यकीय तपासणी पूर्ण झाली.')}
                 </p>
               </div>
             </div>
@@ -315,7 +315,7 @@ export default function ReportAnalysis() {
                   className="px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm flex items-center gap-2 shadow-lg shadow-rose-600/40 transition-transform hover:scale-105"
                 >
                   <Phone className="w-4 h-4" />
-                  <span>Call Ambulance (108)</span>
+                  <span>{tr('Call Ambulance (108)', 'एम्बुलेंस कॉल (108)', 'रुग्णवाहिका (१०८)')}</span>
                 </a>
               </div>
             )}
@@ -334,17 +334,17 @@ export default function ReportAnalysis() {
                 <Activity className="w-5 h-5" />
               </div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-sky-600">
-                Interactive 3D
+                {tr('Interactive 3D', 'इंटरएक्टिव 3D', 'इंटरअॅक्टिव्ह 3D')}
               </span>
               <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-sky-700 transition-colors mt-0.5">
-                Inspect ({affectedOrgan.toUpperCase()}) in 3D
+                {tr(`Inspect (${affectedOrgan.toUpperCase()}) in 3D`, `3D में जांचें (${affectedOrgan.toUpperCase()})`, `3D मध्ये पहा (${affectedOrgan.toUpperCase()})`)}
               </h3>
               <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                Rotate 360°, inspect skeletal/muscular layers, and see pathology localization.
+                {tr('Rotate 360°, inspect skeletal/muscular layers, and see pathology localization.', '360° घुमाकर हड्डी, मांसपेशियां और प्रभावित अंग देखें।', '३६०° फिरवून हाडे, स्नायू आणि प्रभावित भाग पहा.')}
               </p>
             </div>
             <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-sky-600">
-              <span>Open 3D Anatomy</span>
+              <span>{tr('Open 3D Anatomy', '3D शरीर रचना खोलें', '3D शरीर रचना उघडा')}</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
@@ -359,17 +359,17 @@ export default function ReportAnalysis() {
                 <Stethoscope className="w-5 h-5" />
               </div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-teal-600">
-                Tasgaon / Budhgaon / Sangli
+                {tr('Tasgaon / Budhgaon / Sangli', 'तासगांव / बुधगांव / सांगली', 'तासगाव / बुधगाव / सांगली')}
               </span>
               <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-teal-700 transition-colors mt-0.5">
-                Consult {specialist}
+                {tr('Consult', 'सलाह लें:', 'सल्ला घ्या:')} {specialist}
               </h3>
               <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                Browse verified specialists in Sangli District with Google Maps routes & instant booking.
+                {tr('Browse verified specialists in Sangli District with Google Maps routes & instant booking.', 'सांगली जिले के सत्यापित विशेषज्ञ, गूगल मैप्स रास्ता व तुरंत बुकिंग।', 'सांगली जिल्ह्यातील प्रमाणित डॉक्टर, नकाशा व तात्काळ बुकिंग.')}
               </p>
             </div>
             <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-teal-600">
-              <span>View Doctors</span>
+              <span>{tr('View Doctors', 'डॉक्टर देखें', 'डॉक्टर पहा')}</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
@@ -384,17 +384,17 @@ export default function ReportAnalysis() {
                 <Droplet className="w-5 h-5" />
               </div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600">
-                Blood Stock & Donors
+                {tr('Blood Stock & Donors', 'ब्लड स्टॉक व रक्तदाता', 'रक्तसाठा व रक्तदाते')}
               </span>
               <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-rose-700 transition-colors mt-0.5">
-                Blood Stock Finder
+                {tr('Blood Stock Finder', 'ब्लड स्टॉक फाइंडर', 'रक्तसाठा शोध')}
               </h3>
               <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                Check live blood banks in Tasgaon, Budhgaon, Sangli and evaluate parent ABO compatibility.
+                {tr('Check live blood banks in Tasgaon, Budhgaon, Sangli and evaluate parent ABO compatibility.', 'तासगांव, बुधगांव, सांगली में लाइव ब्लड स्टॉक और माता-पिता रक्त मिलान जांचें।', 'तासगाव, बुधगाव, सांगलीतील थेट रक्तपेढ्या व पालक सुसंगतता तपासा.')}
               </p>
             </div>
             <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-rose-600">
-              <span>Find Blood Units</span>
+              <span>{tr('Find Blood Units', 'ब्लड यूनिट खोजें', 'रक्त युनिट्स शोधा')}</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
@@ -409,17 +409,17 @@ export default function ReportAnalysis() {
                 <FileText className="w-5 h-5" />
               </div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-purple-600">
-                Medical Encyclopedia
+                {tr('Medical Encyclopedia', 'चिकित्सा ज्ञानकोश', 'वैद्यकीय माहितीकोश')}
               </span>
               <h3 className="text-sm sm:text-base font-bold text-slate-900 group-hover:text-purple-700 transition-colors mt-0.5">
-                Understand Condition
+                {tr('Understand Condition', 'रोग को समझें', 'आजार समजून घ्या')}
               </h3>
               <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                Learn symptoms, causes, lifestyle factors, and questions to ask your clinician.
+                {tr('Learn symptoms, causes, lifestyle factors, and questions to ask your clinician.', 'लक्षण, कारण, जीवनशैली व डॉक्टर से पूछने वाले प्रश्न जानें।', 'लक्षणे, कारणे, जीवनशैली व डॉक्टरांना विचारण्याचे प्रश्न पहा.')}
               </p>
             </div>
             <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-purple-600">
-              <span>Read Guide</span>
+              <span>{tr('Read Guide', 'गाइड पढ़ें', 'माहिती वाचा')}</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </div>
           </Link>
@@ -431,16 +431,16 @@ export default function ReportAnalysis() {
             <div>
               <h2 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-sky-600" />
-                <span>Patient-Friendly Findings & Explanation</span>
+                <span>{tr('Patient-Friendly Findings & Explanation', 'सरल भाषा में रिपोर्ट निष्कर्ष व व्याख्या', 'सोप्या भाषेत अहवाल निष्कर्ष व स्पष्टीकरण')}</span>
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Written in clear, simple language without unnecessary medical jargon.
+                {tr('Written in clear, simple language without unnecessary medical jargon.', 'जटिल चिकित्सा शब्दों के बिना साफ़ व सरल शब्दों में विवरण।', 'कठीण वैद्यकीय शब्दांशिवाय साध्या सोप्या भाषेत माहिती.')}
               </p>
             </div>
 
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                Language:
+                {tr('Language:', 'भाषा:', 'भाषा:')}
               </span>
               <span className="text-xs font-black px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 uppercase">
                 {language === 'mr' ? 'मराठी' : language === 'hi' ? 'हिन्दी' : 'English'}
@@ -472,12 +472,12 @@ export default function ReportAnalysis() {
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-4">
             <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
               <Layers className="w-5 h-5 text-teal-600" />
-              <span>Diagnostic Observations & Clinical Impression</span>
+              <span>{tr('Diagnostic Observations & Clinical Impression', 'जांच निष्कर्ष व क्लिनिकल सारांश', 'तपासणी निरीक्षणे व वैद्यकीय निष्कर्ष')}</span>
             </h3>
 
             {primaryFinding && (
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-800 text-xs sm:text-sm">
-                <span className="font-bold text-slate-900 block mb-1">Primary Finding:</span>
+                <span className="font-bold text-slate-900 block mb-1">{tr('Primary Finding:', 'मुख्य निष्कर्ष:', 'मुख्य निष्कर्ष:')}</span>
                 <span>{primaryFinding}</span>
               </div>
             )}
@@ -522,7 +522,7 @@ export default function ReportAnalysis() {
               <div className="p-4 rounded-2xl bg-teal-50 border border-teal-200 text-xs sm:text-sm text-teal-950 flex items-start gap-2.5">
                 <Stethoscope className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold">Specialist Evaluation Rationale ({specialistQual}): </span>
+                  <span className="font-bold">{tr('Specialist Evaluation Rationale', 'विशेषज्ञ सलाह का कारण', 'तज्ज्ञ डॉक्टरांच्या सल्ल्याचे कारण')} ({specialistQual}): </span>
                   <span>{specialistReason}</span>
                 </div>
               </div>
@@ -532,7 +532,7 @@ export default function ReportAnalysis() {
               <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200 text-xs sm:text-sm text-sky-900 flex items-start gap-2.5">
                 <Info className="w-4 h-4 text-sky-700 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold">Next Recommended Clinical Protocol: </span>
+                  <span className="font-bold">{tr('Next Recommended Clinical Protocol:', 'अगला अनुशंसित कदम:', 'पुढील शिफारस केलेली पावले:')} </span>
                   <span>{urgency}</span>
                 </div>
               </div>
@@ -547,10 +547,10 @@ export default function ReportAnalysis() {
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
                   <Activity className="w-5 h-5 text-sky-600" />
-                  <span>Biomarker Analysis & Reference Ranges ({parameters.length} Parameters)</span>
+                  <span>{tr('Biomarker Analysis & Reference Ranges', 'बायोमार्कर विश्लेषण व सामान्य सीमा', 'बायोमार्कर विश्लेषण व सामान्य मर्यादा')} ({parameters.length})</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Extracted with optical character recognition and calibrated against standard Indian ICMR reference ranges.
+                  {tr('Extracted with optical character recognition and calibrated against standard Indian ICMR reference ranges.', 'भारतीय ICMR मानक सीमाओं के अनुसार जांच मूल्य मूल्यांकन।', 'भारतीय ICMR मानक मर्यादेनुसार तपासणी मूल्यांकन.')}
                 </p>
               </div>
 
@@ -576,10 +576,10 @@ export default function ReportAnalysis() {
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500 font-bold uppercase text-[11px]">
-                    <th className="py-3 px-3">Biomarker</th>
-                    <th className="py-3 px-3">Measured Value</th>
-                    <th className="py-3 px-3">Reference Range</th>
-                    <th className="py-3 px-3">Clinical Status</th>
+                    <th className="py-3 px-3">{tr('Biomarker', 'बायोमार्कर', 'तपासणी घटक')}</th>
+                    <th className="py-3 px-3">{tr('Measured Value', 'प्राप्त मान', 'तपासणी मूल्य')}</th>
+                    <th className="py-3 px-3">{tr('Reference Range', 'सामान्य सीमा', 'सामान्य मर्यादा')}</th>
+                    <th className="py-3 px-3">{tr('Clinical Status', 'चिकित्सा स्थिति', 'स्थिती')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
@@ -626,9 +626,11 @@ export default function ReportAnalysis() {
 
         {/* Footer Medical Disclaimer */}
         <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200 text-center text-xs text-slate-500">
-          This report analysis is generated using machine vision and clinical natural language algorithms.
-          It is designed for healthcare navigation, education, and patient empowerment. Never alter or discontinue prescribed
-          medication without consulting your certified medical practitioner.
+          {tr(
+            'This report analysis is generated using machine vision and clinical natural language algorithms. It is designed for healthcare navigation, education, and patient empowerment. Never alter or discontinue prescribed medication without consulting your certified medical practitioner.',
+            'यह रिपोर्ट विश्लेषण शिक्षा और स्वास्थ्य मार्गदर्शन के लिए तैयार किया गया है। प्रमाणित डॉक्टर से सलाह लिए बिना कोई भी निर्धारित दवा बंद न करें।',
+            'हे अहवाल विश्लेषण केवळ आरोग्य मार्गदर्शन व माहितीसाठी आहे. डॉक्टरांच्या सल्ल्याशिवाय कोणतीही औषधे बदलू किंवा बंद करू नका.'
+          )}
         </div>
       </div>
     </div>

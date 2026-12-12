@@ -216,7 +216,7 @@ export default function AnatomyExplorer() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-xs font-bold mb-2">
               <Activity className="w-3.5 h-3.5 text-sky-600" />
-              <span>3D Anatomy & Clinical Twin</span>
+              <span>{tr('3D Anatomy & Clinical Twin', '3D शरीर रचना व क्लिनिकल मॉडल', '3D शरीर रचना व वैद्यकीय मॉडेल')}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
               {t('anatomy_title')}

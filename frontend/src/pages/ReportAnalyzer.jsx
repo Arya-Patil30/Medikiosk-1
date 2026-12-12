@@ -869,7 +869,7 @@ export default function ReportAnalyzer() {
                         </p>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                           <div>
-                            <label className="block text-[10px] font-bold text-slate-600">Calcium (mg/dL)</label>
+                            <label className="block text-[10px] font-bold text-slate-600">{tr('Calcium (mg/dL)', 'कैल्शियम (mg/dL)', 'कॅल्शियम (mg/dL)')}</label>
                             <input
                               type="number"
                               step="0.1"
@@ -880,7 +880,7 @@ export default function ReportAnalyzer() {
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-slate-600">Alkaline Phos. (U/L)</label>
+                            <label className="block text-[10px] font-bold text-slate-600">{tr('Alkaline Phos. (U/L)', 'अल्कलाइन फॉस्फेटेज (U/L)', 'अल्कलाइन फॉस्फेटेज (U/L)')}</label>
                             <input
                               type="number"
                               step="1"
@@ -891,7 +891,7 @@ export default function ReportAnalyzer() {
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-slate-600">Creatinine (mg/dL)</label>
+                            <label className="block text-[10px] font-bold text-slate-600">{tr('Creatinine (mg/dL)', 'क्रिएटिनिन (mg/dL)', 'क्रिएटिनिन (mg/dL)')}</label>
                             <input
                               type="number"
                               step="0.1"
@@ -902,7 +902,7 @@ export default function ReportAnalyzer() {
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-slate-600">Fasting Sugar (mg/dL)</label>
+                            <label className="block text-[10px] font-bold text-slate-600">{tr('Fasting Sugar (mg/dL)', 'फास्टिंग शुगर (mg/dL)', 'उपाशीपोटी साखर (mg/dL)')}</label>
                             <input
                               type="number"
                               step="1"
@@ -913,7 +913,7 @@ export default function ReportAnalyzer() {
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-slate-600">Hemoglobin (g/dL)</label>
+                            <label className="block text-[10px] font-bold text-slate-600">{tr('Hemoglobin (g/dL)', 'हीमोग्लोबिन (g/dL)', 'हिमोग्लोबिन (g/dL)')}</label>
                             <input
                               type="number"
                               step="0.1"
@@ -924,7 +924,7 @@ export default function ReportAnalyzer() {
                             />
                           </div>
                           <div>
-                            <label className="block text-[10px] font-bold text-slate-600">SGPT / ALT (U/L)</label>
+                            <label className="block text-[10px] font-bold text-slate-600">{tr('SGPT / ALT (U/L)', 'एसजीपीटी / ALT (U/L)', 'एसजीपीटी / ALT (U/L)')}</label>
                             <input
                               type="number"
                               step="1"
@@ -982,7 +982,7 @@ export default function ReportAnalyzer() {
             <form onSubmit={handleManualSubmit} className="space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Hemoglobin (g/dL)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">{tr('Hemoglobin (g/dL)', 'हीमोग्लोबिन (g/dL)', 'हिमोग्लोबिन (g/dL)')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -993,7 +993,7 @@ export default function ReportAnalyzer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Fasting Glucose (mg/dL)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">{tr('Fasting Glucose (mg/dL)', 'फास्टिंग ग्लूकोज (mg/dL)', 'उपाशीपोटी साखर (mg/dL)')}</label>
                   <input
                     type="number"
                     placeholder="Ref: 70 - 100"
@@ -1003,7 +1003,7 @@ export default function ReportAnalyzer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">PP Glucose (mg/dL)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">{tr('PP Glucose (mg/dL)', 'भोजन के बाद शुगर (mg/dL)', 'जेवणानंतरची साखर (mg/dL)')}</label>
                   <input
                     type="number"
                     placeholder="Ref: 80 - 140"
@@ -1013,7 +1013,7 @@ export default function ReportAnalyzer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Total Cholesterol (mg/dL)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">{tr('Total Cholesterol (mg/dL)', 'कुल कोलेस्ट्रॉल (mg/dL)', 'एकूण कोलेस्टेरॉल (mg/dL)')}</label>
                   <input
                     type="number"
                     placeholder="Ref: 125 - 200"
@@ -1023,7 +1023,7 @@ export default function ReportAnalyzer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Serum Creatinine (mg/dL)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">{tr('Serum Creatinine (mg/dL)', 'सीरम क्रिएटिनिन (mg/dL)', 'सीरम क्रिएटिनिन (mg/dL)')}</label>
                   <input
                     type="number"
                     step="0.01"
@@ -1034,7 +1034,7 @@ export default function ReportAnalyzer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Blood Urea (mg/dL)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">{tr('Blood Urea (mg/dL)', 'ब्लड यूरिया (mg/dL)', 'रक्तातील युरिया (mg/dL)')}</label>
                   <input
                     type="number"
                     placeholder="Ref: 15 - 40"
@@ -1044,7 +1044,7 @@ export default function ReportAnalyzer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">SGPT / ALT (U/L)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">{tr('SGPT / ALT (U/L)', 'एसजीपीटी / ALT (U/L)', 'एसजीपीटी / ALT (U/L)')}</label>
                   <input
                     type="number"
                     placeholder="Ref: 7 - 50"
@@ -1054,7 +1054,7 @@ export default function ReportAnalyzer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">SGOT / AST (U/L)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">{tr('SGOT / AST (U/L)', 'एसजीओटी / AST (U/L)', 'एसजीओटी / AST (U/L)')}</label>
                   <input
                     type="number"
                     placeholder="Ref: 8 - 45"
@@ -1064,7 +1064,7 @@ export default function ReportAnalyzer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Serum Calcium (mg/dL) 🦴</label>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">{tr('Serum Calcium (mg/dL) 🦴', 'सीरम कैल्शियम (mg/dL) 🦴', 'सीरम कॅल्शियम (mg/dL) 🦴')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -1075,7 +1075,7 @@ export default function ReportAnalyzer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Alkaline Phos. (ALP) (U/L) 🦴</label>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">{tr('Alkaline Phos. (ALP) (U/L) 🦴', 'अल्कलाइन फॉस्फेटेज (ALP) (U/L) 🦴', 'अल्कलाइन फॉस्फेटेज (ALP) (U/L) 🦴')}</label>
                   <input
                     type="number"
                     placeholder="Ref: 44 - 147"
@@ -1085,7 +1085,7 @@ export default function ReportAnalyzer() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Vitamin D3 (ng/mL) 🦴</label>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">{tr('Vitamin D3 (ng/mL) 🦴', 'विटामिन D3 (ng/mL) 🦴', 'व्हिटॅमिन D3 (ng/mL) 🦴')}</label>
                   <input
                     type="number"
                     step="0.1"
@@ -1290,7 +1290,11 @@ export default function ReportAnalyzer() {
                   rows={6}
                   value={pastedText}
                   onChange={(e) => setPastedText(e.target.value)}
-                  placeholder="Paste text here, for example:&#10;Hemoglobin: 11.2 g/dL&#10;Fasting Blood Sugar: 165 mg/dL&#10;Serum Creatinine: 2.1 mg/dL&#10;Serum Calcium: 7.4 mg/dL&#10;SGPT / ALT: 75 U/L"
+                  placeholder={tr(
+                    'Paste text here, for example:\nHemoglobin: 11.2 g/dL\nFasting Blood Sugar: 165 mg/dL\nSerum Creatinine: 2.1 mg/dL\nSerum Calcium: 7.4 mg/dL\nSGPT / ALT: 75 U/L',
+                    'यहाँ रिपोर्ट टेक्स्ट पेस्ट करें, उदाहरण:\nHemoglobin: 11.2 g/dL\nFasting Blood Sugar: 165 mg/dL\nSerum Creatinine: 2.1 mg/dL\nSerum Calcium: 7.4 mg/dL',
+                    'येथे अहवाल मजकूर पेस्ट करा, उदाहरण:\nHemoglobin: 11.2 g/dL\nFasting Blood Sugar: 165 mg/dL\nSerum Creatinine: 2.1 mg/dL\nSerum Calcium: 7.4 mg/dL'
+                  )}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 text-slate-800 font-mono"
                 />
               </div>
@@ -2246,10 +2250,10 @@ export default function ReportAnalyzer() {
                               </ul>
                             ) : (
                               <ul className="space-y-1.5 text-xs text-slate-700 font-medium list-disc list-inside">
-                                <li>What is the primary underlying cause of these biomarker variances?</li>
-                                <li>Do I require prescription therapy or structured lifestyle intervention?</li>
-                                <li>Are there any imaging or secondary confirmatory tests advised?</li>
-                                <li>When should we repeat this lab panel to verify recovery?</li>
+                                <li>{tr('What is the primary underlying cause of these biomarker variances?', 'इन बायोमार्कर विचलनों का मुख्य कारण क्या है?', 'या तपासणीतील बदलांचे मुख्य कारण काय आहे?')}</li>
+                                <li>{tr('Do I require prescription therapy or structured lifestyle intervention?', 'क्या मुझे दवाइयां लेने की आवश्यकता है या केवल जीवनशैली में बदलाव पर्याप्त है?', 'मला औषधोपचारांची गरज आहे का की जीवनशैलीतील बदल पुरेसे आहेत?')}</li>
+                                <li>{tr('Are there any imaging or secondary confirmatory tests advised?', 'क्या कोई अतिरिक्त या पुष्टिकरण जांच (स्कैन/टेस्ट) आवश्यक है?', 'पुढील कोणती खात्रीशीर तपासणी किंवा स्कॅन करावा लागेल का?')}</li>
+                                <li>{tr('When should we repeat this lab panel to verify recovery?', 'सुधार जांचने के लिए यह टेस्ट दोबारा कब करवाना चाहिए?', 'सुधारणा तपासण्यासाठी ही लॅब तपासणी पुन्हा कधी करावी?')}</li>
                               </ul>
                             )}
                           </div>

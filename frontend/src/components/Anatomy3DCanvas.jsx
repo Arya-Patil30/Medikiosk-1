@@ -2514,25 +2514,25 @@ export default function Anatomy3DCanvas({
           type="button"
           onClick={() => handleView(0, 0.8, 4.4)}
           className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-sky-600 transition-colors"
-          title="Front View"
+          title={tr('Front View', 'सामने का दृश्य', 'पुढील दृश्य')}
         >
           <Eye className="w-3.5 h-3.5 text-sky-400" />
-          <span>Front</span>
+          <span>{tr('Front', 'सामने', 'समोर')}</span>
         </button>
         <button
           type="button"
           onClick={() => handleView(0, 0.8, -4.4)}
           className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-sky-600 transition-colors"
-          title="Back View"
+          title={tr('Back View', 'पीछे का दृश्य', 'मागील दृश्य')}
         >
           <RotateCw className="w-3.5 h-3.5 text-sky-400" />
-          <span>Back</span>
+          <span>{tr('Back', 'पीछे', 'मागे')}</span>
         </button>
         <button
           type="button"
           onClick={() => handleZoom(0.85)}
           className="p-1.5 rounded-xl bg-slate-800 hover:bg-sky-600 transition-colors"
-          title="Zoom In"
+          title={tr('Zoom In', 'ज़ूम इन', 'मोठे करा')}
         >
           <ZoomIn className="w-3.5 h-3.5 text-emerald-400" />
         </button>
@@ -2540,7 +2540,7 @@ export default function Anatomy3DCanvas({
           type="button"
           onClick={() => handleZoom(1.15)}
           className="p-1.5 rounded-xl bg-slate-800 hover:bg-sky-600 transition-colors"
-          title="Zoom Out"
+          title={tr('Zoom Out', 'ज़ूम आउट', 'लहान करा')}
         >
           <ZoomOut className="w-3.5 h-3.5 text-amber-400" />
         </button>
@@ -2550,7 +2550,7 @@ export default function Anatomy3DCanvas({
           className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl transition-colors ${
             autoRotate ? 'bg-sky-600 text-white font-bold' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
           }`}
-          title="Auto Rotate 360"
+          title={tr('Auto Rotate 360', '360° घुमाएँ', '३६०° फिरवा')}
         >
           <RotateCw className={`w-3.5 h-3.5 ${autoRotate ? 'animate-spin' : ''}`} />
           <span>360°</span>
@@ -2559,7 +2559,7 @@ export default function Anatomy3DCanvas({
           type="button"
           onClick={() => handleView(0, 0.8, 4.4)}
           className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
-          title="Reset"
+          title={t('view_reset')}
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>{t('view_reset')}</span>
@@ -2728,7 +2728,7 @@ export default function Anatomy3DCanvas({
             </div>
           ) : Array.isArray(pathologyData.pathological_details) && pathologyData.pathological_details.length > 0 ? (
             <div className="mt-2.5 space-y-1 bg-slate-950/80 p-2.5 rounded-xl border border-amber-500/40">
-              <p className="text-[10px] text-amber-400 font-black uppercase tracking-wider">Key Clinical Findings:</p>
+              <p className="text-[10px] text-amber-400 font-black uppercase tracking-wider">{tr('Key Clinical Findings:', 'मुख्य चिकित्सा निष्कर्ष:', 'मुख्य वैद्यकीय निष्कर्ष:')}</p>
               {pathologyData.pathological_details.map((obs, idx) => (
                 <div key={idx} className="text-[11px] text-slate-200 flex items-start gap-1.5 pt-0.5">
                   <span className="text-amber-400 font-bold">&bull;</span>

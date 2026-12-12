@@ -256,24 +256,26 @@ export default function UploadReport() {
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-xs font-bold mb-3 border border-sky-100">
                 <Sparkles className="w-3.5 h-3.5 text-sky-600" />
-                <span>AI Multi-Modality Medical Vision & Biomarker Engine</span>
+                <span>{tr('AI Multi-Modality Medical Vision & Biomarker Engine', 'AI मल्टी-मोडैलिटी मेडिकल विज़न व बायोमार्कर इंजन', 'AI मल्टी-मोडॅलिटी वैद्यकीय व्हिजन व बायोमार्कर प्रणाली')}</span>
               </div>
               <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-                Upload & Analyze Medical Report
+                {tr('Upload & Analyze Medical Report', 'मेडिकल रिपोर्ट अपलोड व विश्लेषण करें', 'वैद्यकीय अहवाल अपलोड व विश्लेषण करा')}
               </h1>
               <p className="text-slate-600 text-sm sm:text-base mt-2 max-w-2xl leading-relaxed">
-                Upload scans, radiologic imaging, or pathology reports. Our multi-modality engine
-                automatically identifies the modality, grades clinical severity, maps affected organs,
-                and connects you with verified specialists in Sangli, Tasgaon, and Budhgaon.
+                {tr(
+                  'Upload scans, radiologic imaging, or pathology reports. Our multi-modality engine automatically identifies the modality, grades clinical severity, maps affected organs, and connects you with verified specialists in Sangli, Tasgaon, and Budhgaon.',
+                  'स्कैन, एक्स-रे या पैथोलॉजी रिपोर्ट अपलोड करें। हमारा AI इंजन जांच प्रकार, गंभीरता और प्रभावित अंगों की पहचान कर सांगली, तासगांव व बुधगांव के विशेषज्ञ डॉक्टरों से जोड़ता है।',
+                  'स्कॅन, एक्स-रे किंवा पॅथॉलॉजी अहवाल अपलोड करा. आमची AI प्रणाली तपासणी प्रकार, तीव्रता व प्रभावित अवयव ओळखून सांगली, तासगाव व बुधगावमधील तज्ज्ञ डॉक्टरांशी जोडून देते.'
+                )}
               </p>
             </div>
 
             <div className="shrink-0 flex md:flex-col gap-2">
               <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold text-center">
-                7 Supported Modalities
+                {tr('7 Supported Modalities', '7 समर्थित जांच प्रकार', '७ तपासणी प्रकार')}
               </span>
               <span className="px-3 py-1.5 rounded-xl bg-teal-50 text-teal-700 text-xs font-bold text-center border border-teal-100">
-                100% Private & HIPAA Aware
+                {tr('100% Private & HIPAA Aware', '100% निजी व सुरक्षित', '१००% सुरक्षित व खाजगी')}
               </span>
             </div>
           </div>
@@ -283,10 +285,12 @@ export default function UploadReport() {
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3 shadow-xs">
           <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
           <div className="text-xs sm:text-sm text-amber-900">
-            <span className="font-bold">Medical Disclaimer: </span>
-            This AI-assisted tool is for educational, preliminary triage, and patient comprehension assistance.
-            It does not replace certified physician diagnosis. For acute emergencies (severe chest pain, stroke symptoms, major trauma),
-            immediately call <a href="tel:108" className="font-black text-red-600 underline">108 (Ambulance)</a> or visit the nearest emergency room.
+            <span className="font-bold">{tr('Medical Disclaimer:', 'चिकित्सा अस्वीकरण:', 'वैद्यकीय सूचना:')} </span>
+            {tr(
+              <>This AI-assisted tool is for educational, preliminary triage, and patient comprehension assistance. It does not replace certified physician diagnosis. For acute emergencies (severe chest pain, stroke symptoms, major trauma), immediately call <a href="tel:108" className="font-black text-red-600 underline">108 (Ambulance)</a> or visit the nearest emergency room.</>,
+              <>यह AI उपकरण केवल शैक्षिक व प्रारंभिक जानकारी के लिए है। यह प्रमाणित डॉक्टर के निदान का विकल्प नहीं है। गंभीर आपातकाल में तुरंत <a href="tel:108" className="font-black text-red-600 underline">108 (एम्बुलेंस)</a> पर कॉल करें।</>,
+              <>हे AI साधन केवळ शैक्षणिक व प्राथमिक माहितीसाठी आहे. हे प्रमाणित डॉक्टरांच्या निदानाचा पर्याय नाही. आणीबाणीत तात्काळ <a href="tel:108" className="font-black text-red-600 underline">१०८ (रुग्णवाहिका)</a> वर कॉल करा.</>
+            )}
           </div>
         </div>
 
@@ -295,10 +299,10 @@ export default function UploadReport() {
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-                1. Select Report File & Modality
+                {tr('1. Select Report File & Modality', '1. रिपोर्ट फ़ाइल व जांच प्रकार चुनें', '१. अहवाल फाईल व तपासणी प्रकार निवडा')}
               </h2>
               <p className="text-xs text-slate-500">
-                Accepts X-Rays, MRI, CT, Ultrasound, Blood Tests, ECGs in PDF, PNG, JPG format (Max 16MB)
+                {tr('Accepts X-Rays, MRI, CT, Ultrasound, Blood Tests, ECGs in PDF, PNG, JPG format (Max 16MB)', 'PDF, PNG, JPG प्रारूप में एक्स-रे, एमआरआई, सीटी, अल्ट्रासाउंड, रक्त जांच स्वीकार्य (अधिकतम 16MB)', 'PDF, PNG, JPG मध्ये एक्स-रे, MRI, CT, सोनोग्राफी, रक्त तपासणी स्वीकारली जाते')}
               </p>
             </div>
           </div>
@@ -307,34 +311,34 @@ export default function UploadReport() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                  Report Title / Patient Note
+                  {tr('Report Title / Patient Note', 'रिपोर्ट शीर्षक / नोट', 'अहवालाचे शीर्षक / नोंद')}
                 </label>
                 <input
                   type="text"
                   value={reportTitle}
                   onChange={(e) => setReportTitle(e.target.value)}
-                  placeholder="e.g., Chest X-Ray Frontal, Blood Glucose Fasting"
+                  placeholder={tr('e.g., Chest X-Ray Frontal, Blood Glucose Fasting', 'उदा. चेस्ट एक्स-रे, ब्लड शुगर रिपोर्ट', 'उदा. छातीचा एक्स-रे, रक्तातील साखर')}
                   className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                  Report Modality
+                  {tr('Report Modality', 'जांच का प्रकार', 'तपासणीचा प्रकार')}
                 </label>
                 <select
                   value={modality}
                   onChange={(e) => setModality(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium bg-white"
                 >
-                  <option value="auto_detect">✨ Auto-Detect Modality (AI Recommendation)</option>
-                  <option value="xray">🩻 X-Ray (Chest, Bone, Spine)</option>
-                  <option value="mri">🧲 MRI Scan (Brain, Spine, Joint)</option>
-                  <option value="ct">🔄 CT Scan (Abdomen, Chest, Head)</option>
-                  <option value="ultrasound">📡 Ultrasound / Sonography (USG)</option>
-                  <option value="blood_test">🩸 Blood Pathology & Biochemical Panel</option>
-                  <option value="ecg">📈 12-Lead ECG / EKG</option>
-                  <option value="general_document">📄 Other Medical Discharge / Lab Document</option>
+                  <option value="auto_detect">{tr('✨ Auto-Detect Modality (AI Recommendation)', '✨ स्वचालित पहचान (AI अनुशंसित)', '✨ स्वयंचलित ओळख (AI शिफारस)')}</option>
+                  <option value="xray">{tr('🩻 X-Ray (Chest, Bone, Spine)', '🩻 एक्स-रे (छाती, हड्डी, रीढ़)', '🩻 एक्स-रे (छाती, हाड, पाठीचा कणा)')}</option>
+                  <option value="mri">{tr('🧲 MRI Scan (Brain, Spine, Joint)', '🧲 एमआरआई (मस्तिष्क, रीढ़, जोड़)', '🧲 एमआरआय (मेंदू, कणा, सांधे)')}</option>
+                  <option value="ct">{tr('🔄 CT Scan (Abdomen, Chest, Head)', '🔄 सीटी स्कैन (पेट, छाती, सिर)', '🔄 सीटी स्कॅन (पोट, छाती, डोके)')}</option>
+                  <option value="ultrasound">{tr('📡 Ultrasound / Sonography (USG)', '📡 अल्ट्रासाउंड / सोनोग्राफी', '📡 सोनोग्राफी / अल्ट्रासाउंड')}</option>
+                  <option value="blood_test">{tr('🩸 Blood Pathology & Biochemical Panel', '🩸 रक्त जांच / पैथोलॉजी पैनल', '🩸 रक्त तपासणी / पॅथॉलॉजी')}</option>
+                  <option value="ecg">{tr('📈 12-Lead ECG / EKG', '📈 12-लीड ईसीजी (ECG)', '📈 १२-लीड ईसीजी (ECG)')}</option>
+                  <option value="general_document">{tr('📄 Other Medical Discharge / Lab Document', '📄 अन्य मेडिकल डिस्चार्ज / लैब रिपोर्ट', '📄 इतर वैद्यकीय डिस्चार्ज / लॅब कागदपत्र')}</option>
                 </select>
               </div>
             </div>
@@ -362,22 +366,22 @@ export default function UploadReport() {
                 {selectedFile ? (
                   <div className="space-y-1">
                     <p className="text-sm font-bold text-slate-900">
-                      Selected: <span className="text-sky-700">{selectedFile.name}</span>
+                      {tr('Selected:', 'चयनित:', 'निवडलेले:')} <span className="text-sky-700">{selectedFile.name}</span>
                     </p>
                     <p className="text-xs text-slate-500">
-                      {(selectedFile.size / 1024).toFixed(1)} KB &bull; {selectedFile.type || 'Document'}
+                      {(selectedFile.size / 1024).toFixed(1)} KB &bull; {selectedFile.type || tr('Document', 'दस्तावेज़', 'दस्तऐवज')}
                     </p>
                     <span className="inline-block mt-2 text-xs font-semibold text-sky-600 underline">
-                      Click to replace file
+                      {tr('Click to replace file', 'फ़ाइल बदलने के लिए क्लिक करें', 'फाईल बदलण्यासाठी क्लिक करा')}
                     </span>
                   </div>
                 ) : (
                   <div className="space-y-1">
                     <p className="text-sm font-bold text-slate-800">
-                      Click to browse or drag and drop your medical report here
+                      {tr('Click to browse or drag and drop your medical report here', 'अपनी मेडिकल रिपोर्ट यहाँ चुनें या खींचकर छोड़ें', 'तुमचा वैद्यकीय अहवाल निवडण्यासाठी येथे क्लिक करा')}
                     </p>
                     <p className="text-xs text-slate-500">
-                      Supports PDF, PNG, JPG, JPEG (High-resolution imaging recommended)
+                      {tr('Supports PDF, PNG, JPG, JPEG (High-resolution imaging recommended)', 'PDF, PNG, JPG, JPEG समर्थित (स्पष्ट फोटो बेहतर है)', 'PDF, PNG, JPG, JPEG समर्थित')}
                     </p>
                   </div>
                 )}
@@ -393,8 +397,8 @@ export default function UploadReport() {
                   className="w-16 h-16 object-cover rounded-xl border border-slate-300 shadow-xs"
                 />
                 <div className="text-xs">
-                  <p className="font-bold text-slate-800">Visual Scan Preview Loaded</p>
-                  <p className="text-slate-500">Our vision system will evaluate anatomical structures and density gradients.</p>
+                  <p className="font-bold text-slate-800">{tr('Visual Scan Preview Loaded', 'स्कैन पूर्वावलोकन लोड किया गया', 'स्कॅन पूर्वावलोकन लोड झाले')}</p>
+                  <p className="text-slate-500">{tr('Our vision system will evaluate anatomical structures and density gradients.', 'हमारी विज़न प्रणाली शारीरिक संरचना और घनत्व का विश्लेषण करेगी।', 'आमची व्हिजन प्रणाली शारीरिक रचना व एक्स-रे घनतेचे विश्लेषण करेल.')}</p>
                 </div>
               </div>
             )}
@@ -416,12 +420,12 @@ export default function UploadReport() {
                 {isAnalyzing ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Analyzing Scan & Biomarkers...</span>
+                    <span>{tr('Analyzing Scan & Biomarkers...', 'स्कैन व बायोमार्कर विश्लेषण हो रहा है...', 'स्कॅन व बायोमार्कर विश्लेषण सुरू आहे...')}</span>
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4" />
-                    <span>Start AI Report Analysis</span>
+                    <span>{tr('Start AI Report Analysis', 'AI रिपोर्ट विश्लेषण शुरू करें', 'AI अहवाल विश्लेषण सुरू करा')}</span>
                   </>
                 )}
               </button>
@@ -435,7 +439,7 @@ export default function UploadReport() {
                 <div className="flex items-center gap-2">
                   <div className="w-3 h-3 rounded-full bg-emerald-400 animate-ping" />
                   <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-                    Pipeline Execution in Progress
+                    {tr('Pipeline Execution in Progress', 'विश्लेषण प्रक्रिया जारी है', 'विश्लेषण प्रक्रिया सुरू आहे')}
                   </span>
                 </div>
                 <span className="text-xs font-mono text-sky-400">{statusMessage}</span>
@@ -483,14 +487,18 @@ export default function UploadReport() {
             <div>
               <h2 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
                 <Stethoscope className="w-5 h-5 text-teal-600" />
-                <span>Or Test Drive Realistic Clinical Scenarios (1-Click)</span>
+                <span>{tr('Or Test Drive Realistic Clinical Scenarios (1-Click)', 'या 1-क्लिक में वास्तविक क्लिनिकल नमूने जांचें', 'किंवा १-क्लिकवर नमुना वैद्यकीय अहवाल तपासा')}</span>
               </h2>
               <p className="text-xs text-slate-500">
-                Instantly load and evaluate authentic patient records across various modalities, organs, and severity tiers.
+                {tr(
+                  'Instantly load and evaluate authentic patient records across various modalities, organs, and severity tiers.',
+                  'विभिन्न जांच प्रकारों, अंगों और गंभीरता स्तरों वाले प्रमाणित रोगी रिकॉर्ड तुरंत जांचें।',
+                  'विविध तपासणी प्रकार, अवयव व तीव्रतेचे प्रमाणित रुग्ण नमुने त्वरित तपासा.'
+                )}
               </p>
             </div>
             <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-teal-50 text-teal-700 shrink-0">
-              8 Pre-Configured Cases
+              {tr('8 Pre-Configured Cases', '8 पूर्व-निर्मित नमूने', '८ तयार नमुने')}
             </span>
           </div>
 
@@ -537,7 +545,7 @@ export default function UploadReport() {
                   </div>
 
                   <div className="mt-3 pt-2 border-t border-slate-200/60 flex items-center justify-between text-xs font-semibold text-sky-600 group-hover:text-sky-700">
-                    <span>Analyze Record</span>
+                    <span>{tr('Analyze Record', 'रिकॉर्ड जांचें', 'अहवाल तपासा')}</span>
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                   </div>
                 </button>

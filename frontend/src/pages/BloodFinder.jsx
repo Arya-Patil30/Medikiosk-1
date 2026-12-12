@@ -277,10 +277,14 @@ export default function BloodFinder() {
               <div>
                 <h2 className="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
                   <UserPlus className="w-5 h-5 text-rose-600" />
-                  <span>Register Patient & Parental Blood Record</span>
+                  <span>{tr('Register Patient & Parental Blood Record', 'रोगी व माता-पिता का रक्त रिकॉर्ड दर्ज करें', 'रुग्ण व पालकांची रक्तगट नोंद करा')}</span>
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Enters patient data with Father and Mother blood details to calculate direct parental donation feasibility and match available stock in Tasgaon, Budhgaon, and Sangli.
+                  {tr(
+                    'Enters patient data with Father and Mother blood details to calculate direct parental donation feasibility and match available stock in Tasgaon, Budhgaon, and Sangli.',
+                    'माता-पिता के रक्त समूह से सीधे रक्तदान की संभावना जांचें और तासगांव, बुधगांव व सांगली में उपलब्ध रक्त स्टॉक का मिलान करें।',
+                    'आई-वडिलांच्या रक्तगटावरून थेट रक्तदानाची शक्यता तपासा आणि तासगाव, बुधगाव व सांगलीमधील उपलब्ध रक्तसाठा पहा.'
+                  )}
                 </p>
               </div>
 
@@ -296,53 +300,53 @@ export default function BloodFinder() {
                 <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200/80 space-y-4">
                   <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-2">
                     <Activity className="w-4 h-4 text-rose-600" />
-                    <span>1. Patient Medical Profile</span>
+                    <span>{tr('1. Patient Medical Profile', '1. रोगी का चिकित्सा विवरण', '१. रुग्णाची वैद्यकीय माहिती')}</span>
                   </h3>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Patient Full Name *</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Patient Full Name *', 'रोगी का पूरा नाम *', 'रुग्णाचे पूर्ण नाव *')}</label>
                       <input
                         type="text"
                         name="patient_name"
                         required
                         value={formData.patient_name}
                         onChange={handleFormChange}
-                        placeholder="e.g. Ramesh Tukaram Patil"
+                        placeholder={tr('e.g. Ramesh Tukaram Patil', 'उदा. रमेश तुकाराम पाटील', 'उदा. रमेश तुकाराम पाटील')}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Age (Years)</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Age (Years)', 'आयु (वर्ष)', 'वय (वर्षे)')}</label>
                       <input
                         type="number"
                         name="patient_age"
                         value={formData.patient_age}
                         onChange={handleFormChange}
-                        placeholder="e.g. 45"
+                        placeholder={tr('e.g. 45', 'उदा. 45', 'उदा. ४५')}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Gender</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Gender', 'लिंग', 'लिंग')}</label>
                       <select
                         name="patient_gender"
                         value={formData.patient_gender}
                         onChange={handleFormChange}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none"
                       >
-                        <option value="Male">Male (पुरुष)</option>
-                        <option value="Female">Female (स्त्री)</option>
-                        <option value="Other">Other</option>
+                        <option value="Male">{tr('Male', 'पुरुष', 'पुरुष')}</option>
+                        <option value="Female">{tr('Female', 'महिला', 'स्त्री')}</option>
+                        <option value="Other">{tr('Other', 'अन्य', 'इतर')}</option>
                       </select>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Required Blood Group *</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Required Blood Group *', 'आवश्यक रक्त समूह *', 'आवश्यक रक्तगट *')}</label>
                       <select
                         name="required_blood_group"
                         value={formData.required_blood_group}
@@ -356,22 +360,22 @@ export default function BloodFinder() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Component Needed</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Component Needed', 'आवश्यक रक्त घटक', 'आवश्यक रक्त घटक')}</label>
                       <select
                         name="component_type"
                         value={formData.component_type}
                         onChange={handleFormChange}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none"
                       >
-                        <option value="Whole Blood">Whole Blood (संपूर्ण रक्त)</option>
-                        <option value="Packed Red Blood Cells">Packed Red Blood Cells (PRBC)</option>
-                        <option value="Platelets">Platelets (प्लेटलेट्स)</option>
-                        <option value="Fresh Frozen Plasma">Fresh Frozen Plasma (FFP)</option>
+                        <option value="Whole Blood">{tr('Whole Blood', 'संपूर्ण रक्त (Whole Blood)', 'संपूर्ण रक्त (Whole Blood)')}</option>
+                        <option value="Packed Red Blood Cells">{tr('Packed Red Blood Cells (PRBC)', 'पैक्ड लाल रक्त कोशिकाएं (PRBC)', 'पॅक्ड रेड ब्लड सेल्स (PRBC)')}</option>
+                        <option value="Platelets">{tr('Platelets', 'प्लेटलेट्स (Platelets)', 'प्लेटलेट्स (Platelets)')}</option>
+                        <option value="Fresh Frozen Plasma">{tr('Fresh Frozen Plasma (FFP)', 'फ्रेश फ्रोजन प्लाज्मा (FFP)', 'फ्रेश फ्रोझन प्लाझ्मा (FFP)')}</option>
                       </select>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Units Needed (Pints)</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Units Needed (Pints)', 'आवश्यक यूनिट (Pints)', 'आवश्यक युनिट्स (पिशव्या)')}</label>
                       <input
                         type="number"
                         min="1"
@@ -384,49 +388,49 @@ export default function BloodFinder() {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Urgency Level</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Urgency Level', 'आपातकाल स्तर', 'तातडीची पातळी')}</label>
                       <select
                         name="urgency"
                         value={formData.urgency}
                         onChange={handleFormChange}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold text-slate-800 focus:ring-2 focus:ring-rose-500 focus:outline-none"
                       >
-                        <option value="Immediate Emergency">🚨 Immediate Emergency (&lt; 2 hrs)</option>
-                        <option value="Urgent within 24h">⚠️ Urgent within 24h</option>
-                        <option value="Routine Planned">ℹ️ Routine Planned Surgery</option>
+                        <option value="Immediate Emergency">{tr('🚨 Immediate Emergency (< 2 hrs)', '🚨 तत्काल आपातकाल (< 2 घंटे)', '🚨 तात्काळ आणीबाणी (< २ तास)')}</option>
+                        <option value="Urgent within 24h">{tr('⚠️ Urgent within 24h', '⚠️ 24 घंटे के भीतर जरूरी', '⚠️ २४ तासांत तातडीचे')}</option>
+                        <option value="Routine Planned">{tr('ℹ️ Routine Planned Surgery', 'ℹ️ नियमित नियोजित सर्जरी', 'ℹ️ नियोजित शस्त्रक्रिया')}</option>
                       </select>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Hospital / Clinic Name</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Hospital / Clinic Name', 'अस्पताल / क्लिनिक का नाम', 'रुग्णालय / क्लिनिकचे नाव')}</label>
                       <input
                         type="text"
                         name="hospital_name"
                         value={formData.hospital_name}
                         onChange={handleFormChange}
-                        placeholder="e.g. Civil Hospital Sangli / SDH Tasgaon"
+                        placeholder={tr('e.g. Civil Hospital Sangli / SDH Tasgaon', 'उदा. सिविल अस्पताल सांगली / SDH तासगांव', 'उदा. सिव्हिल हॉस्पिटल सांगली / SDH तासगाव')}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Location Region (तासगाव / बुधगाव / सांगली) *</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Location Region *', 'स्थान क्षेत्र *', 'परिसर / शहर *')}</label>
                       <select
                         name="location"
                         value={formData.location}
                         onChange={handleFormChange}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold focus:ring-2 focus:ring-rose-500 focus:outline-none"
                       >
-                        <option value="Tasgaon">Tasgaon (तासगाव)</option>
-                        <option value="Budhgaon">Budhgaon (बुधगाव)</option>
-                        <option value="Sangli">Sangli (सांगली)</option>
+                        <option value="Tasgaon">{tr('Tasgaon', 'तासगांव', 'तासगाव')}</option>
+                        <option value="Budhgaon">{tr('Budhgaon', 'बुधगांव', 'बुधगाव')}</option>
+                        <option value="Sangli">{tr('Sangli', 'सांगली', 'सांगली')}</option>
                       </select>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Contact Phone Number *</label>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Contact Phone Number *', 'संपर्क फ़ोन नंबर *', 'संपर्क मोबाईल नंबर *')}</label>
                       <input
                         type="tel"
                         name="contact_phone"
@@ -440,13 +444,13 @@ export default function BloodFinder() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Clinical Reason / Diagnosis</label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{tr('Clinical Reason / Diagnosis', 'चिकित्सीय कारण / निदान', 'वैद्यकीय कारण / निदान')}</label>
                     <input
                       type="text"
                       name="reason"
                       value={formData.reason}
                       onChange={handleFormChange}
-                      placeholder="e.g. Severe Anemia, Trauma Accident, Dengue Platelet Drop, Surgical Requirement"
+                      placeholder={tr('e.g. Severe Anemia, Trauma Accident, Dengue Platelet Drop, Surgical Requirement', 'उदा. गंभीर एनीमिया, दुर्घटना, डेंगू प्लेटलेट्स की कमी, सर्जरी', 'उदा. गंभीर रक्तक्षय, अपघात, डेंग्यू प्लेटलेट्स घट, शस्त्रक्रिया')}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:ring-2 focus:ring-rose-500 focus:outline-none"
                     />
                   </div>
@@ -458,15 +462,19 @@ export default function BloodFinder() {
                     <div>
                       <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-rose-950 flex items-center gap-2">
                         <Users className="w-4 h-4 text-rose-700" />
-                        <span>2. Parent Records & ABO/Rh Inheritance Verification</span>
+                        <span>{tr('2. Parent Records & ABO/Rh Inheritance Verification', '2. माता-पिता का रिकॉर्ड और ABO/Rh मिलान जांच', '२. पालकांची नोंद व ABO/Rh रक्तगट सुसंगतता तपासणी')}</span>
                       </h3>
                       <p className="text-[11px] text-rose-800">
-                        Evaluates whether Father or Mother can act as direct compatible donor and verifies genetic ABO match.
+                        {tr(
+                          'Evaluates whether Father or Mother can act as direct compatible donor and verifies genetic ABO match.',
+                          'जांचता है कि पिता या माता सीधे रक्तदान कर सकते हैं या नहीं और आनुवंशिक ABO मिलान सत्यापित करता है।',
+                          'आई किंवा वडील थेट रक्तदान करू शकतात का आणि आनुवंशिक ABO जुळणी तपासते.'
+                        )}
                       </p>
                     </div>
 
                     <div className="flex items-center gap-2 bg-white px-3 py-1 rounded-full border border-rose-200 text-xs font-bold text-rose-900">
-                      <span>Compatible Donors for {formData.required_blood_group}:</span>
+                      <span>{tr('Compatible Donors for', 'उपयुक्त दाता समूह', 'सुसंगत दाता रक्तगट')} {formData.required_blood_group}:</span>
                       <span className="font-mono font-black text-rose-600">{allowedDonorGroups.join(', ')}</span>
                     </div>
                   </div>
@@ -474,34 +482,34 @@ export default function BloodFinder() {
                   {/* Father Details */}
                   <div className="bg-white p-4 rounded-xl border border-rose-200/80 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs text-slate-800 uppercase tracking-wide">Father's Record (वडिलांची नोंद)</span>
+                      <span className="font-bold text-xs text-slate-800 uppercase tracking-wide">{tr("Father's Record", 'पिता का विवरण', 'वडिलांची नोंद')}</span>
                       {isFatherCompatible ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          <span>Direct Compatible Donor</span>
+                          <span>{tr('Direct Compatible Donor', 'सीधे रक्तदान के लिए उपयुक्त', 'थेट रक्तदानासाठी सुसंगत')}</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
-                          <span>Not Red Cell Transfusion Match</span>
+                          <span>{tr('Not Red Cell Transfusion Match', 'लाल रक्त मिलान नहीं है', 'रक्तगट थेट जुळत नाही')}</span>
                         </span>
                       )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Father's Name</label>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">{tr("Father's Name", 'पिता का नाम', 'वडिलांचे नाव')}</label>
                         <input
                           type="text"
                           name="father_name"
                           value={formData.father_name}
                           onChange={handleFormChange}
-                          placeholder="e.g. Tukaram Patil"
+                          placeholder={tr('e.g. Tukaram Patil', 'उदा. तुकाराम पाटील', 'उदा. तुकाराम पाटील')}
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-1 focus:ring-rose-500 focus:outline-none"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Father's Blood Group</label>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">{tr("Father's Blood Group", 'पिता का रक्त समूह', 'वडिलांचा रक्तगट')}</label>
                         <select
                           name="father_blood_group"
                           value={formData.father_blood_group}
@@ -515,13 +523,13 @@ export default function BloodFinder() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Father's Contact</label>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">{tr("Father's Contact", 'पिता का फ़ोन नंबर', 'वडिलांचा संपर्क नंबर')}</label>
                         <input
                           type="tel"
                           name="father_phone"
                           value={formData.father_phone}
                           onChange={handleFormChange}
-                          placeholder="Phone number"
+                          placeholder={tr('Phone number', 'फ़ोन नंबर', 'मोबाईल नंबर')}
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-1 focus:ring-rose-500 focus:outline-none font-mono"
                         />
                       </div>
@@ -537,7 +545,7 @@ export default function BloodFinder() {
                         className="rounded text-rose-600 focus:ring-rose-500"
                       />
                       <label htmlFor="father_willing_donor" className="text-xs text-slate-700 font-medium">
-                        Father is medically fit and willing to donate blood if compatible
+                        {tr('Father is medically fit and willing to donate blood if compatible', 'यदि रक्त समूह मेल खाता है, तो पिता रक्तदान के लिए स्वस्थ और इच्छुक हैं', 'रक्तगट जुळल्यास वडील रक्तदान करण्यास निरोगी व इच्छुक आहेत')}
                       </label>
                     </div>
                   </div>
@@ -545,34 +553,34 @@ export default function BloodFinder() {
                   {/* Mother Details */}
                   <div className="bg-white p-4 rounded-xl border border-rose-200/80 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs text-slate-800 uppercase tracking-wide">Mother's Record (आईची नोंद)</span>
+                      <span className="font-bold text-xs text-slate-800 uppercase tracking-wide">{tr("Mother's Record", 'माता का विवरण', 'आईची नोंद')}</span>
                       {isMotherCompatible ? (
                         <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          <span>Direct Compatible Donor</span>
+                          <span>{tr('Direct Compatible Donor', 'सीधे रक्तदान के लिए उपयुक्त', 'थेट रक्तदानासाठी सुसंगत')}</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
-                          <span>Not Red Cell Transfusion Match</span>
+                          <span>{tr('Not Red Cell Transfusion Match', 'लाल रक्त मिलान नहीं है', 'रक्तगट थेट जुळत नाही')}</span>
                         </span>
                       )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Mother's Name</label>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">{tr("Mother's Name", 'माता का नाम', 'आईचे नाव')}</label>
                         <input
                           type="text"
                           name="mother_name"
                           value={formData.mother_name}
                           onChange={handleFormChange}
-                          placeholder="e.g. Parvatibai Patil"
+                          placeholder={tr('e.g. Parvatibai Patil', 'उदा. पार्वतीबाई पाटील', 'उदा. पार्वतीबाई पाटील')}
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-1 focus:ring-rose-500 focus:outline-none"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Mother's Blood Group</label>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">{tr("Mother's Blood Group", 'माता का रक्त समूह', 'आईचा रक्तगट')}</label>
                         <select
                           name="mother_blood_group"
                           value={formData.mother_blood_group}
@@ -586,13 +594,13 @@ export default function BloodFinder() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Mother's Contact</label>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">{tr("Mother's Contact", 'माता का फ़ोन नंबर', 'आईचा संपर्क नंबर')}</label>
                         <input
                           type="tel"
                           name="mother_phone"
                           value={formData.mother_phone}
                           onChange={handleFormChange}
-                          placeholder="Phone number"
+                          placeholder={tr('Phone number', 'फ़ोन नंबर', 'मोबाईल नंबर')}
                           className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:ring-1 focus:ring-rose-500 focus:outline-none font-mono"
                         />
                       </div>
@@ -608,7 +616,7 @@ export default function BloodFinder() {
                         className="rounded text-rose-600 focus:ring-rose-500"
                       />
                       <label htmlFor="mother_willing_donor" className="text-xs text-slate-700 font-medium">
-                        Mother is medically fit and willing to donate blood if compatible
+                        {tr('Mother is medically fit and willing to donate blood if compatible', 'यदि रक्त समूह मेल खाता है, तो माता रक्तदान के लिए स्वस्थ और इच्छुक हैं', 'रक्तगट जुळल्यास आई रक्तदान करण्यास निरोगी व इच्छुक आहे')}
                       </label>
                     </div>
                   </div>
@@ -624,12 +632,12 @@ export default function BloodFinder() {
                     {submitting ? (
                       <>
                         <RefreshCw className="w-4 h-4 animate-spin" />
-                        <span>Searching Matching Blood Stocks...</span>
+                        <span>{tr('Searching Matching Blood Stocks...', 'उपलब्ध रक्त स्टॉक खोजा जा रहा है...', 'उपलब्ध रक्तसाठा शोधत आहोत...')}</span>
                       </>
                     ) : (
                       <>
                         <Search className="w-4 h-4" />
-                        <span>Register Request & Search Available Stock</span>
+                        <span>{tr('Register Request & Search Available Stock', 'अनुरोध दर्ज करें और रक्त स्टॉक खोजें', 'मागणी नोंदवा व उपलब्ध रक्तसाठा शोधा')}</span>
                       </>
                     )}
                   </button>
@@ -647,7 +655,7 @@ export default function BloodFinder() {
                     </div>
                     <div>
                       <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                        Request Registered Successfully
+                        {tr('Request Registered Successfully', 'अनुरोध सफलतापूर्वक दर्ज किया गया', 'मागणी यशस्वीरित्या नोंदवली गेली')}
                       </span>
                       <h3 className="text-base sm:text-lg font-black text-slate-900 mt-1">
                         {tr('Stock Matches & Donor Dispatch for', 'रक्त स्टॉक मिलान एवं दाता विवरण:', 'रक्तसाठा व रक्तदाता तपशील:')} {localizeName(submissionResult.request.patient_name, language)} ({submissionResult.request.required_blood_group})
@@ -656,7 +664,7 @@ export default function BloodFinder() {
                   </div>
 
                   <span className="text-xs font-bold text-slate-500">
-                    Location: <strong className="text-slate-800">{submissionResult.request.location}</strong>
+                    {tr('Location:', 'स्थान:', 'ठिकाण:')} <strong className="text-slate-800">{translateTerm(submissionResult.request.location, language)}</strong>
                   </span>
                 </div>
 
@@ -665,7 +673,7 @@ export default function BloodFinder() {
                   <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200 text-xs sm:text-sm text-sky-950 flex items-start gap-3">
                     <Info className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
                     <div>
-                      <strong className="block text-sky-900 mb-0.5">Parental Transfusion Compatibility Assessment:</strong>
+                      <strong className="block text-sky-900 mb-0.5">{tr('Parental Transfusion Compatibility Assessment:', 'माता-पिता रक्तदान मिलान आकलन:', 'पालक रक्तदान सुसंगतता मूल्यांकन:')}</strong>
                       <p>{submissionResult.parent_compatibility.summary}</p>
                     </div>
                   </div>
@@ -674,13 +682,13 @@ export default function BloodFinder() {
                 {/* Available Blood Stock in Regional Banks */}
                 <div className="space-y-3">
                   <h4 className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-800 flex items-center justify-between">
-                    <span>Available Compatible Units in Blood Banks ({submissionResult.available_stock_matches?.length || 0} Batches)</span>
+                    <span>{tr('Available Compatible Units in Blood Banks', 'ब्लड बैंकों में उपलब्ध उपयुक्त यूनिट', 'रक्तपेढ्यांमधील उपलब्ध सुसंगत युनिट्स')} ({submissionResult.available_stock_matches?.length || 0})</span>
                     <button
                       type="button"
                       onClick={() => setActiveTab('stock')}
                       className="text-rose-600 hover:text-rose-700 font-bold text-xs flex items-center gap-1"
                     >
-                      <span>View All Stock</span>
+                      <span>{tr('View All Stock', 'सारा स्टॉक देखें', 'सर्व साठा पहा')}</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </h4>
@@ -695,23 +703,23 @@ export default function BloodFinder() {
                                 {item.blood_group}
                               </span>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                                {item.bank_location}
+                                {translateTerm(item.bank_location, language)}
                               </span>
                             </div>
                             <h5 className="font-extrabold text-sm text-slate-900 mt-2">{item.bank_name}</h5>
-                            <p className="text-xs text-slate-500">{item.component}</p>
+                            <p className="text-xs text-slate-500">{translateTerm(item.component, language)}</p>
                           </div>
 
                           <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
                             <span className="text-xs font-black text-emerald-700">
-                              {item.units_available} Units in Stock
+                              {item.units_available} {tr('Units in Stock', 'यूनिट उपलब्ध', 'युनिट्स उपलब्ध')}
                             </span>
                             <a
                               href={`tel:${item.bank_phone}`}
                               className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1"
                             >
                               <Phone className="w-3 h-3" />
-                              <span>Call Bank</span>
+                              <span>{tr('Call Bank', 'कॉल करें', 'कॉल करा')}</span>
                             </a>
                           </div>
                         </div>
@@ -719,7 +727,11 @@ export default function BloodFinder() {
                     </div>
                   ) : (
                     <div className="p-4 rounded-2xl bg-slate-100 text-center text-xs text-slate-600">
-                      No immediate stock found in primary hospital. Dispatching voluntary donor alerts.
+                      {tr(
+                        'No immediate stock found in primary hospital. Dispatching voluntary donor alerts.',
+                        'प्राथमिक अस्पताल में तत्काल स्टॉक उपलब्ध नहीं है। स्वैच्छिक रक्तदाताओं को अलर्ट भेजा जा रहा है।',
+                        'प्राथमिक रुग्णालयात तात्काळ साठा उपलब्ध नाही. स्वयंसेवी रक्तदात्यांना कळवले जात आहे.'
+                      )}
                     </div>
                   )}
                 </div>
@@ -728,13 +740,13 @@ export default function BloodFinder() {
                 {submissionResult.emergency_donors?.length > 0 && (
                   <div className="space-y-3 pt-2">
                     <h4 className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-800 flex items-center justify-between">
-                      <span>Nearby Verified Donors Ready to Dispatch ({submissionResult.emergency_donors.length})</span>
+                      <span>{tr('Nearby Verified Donors Ready to Dispatch', 'नजदीकी सत्यापित रक्तदाता उपलब्ध', 'जवळचे प्रमाणित रक्तदाते उपलब्ध')} ({submissionResult.emergency_donors.length})</span>
                       <button
                         type="button"
                         onClick={() => setActiveTab('donors')}
                         className="text-rose-600 hover:text-rose-700 font-bold text-xs flex items-center gap-1"
                       >
-                        <span>View Donors</span>
+                        <span>{tr('View Donors', 'रक्तदाता देखें', 'रक्तदाते पहा')}</span>
                         <ChevronRight className="w-3.5 h-3.5" />
                       </button>
                     </h4>
@@ -747,10 +759,10 @@ export default function BloodFinder() {
                               <span className="text-xs font-black px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-mono">
                                 {donor.blood_group}
                               </span>
-                              <span className="text-[10px] text-slate-500 font-bold">{donor.location}</span>
+                              <span className="text-[10px] text-slate-500 font-bold">{translateTerm(donor.location, language)}</span>
                             </div>
-                            <h5 className="font-bold text-xs sm:text-sm text-slate-900 mt-1.5">{donor.name}</h5>
-                            <p className="text-[11px] text-slate-400">Age: {donor.age} &bull; {donor.gender}</p>
+                            <h5 className="font-bold text-xs sm:text-sm text-slate-900 mt-1.5">{localizeName(donor.name, language)}</h5>
+                            <p className="text-[11px] text-slate-400">{tr('Age:', 'आयु:', 'वय:')} {donor.age} &bull; {translateTerm(donor.gender, language)}</p>
                           </div>
 
                           <a
@@ -758,7 +770,7 @@ export default function BloodFinder() {
                             className="w-full py-1.5 rounded-xl bg-slate-900 hover:bg-rose-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
                           >
                             <Phone className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>Call {donor.phone}</span>
+                            <span>{tr('Call', 'कॉल', 'कॉल')} {donor.phone}</span>
                           </a>
                         </div>
                       ))}
@@ -781,43 +793,47 @@ export default function BloodFinder() {
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
                     <Droplets className="w-5 h-5 text-rose-600" />
-                    <span>Live Blood Stock Across Tasgaon, Budhgaon & Sangli</span>
+                    <span>{tr('Live Blood Stock Across Tasgaon, Budhgaon & Sangli', 'तासगांव, बुधगांव और सांगली में लाइव ब्लड स्टॉक', 'तासगाव, बुधगाव आणि सांगलीमधील थेट रक्तसाठा')}</span>
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Real-time units tracked across district hospitals, sub-district units, and Red Cross blood storage depots.
+                    {tr(
+                      'Real-time units tracked across district hospitals, sub-district units, and Red Cross blood storage depots.',
+                      'जिला अस्पताल, उप-जिला इकाइयों और रेड क्रॉस ब्लड बैंक में उपलब्ध वास्तविक समय की यूनिट्स।',
+                      'जिल्हा रुग्णालय, उपजिल्हा केंद्र व रेड क्रॉस रक्तपेढ्यांमधील ताजा रक्तसाठा.'
+                    )}
                   </p>
                 </div>
 
                 <div className="bg-rose-50 px-4 py-2 rounded-2xl border border-rose-200 text-xs font-bold text-rose-900 flex items-center gap-2">
                   <Droplet className="w-4 h-4 text-rose-600" />
-                  <span>Total Available Units: <strong className="font-mono text-base font-black text-rose-700">{totalStockUnits}</strong></span>
+                  <span>{tr('Total Available Units:', 'कुल उपलब्ध यूनिट:', 'एकूण उपलब्ध युनिट्स:')} <strong className="font-mono text-base font-black text-rose-700">{totalStockUnits}</strong></span>
                 </div>
               </div>
 
               {/* Filters */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Filter by Location Region</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{tr('Filter by Location Region', 'स्थान से फ़िल्टर करें', 'परिसरानुसार शोधा')}</label>
                   <select
                     value={stockLocation}
                     onChange={(e) => setStockLocation(e.target.value)}
                     className="w-full py-2 px-3 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
                   >
-                    <option value="">All Regions (तासगाव, बुधगाव, सांगली)</option>
-                    <option value="Tasgaon">Tasgaon (तासगाव)</option>
-                    <option value="Budhgaon">Budhgaon (बुधगाव)</option>
-                    <option value="Sangli">Sangli (सांगली)</option>
+                    <option value="">{tr('All Regions (Tasgaon, Budhgaon, Sangli)', 'सभी क्षेत्र (तासगांव, बुधगांव, सांगली)', 'सर्व परिसर (तासगाव, बुधगाव, सांगली)')}</option>
+                    <option value="Tasgaon">{tr('Tasgaon', 'तासगांव', 'तासगाव')}</option>
+                    <option value="Budhgaon">{tr('Budhgaon', 'बुधगांव', 'बुधगाव')}</option>
+                    <option value="Sangli">{tr('Sangli', 'सांगली', 'सांगली')}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Filter by Blood Group</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{tr('Filter by Blood Group', 'रक्त समूह से फ़िल्टर करें', 'रक्तगटानुसार शोधा')}</label>
                   <select
                     value={stockBloodGroup}
                     onChange={(e) => setStockBloodGroup(e.target.value)}
                     className="w-full py-2 px-3 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
                   >
-                    <option value="">All Blood Groups (सर्व रक्तगट)</option>
+                    <option value="">{tr('All Blood Groups', 'सभी रक्त समूह', 'सर्व रक्तगट')}</option>
                     {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bg => (
                       <option key={bg} value={bg}>{bg}</option>
                     ))}
@@ -825,17 +841,17 @@ export default function BloodFinder() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Blood Component</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{tr('Blood Component', 'रक्त घटक', 'रक्त घटक')}</label>
                   <select
                     value={stockComponent}
                     onChange={(e) => setStockComponent(e.target.value)}
                     className="w-full py-2 px-3 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
                   >
-                    <option value="">All Components (सर्व घटक)</option>
-                    <option value="Whole Blood">Whole Blood</option>
-                    <option value="Packed Red Blood Cells">Packed Red Blood Cells (PRBC)</option>
-                    <option value="Platelets">Platelets</option>
-                    <option value="Fresh Frozen Plasma">Fresh Frozen Plasma (FFP)</option>
+                    <option value="">{tr('All Components', 'सभी घटक', 'सर्व घटक')}</option>
+                    <option value="Whole Blood">{tr('Whole Blood', 'संपूर्ण रक्त (Whole Blood)', 'संपूर्ण रक्त (Whole Blood)')}</option>
+                    <option value="Packed Red Blood Cells">{tr('Packed Red Blood Cells (PRBC)', 'पैक्ड लाल रक्त कोशिकाएं (PRBC)', 'पॅक्ड रेड ब्लड सेल्स (PRBC)')}</option>
+                    <option value="Platelets">{tr('Platelets', 'प्लेटलेट्स', 'प्लेटलेट्स')}</option>
+                    <option value="Fresh Frozen Plasma">{tr('Fresh Frozen Plasma (FFP)', 'फ्रेश फ्रोजन प्लाज्मा (FFP)', 'फ्रेश फ्रोझन प्लाझ्मा (FFP)')}</option>
                   </select>
                 </div>
               </div>
@@ -844,12 +860,12 @@ export default function BloodFinder() {
             {/* Blood Banks Stock Cards */}
             {loadingStock ? (
               <div className="p-12 text-center text-slate-500 text-sm">
-                Fetching real-time inventory from Tasgaon, Budhgaon, and Sangli blood banks...
+                {tr('Fetching real-time inventory from Tasgaon, Budhgaon, and Sangli blood banks...', 'तासगांव, बुधगांव और सांगली ब्लड बैंकों से लाइव स्टॉक लोड हो रहा है...', 'तासगाव, बुधगाव आणि सांगली रक्तपेढ्यांमधून थेट माहिती मिळवत आहोत...')}
               </div>
             ) : stockData.length === 0 ? (
               <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 text-slate-500 space-y-2">
-                <p className="font-bold text-base text-slate-700">No matching stock found.</p>
-                <p className="text-xs">Try selecting 'All Blood Groups' or 'All Regions'.</p>
+                <p className="font-bold text-base text-slate-700">{tr('No matching stock found.', 'कोई उपयुक्त ब्लड स्टॉक नहीं मिला।', 'जुळणारा रक्तसाठा आढळला नाही.')}</p>
+                <p className="text-xs">{tr("Try selecting 'All Blood Groups' or 'All Regions'.", "कृपया 'सभी रक्त समूह' या 'सभी क्षेत्र' चुनें।", "कृपया 'सर्व रक्तगट' किंवा 'सर्व परिसर' निवडून पहा.")}</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -860,7 +876,7 @@ export default function BloodFinder() {
                         <div className="flex items-center gap-2">
                           <h4 className="font-black text-base sm:text-lg text-slate-900">{bank.name}</h4>
                           <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                            {bank.location}
+                            {translateTerm(bank.location, language)}
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
@@ -885,7 +901,7 @@ export default function BloodFinder() {
                           className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold flex items-center gap-1"
                         >
                           <Navigation className="w-3.5 h-3.5 text-sky-600" />
-                          <span>GPS Route</span>
+                          <span>{tr('GPS Route', 'रास्ता देखें', 'रस्ता पहा')}</span>
                         </a>
                       </div>
                     </div>
@@ -896,7 +912,7 @@ export default function BloodFinder() {
                         <div key={stock.id} className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-1">
                           <span className="text-xs font-black text-rose-700 font-mono block">{stock.blood_group}</span>
                           <span className="text-base font-black text-slate-900 block">{stock.units_available}</span>
-                          <span className="text-[9px] text-slate-400 block truncate" title={stock.component}>
+                          <span className="text-[9px] text-slate-400 block truncate" title={translateTerm(stock.component, language)}>
                             {stock.component.replace('Packed Red Blood Cells', 'PRBC').replace('Fresh Frozen Plasma', 'FFP')}
                           </span>
                         </div>
@@ -920,42 +936,46 @@ export default function BloodFinder() {
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
                     <Users className="w-5 h-5 text-rose-600" />
-                    <span>Active Voluntary Blood Donors Network</span>
+                    <span>{tr('Active Voluntary Blood Donors Network', 'सक्रिय स्वैच्छिक रक्तदाता नेटवर्क', 'सक्रिय स्वयंसेवी रक्तदाता नेटवर्क')}</span>
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Pre-screened, verified blood donors available on-call for emergency hospital requirements in Tasgaon, Budhgaon, and Sangli.
+                    {tr(
+                      'Pre-screened, verified blood donors available on-call for emergency hospital requirements in Tasgaon, Budhgaon, and Sangli.',
+                      'तासगांव, बुधगांव और सांगली में आपातकालीन अस्पताल आवश्यकताओं के लिए कॉल पर उपलब्ध सत्यापित रक्तदाता।',
+                      'तासगाव, बुधगाव आणि सांगलीमधील तातडीच्या रुग्णालयांसाठी फोनवर उपलब्ध प्रमाणित रक्तदाते.'
+                    )}
                   </p>
                 </div>
 
                 <span className="text-xs font-bold text-slate-500">
-                  Total Active Donors: <strong className="text-rose-600 font-mono text-sm">{donorsList.length}</strong>
+                  {tr('Total Active Donors:', 'कुल सक्रिय दाता:', 'एकूण सक्रिय दाते:')} <strong className="text-rose-600 font-mono text-sm">{donorsList.length}</strong>
                 </span>
               </div>
 
               {/* Filters */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Location Region</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{tr('Location Region', 'स्थान क्षेत्र', 'परिसर')}</label>
                   <select
                     value={donorLocation}
                     onChange={(e) => setDonorLocation(e.target.value)}
                     className="w-full py-2 px-3 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
                   >
-                    <option value="">All Regions (तासगाव, बुधगाव, सांगली)</option>
-                    <option value="Tasgaon">Tasgaon (तासगाव)</option>
-                    <option value="Budhgaon">Budhgaon (बुधगाव)</option>
-                    <option value="Sangli">Sangli (सांगली)</option>
+                    <option value="">{tr('All Regions (Tasgaon, Budhgaon, Sangli)', 'सभी क्षेत्र (तासगांव, बुधगांव, सांगली)', 'सर्व परिसर (तासगाव, बुधगाव, सांगली)')}</option>
+                    <option value="Tasgaon">{tr('Tasgaon', 'तासगांव', 'तासगाव')}</option>
+                    <option value="Budhgaon">{tr('Budhgaon', 'बुधगांव', 'बुधगाव')}</option>
+                    <option value="Sangli">{tr('Sangli', 'सांगली', 'सांगली')}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Blood Group</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">{tr('Blood Group', 'रक्त समूह', 'रक्तगट')}</label>
                   <select
                     value={donorBloodGroup}
                     onChange={(e) => setDonorBloodGroup(e.target.value)}
                     className="w-full py-2 px-3 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
                   >
-                    <option value="">All Blood Groups (सर्व रक्तगट)</option>
+                    <option value="">{tr('All Blood Groups', 'सभी रक्त समूह', 'सर्व रक्तगट')}</option>
                     {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bg => (
                       <option key={bg} value={bg}>{bg}</option>
                     ))}
@@ -967,11 +987,11 @@ export default function BloodFinder() {
             {/* Donors Grid */}
             {loadingDonors ? (
               <div className="p-12 text-center text-slate-500 text-sm">
-                Loading emergency donors across Tasgaon, Budhgaon & Sangli...
+                {tr('Loading emergency donors across Tasgaon, Budhgaon & Sangli...', 'तासगांव, बुधगांव और सांगली से आपातकालीन रक्तदाता लोड हो रहे हैं...', 'तासगाव, बुधगाव आणि सांगलीमधील रक्तदात्यांची यादी लोड होत आहे...')}
               </div>
             ) : donorsList.length === 0 ? (
               <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 text-slate-500">
-                No donors found matching criteria.
+                {tr('No donors found matching criteria.', 'चुने गए मानदंडों से मेल खाने वाला कोई रक्तदाता नहीं मिला।', 'निवडलेल्या निकषांनुसार कोणतेही रक्तदाते आढळले नाहीत.')}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -984,18 +1004,18 @@ export default function BloodFinder() {
                         </span>
                         <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 flex items-center gap-1 border border-emerald-200">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          <span>Eligible Donor</span>
+                          <span>{tr('Eligible Donor', 'पात्र रक्तदाता', 'पात्र रक्तदाता')}</span>
                         </span>
                       </div>
 
                       <h4 className="font-extrabold text-base text-slate-900">{localizeName(donor.name, language)}</h4>
                       <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                         <MapPin className="w-3 h-3 text-slate-400" />
-                        <span>{donor.location}, Sangli District</span>
+                        <span>{translateTerm(donor.location, language)}, {tr('Sangli District', 'सांगली जिला', 'सांगली जिल्हा')}</span>
                       </p>
                       <div className="text-[11px] text-slate-500 mt-2 space-y-0.5">
-                        <p>Age: <strong className="text-slate-700">{donor.age}</strong> &bull; Gender: <strong className="text-slate-700">{donor.gender}</strong></p>
-                        <p>Last Donated: <strong className="text-slate-700">{donor.last_donation_date || 'Within safe window'}</strong></p>
+                        <p>{tr('Age:', 'आयु:', 'वय:')} <strong className="text-slate-700">{donor.age}</strong> &bull; {tr('Gender:', 'लिंग:', 'लिंग:')} <strong className="text-slate-700">{translateTerm(donor.gender, language)}</strong></p>
+                        <p>{tr('Last Donated:', 'अंतिम रक्तदान:', 'शेवटचे रक्तदान:')} <strong className="text-slate-700">{donor.last_donation_date || tr('Within safe window', 'सुरक्षित अवधि के भीतर', 'सुरक्षित कालावधीत')}</strong></p>
                       </div>
                     </div>
 
@@ -1004,7 +1024,7 @@ export default function BloodFinder() {
                       className="w-full py-2.5 rounded-2xl bg-slate-900 hover:bg-rose-600 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-xs"
                     >
                       <Phone className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Direct Call {donor.phone}</span>
+                      <span>{tr('Direct Call', 'सीधा कॉल करें', 'थेट कॉल करा')} {donor.phone}</span>
                     </a>
                   </div>
                 ))}
@@ -1022,10 +1042,14 @@ export default function BloodFinder() {
               <div>
                 <h3 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
                   <FileText className="w-5 h-5 text-rose-600" />
-                  <span>Recent Patient Blood Requests</span>
+                  <span>{tr('Recent Patient Blood Requests', 'हाल के रोगी रक्त अनुरोध', 'अलीकडील रुग्णांच्या रक्त मागण्या')}</span>
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Track hospital requirements, units needed, and parental records.
+                  {tr(
+                    'Track hospital requirements, units needed, and parental records.',
+                    'अस्पताल की आवश्यकताएं, जरूरी यूनिट और माता-पिता के रिकॉर्ड देखें।',
+                    'रुग्णालयाची गरज, आवश्यक युनिट्स व पालकांच्या नोंदी पहा.'
+                  )}
                 </p>
               </div>
 
@@ -1035,14 +1059,14 @@ export default function BloodFinder() {
                 className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Refresh</span>
+                <span>{tr('Refresh', 'रिफ़्रेश करें', 'रीफ्रेश करा')}</span>
               </button>
             </div>
 
             {loadingRequests ? (
-              <div className="p-8 text-center text-slate-500 text-sm">Loading requests...</div>
+              <div className="p-8 text-center text-slate-500 text-sm">{tr('Loading requests...', 'अनुरोध लोड हो रहे हैं...', 'विनंत्या लोड होत आहेत...')}</div>
             ) : requestsList.length === 0 ? (
-              <div className="p-8 text-center text-slate-500 text-sm">No recent requests recorded.</div>
+              <div className="p-8 text-center text-slate-500 text-sm">{tr('No recent requests recorded.', 'कोई हालिया रक्त अनुरोध दर्ज नहीं है।', 'अलीकडील कोणतीही मागणी नोंदवलेली नाही.')}</div>
             ) : (
               <div className="divide-y divide-slate-100">
                 {requestsList.map(req => (
@@ -1060,11 +1084,11 @@ export default function BloodFinder() {
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mt-1">
-                        Hospital: <strong>{req.hospital_name}</strong> &bull; Region: <strong>{req.location}</strong> &bull; Needed: <strong>{req.units_needed} Unit(s) {req.component_type}</strong>
+                        {tr('Hospital:', 'अस्पताल:', 'रुग्णालय:')} <strong>{req.hospital_name}</strong> &bull; {tr('Region:', 'क्षेत्र:', 'परिसर:')} <strong>{translateTerm(req.location, language)}</strong> &bull; {tr('Needed:', 'आवश्यक:', 'गरज:')} <strong>{req.units_needed} {tr('Unit(s)', 'यूनिट', 'युनिट्स')} {translateTerm(req.component_type, language)}</strong>
                       </p>
                       {req.compatibility_summary && (
                         <p className="text-[11px] text-sky-700 mt-1">
-                          Parent Record: {req.compatibility_summary}
+                          {tr('Parent Record:', 'माता-पिता रिकॉर्ड:', 'पालक नोंद:')} {req.compatibility_summary}
                         </p>
                       )}
                     </div>
@@ -1074,7 +1098,7 @@ export default function BloodFinder() {
                       className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
                     >
                       <Phone className="w-3.5 h-3.5" />
-                      <span>Contact ({req.contact_phone})</span>
+                      <span>{tr('Contact', 'संपर्क करें', 'संपर्क साधा')} ({req.contact_phone})</span>
                     </a>
                   </div>
                 ))}

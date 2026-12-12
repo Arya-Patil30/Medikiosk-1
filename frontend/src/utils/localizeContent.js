@@ -721,6 +721,19 @@ const TERM_TRANSLATIONS = {
   'Cortical discontinuity / fracture line localized': { hi: 'हड्डी की सतह में दरार / फ्रैक्चर रेखा पाई गई', mr: 'हाडामध्ये स्पष्ट फ्रॅक्चर / तडा आढळला' },
   'Localized soft tissue swelling evident': { hi: 'आसपास के ऊतकों में सूजन दिखाई दी', mr: 'जखमेच्या ठिकाणी मऊ उतींवर सूज दिसत आहे' },
   'Surrounding bone alignment evaluated': { hi: 'आसपास की हड्डियों के संरेखण की जांच की गई', mr: 'जवळच्या हाडांची रचना तपासली गेली' },
+  'Surrounding structural alignment evaluated': { hi: 'आसपास की संरचनात्मक स्थिति की जांच की गई', mr: 'जवळच्या भागाची रचना तपासली गेली' },
+  'Neurosurgeon / Orthopedic Craniofacial Trauma Surgeon': { hi: 'न्यूरोसर्जन / क्रैनियोफेशियल ट्रॉमा विशेषज्ञ', mr: 'न्यूरोसर्जन / क्रॅनिओफेशियल ट्रॉमा तज्ज्ञ' },
+  'Senior Neurosurgeon / Orthopedic Craniofacial Trauma Surgeon (Urgent 24–48h)': { hi: 'वरिष्ठ न्यूरोसर्जन / क्रैनियोफेशियल ट्रॉमा विशेषज्ञ (तत्काल 24–48 घंटे)', mr: 'वरिष्ठ न्यूरोसर्जन / क्रॅनिओफेशियल ट्रॉमा तज्ज्ञ (तातडीचे २४–४८ तास)' },
+  'Senior Orthopedic Surgeon (Urgent 24–48h)': { hi: 'वरिष्ठ अस्थि रोग विशेषज्ञ (तत्काल 24–48 घंटे)', mr: 'वरिष्ठ अस्थिरोग तज्ज्ञ (तातडीचे २४–४८ तास)' },
+  'Whole Blood': { hi: 'संपूर्ण रक्त (Whole Blood)', mr: 'संपूर्ण रक्त (Whole Blood)' },
+  'Packed Red Blood Cells': { hi: 'पैक्ड लाल रक्त कोशिकाएं (PRBC)', mr: 'पॅक्ड रेड ब्लड सेल्स (PRBC)' },
+  'Platelets': { hi: 'प्लेटलेट्स (Platelets)', mr: 'प्लेटलेट्स (Platelets)' },
+  'Fresh Frozen Plasma': { hi: 'फ्रेश फ्रोजन प्लाज्मा (FFP)', mr: 'फ्रेश फ्रोझन प्लाझ्मा (FFP)' },
+  'Immediate Emergency': { hi: 'तत्काल आपातकालीन (< 2 घंटे)', mr: 'तात्काळ आणीबाणी (< २ तास)' },
+  'Urgent within 24h': { hi: '24 घंटे के भीतर जरूरी', mr: '२४ तासांत तातडीचे' },
+  'Routine Planned': { hi: 'नियमित नियोजित सर्जरी', mr: 'नियोजित शस्त्रक्रिया' },
+  'Emergency / ICU Specialist': { hi: 'आपातकालीन / ICU विशेषज्ञ', mr: 'आणीबाणी / ICU तज्ज्ञ' },
+  'Priority Senior Specialist (24–48h)': { hi: 'प्राथमिकता वरिष्ठ विशेषज्ञ (24–48 घंटे)', mr: 'प्राधान्य वरिष्ठ तज्ज्ञ (२४–४८ तास)' },
 };
 
 export function translateTerm(term, lang) {

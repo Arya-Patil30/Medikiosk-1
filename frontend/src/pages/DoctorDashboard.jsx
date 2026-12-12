@@ -110,7 +110,7 @@ export default function DoctorDashboard() {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="flex flex-col items-center gap-3">
           <div className="w-10 h-10 border-4 border-teal-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm text-slate-600 font-semibold">Loading Doctor Clinical Desk...</p>
+          <p className="text-sm text-slate-600 font-semibold">{tr('Loading Doctor Clinical Desk...', 'डॉक्टर क्लिनिकल डेस्क लोड हो रहा है...', 'डॉक्टर क्लिनिकल डेस्क लोड होत आहे...')}</p>
         </div>
       </div>
     );

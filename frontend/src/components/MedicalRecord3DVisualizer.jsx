@@ -2213,7 +2213,7 @@ export default function MedicalRecord3DVisualizer({
           <button
             onClick={() => setInfoModalOpen(!infoModalOpen)}
             className="w-9 h-9 rounded-2xl bg-white/95 backdrop-blur-md shadow-xl border border-slate-200/80 flex items-center justify-center text-slate-700 hover:text-sky-600 hover:bg-white transition-all duration-150"
-            title="Clinical Record Details & Educational Notes"
+            title={tr('Clinical Record Details & Educational Notes', 'क्लिनिकल रिकॉर्ड विवरण व नोट्स', 'वैद्यकीय नोंद तपशील व माहिती')}
           >
             <Info className="w-4 h-4" />
           </button>
@@ -2433,7 +2433,7 @@ export default function MedicalRecord3DVisualizer({
           className={`px-2 py-1 rounded-xl font-bold transition-colors ${
             layers.skeletal ? 'bg-slate-700 text-sky-400' : 'text-slate-400 hover:text-white'
           }`}
-          title="Toggle Bone / Skeletal Layer"
+          title={tr('Toggle Bone / Skeletal Layer', 'हड्डियों का स्तर दिखाएँ/छिपाएँ', 'हाडांचा स्तर दाखवा/लपवा')}
         >
           🦴 {language === 'mr' ? 'हाडे' : language === 'hi' ? 'हड्डियां' : 'Bones'}
         </button>
@@ -2451,7 +2451,7 @@ export default function MedicalRecord3DVisualizer({
           className={`px-2 py-1 rounded-xl font-bold transition-colors ${
             layers.vascular ? 'bg-slate-700 text-red-400' : 'text-slate-400 hover:text-white'
           }`}
-          title="Toggle Vascular Network"
+          title={tr('Toggle Vascular Network', 'रक्तवाहिनियां दिखाएँ/छिपाएँ', 'रक्तवाहिन्या दाखवा/लपवा')}
         >
           🩸 {language === 'mr' ? 'रक्तवाहिन्या' : language === 'hi' ? 'रक्तवाहिनी' : 'Vessels'}
         </button>
@@ -2460,7 +2460,7 @@ export default function MedicalRecord3DVisualizer({
           className={`px-2 py-1 rounded-xl font-bold transition-colors ${
             layers.instruments ? 'bg-slate-700 text-amber-400' : 'text-slate-400 hover:text-white'
           }`}
-          title="Toggle Surgical / Internal Structures"
+          title={tr('Toggle Surgical / Internal Structures', 'आंतरिक संरचना दिखाएँ/छिपाएँ', 'आतील रचना दाखवा/लपवा')}
         >
           🛠️ {language === 'mr' ? 'आंतरिक' : language === 'hi' ? 'आंतरिक' : 'Internal'}
         </button>
@@ -2469,7 +2469,7 @@ export default function MedicalRecord3DVisualizer({
           className={`px-2 py-1 rounded-xl font-bold transition-colors ${
             layers.hotspots ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-white'
           }`}
-          title="Toggle Callout Hotspot Pins"
+          title={tr('Toggle Callout Hotspot Pins', 'हॉटस्पॉट पिन्स दिखाएँ/छिपाएँ', 'पिन्स दाखवा/लपवा')}
         >
           🏷️ {language === 'mr' ? 'पिन्स' : language === 'hi' ? 'पिन्स' : 'Pins'}
         </button>
@@ -2477,14 +2477,14 @@ export default function MedicalRecord3DVisualizer({
         <button
           onClick={() => setCameraView('anterior')}
           className="p-1.5 text-slate-300 hover:text-white rounded-lg"
-          title="Front View"
+          title={tr('Front View', 'सामने का दृश्य', 'पुढील दृश्य')}
         >
           <Eye className="w-4 h-4" />
         </button>
         <button
           onClick={() => setCameraView('anterior')}
           className="p-1.5 text-slate-300 hover:text-white rounded-lg"
-          title="Reset Camera"
+          title={tr('Reset Camera', 'कैमरा रीसेट करें', 'कॅमेरा रीसेट करा')}
         >
           <RotateCcw className="w-4 h-4" />
         </button>
