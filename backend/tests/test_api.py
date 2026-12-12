@@ -586,4 +586,35 @@ def test_adaptable_negation_guards_and_unseen_imaging_pathologies(client):
     assert usg_rep['affected_organ'] == 'kidneys'
 
 
+def test_red_highlighted_lower_leg_fracture_detected(client):
+    import io
+    from PIL import Image, ImageDraw
+
+    # Dark lower-leg tibia/fibula X-ray with ankle/foot flare at bottom and red fracture highlight
+    leg_img = Image.new('RGB', (240, 320), (6, 6, 6))
+    draw = ImageDraw.Draw(leg_img)
+    # Faint dark red fracture aura glow (like highlighted trauma illustrations)
+    draw.ellipse([(65, 95), (175, 195)], fill=(70, 8, 8))
+    # Bright vertical tibia/fibula shaft top -> mid -> flaring horizontally into foot/calcaneus at bottom
+    draw.rectangle([(108, 10), (138, 128)], fill=(235, 225, 225))
+    draw.rectangle([(106, 142), (136, 250)], fill=(235, 225, 225))
+    draw.polygon([(60, 295), (175, 295), (155, 248), (105, 248)], fill=(230, 225, 225))
+
+    buf = io.BytesIO()
+    leg_img.save(buf, format='PNG')
+    buf.seek(0)
+    res = client.post(
+        '/api/reports/upload',
+        data={'file': (buf, 'Screenshot_20261212_lowerleg.png')},
+        content_type='multipart/form-data'
+    )
+    assert res.status_code == 200
+    rep = res.get_json()['report']
+    assert rep['modality'] == 'xray'
+    assert rep['affected_organ'] == 'bones'
+    assert rep['bone_part'] == 'lower_leg'
+    assert 'Orthopedic' in rep['specialist_recommended']
+
+
+
 

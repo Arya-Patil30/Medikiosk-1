@@ -16,12 +16,13 @@ def allowed_file(filename):
 
 
 def _compute_rgb_stats(raw_bytes):
-    """Computes luminance, saturation, and contrast fractions from packed RGB bytes."""
+    """Computes luminance, saturation, bright-bone saturation, and contrast fractions from packed RGB bytes."""
     total_px = len(raw_bytes) // 3
     if total_px <= 0:
         return None
     sum_l = 0.0
     sum_s = 0.0
+    sum_bright_s = 0.0
     dark_cnt = 0
     white_cnt = 0
     bone_bright_cnt = 0
@@ -41,19 +42,46 @@ def _compute_rgb_stats(raw_bytes):
             white_cnt += 1
         if lum > 110.0:
             bone_bright_cnt += 1
+            sum_bright_s += sat
     return {
         'mean_l': sum_l / total_px,
         'mean_s': sum_s / total_px,
+        'bright_mean_s': (sum_bright_s / bone_bright_cnt) if bone_bright_cnt > 0 else 0.0,
         'dark_frac': dark_cnt / total_px,
         'white_frac': white_cnt / total_px,
         'bone_bright_frac': bone_bright_cnt / total_px,
     }
 
 
+def _stats_look_like_radiograph(stats):
+    """Evaluates whether RGB stats match monochrome, film-tinted, or fracture-highlighted radiographs."""
+    if not stats:
+        return False
+    # Classic dark grayscale / subtly film-tinted radiograph
+    if (
+        stats['mean_s'] < 30.0
+        and stats['dark_frac'] >= 0.28
+        and stats['mean_l'] < 155.0
+        and stats['white_frac'] < 0.55
+        and stats['bone_bright_frac'] >= 0.05
+    ):
+        return True
+    # Dark-field medical radiograph with focal red/orange fracture pain highlight glow
+    if (
+        stats['dark_frac'] >= 0.35
+        and stats['mean_l'] < 130.0
+        and stats['white_frac'] < 0.35
+        and stats['bone_bright_frac'] >= 0.06
+        and stats.get('bright_mean_s', 255.0) < 75.0
+    ):
+        return True
+    return False
+
+
 def is_radiograph_image(file_path):
     """
     Lightweight Pillow-based visual check to distinguish dark grayscale/low-sat
-    X-ray/MRI images from white paper lab sheets (works without OpenCV/NumPy).
+    and highlighted X-ray/MRI images from paper lab sheets (works without OpenCV/NumPy).
     """
     ext = os.path.splitext(file_path or '')[1].lower()
     if ext not in {'.png', '.jpg', '.jpeg', '.webp', '.bmp', '.tiff'}:
@@ -68,22 +96,12 @@ def is_radiograph_image(file_path):
                 return False
             raw = rgb.tobytes()
             stats = _compute_rgb_stats(raw)
-            if not stats:
-                return False
-
-            # Direct dark grayscale radiograph check (includes subtle blue X-ray film tint)
-            if (
-                stats['mean_s'] < 30.0
-                and stats['dark_frac'] >= 0.28
-                and stats['mean_l'] < 155.0
-                and stats['white_frac'] < 0.55
-                and stats['bone_bright_frac'] >= 0.05
-            ):
+            if _stats_look_like_radiograph(stats):
                 return True
 
             # Handle X-ray screenshots with white paper borders / caption bars:
             # inspect the sub-region excluding outer bright rows (row mean > 195).
-            if stats['white_frac'] < 0.70 and stats['dark_frac'] >= 0.20:
+            if stats and stats['white_frac'] < 0.70 and stats['dark_frac'] >= 0.20:
                 row_stride = w * 3
                 kept_rows = []
                 for y in range(h):
@@ -95,13 +113,7 @@ def is_radiograph_image(file_path):
                         kept_rows.append(raw[row_start:row_start + row_stride])
                 if len(kept_rows) >= max(12, int(h * 0.35)):
                     roi_stats = _compute_rgb_stats(b''.join(kept_rows))
-                    if (
-                        roi_stats
-                        and roi_stats['mean_s'] < 28.0
-                        and roi_stats['dark_frac'] >= 0.32
-                        and roi_stats['mean_l'] < 150.0
-                        and roi_stats['bone_bright_frac'] >= 0.05
-                    ):
+                    if _stats_look_like_radiograph(roi_stats):
                         return True
         return False
     except Exception:
@@ -111,26 +123,32 @@ def is_radiograph_image(file_path):
 def infer_xray_bone_part_from_image(file_path):
     """
     Lightweight Pillow-based structural cue detector for raw X-ray images lacking
-    body-part captions: distinguishes dual-shaft forearm/wrist radiographs vs
-    multi-ray hand radiographs without requiring OpenCV or NumPy.
+    body-part captions: distinguishes hand rays, forearm shafts, and lower-leg/foot
+    radiographs (including fracture-highlighted illustrations) without OpenCV/NumPy.
     """
     try:
         from PIL import Image
         with Image.open(file_path) as im:
-            gray = im.convert('L')
-            gray.thumbnail((260, 260))
-            w, h = gray.size
+            rgb = im.convert('RGB')
+            rgb.thumbnail((260, 260))
+            w, h = rgb.size
             if w < 40 or h < 40:
                 return None
-            raw = gray.tobytes()
-            rows = [raw[y * w:(y + 1) * w] for y in range(h)]
+            rgb_raw = rgb.tobytes()
+            gray_flat = [
+                int((rgb_raw[i] * 299 + rgb_raw[i + 1] * 587 + rgb_raw[i + 2] * 114) / 1000.0)
+                for i in range(0, w * h * 3, 3)
+            ]
+            rows = [gray_flat[y * w:(y + 1) * w] for y in range(h)]
 
             # Trim bright non-radiograph caption strips at top/bottom
             xray_row_indices = [y for y, row in enumerate(rows) if (sum(row) / w) < 190.0]
             if len(xray_row_indices) > 10:
                 roi_rows = rows[xray_row_indices[0]:xray_row_indices[-1] + 1]
+                y_offset = xray_row_indices[0]
             else:
                 roi_rows = rows
+                y_offset = 0
             rh = len(roi_rows)
             if rh < 40:
                 return None
@@ -160,35 +178,62 @@ def infer_xray_bone_part_from_image(file_path):
             p72 = float(flat[min(len(flat) - 1, int(0.72 * len(flat)))])
             thresh = max(p72, 85.0)
 
-            # Trim empty dark air-margin rows above fingertips / below wrist so ratios align to anatomy
+            # Trim empty dark air-margin rows above/below bone anatomy
             active_y = [y for y, row in enumerate(sub_rows) if any(px > thresh for px in row)]
             if len(active_y) >= 30:
+                y_offset += active_y[0]
                 sub_rows = sub_rows[active_y[0]:active_y[-1] + 1]
                 sh = len(sub_rows)
 
             def _runs(y0, y1):
                 counts = []
+                widths = []
                 for y in range(y0, y1):
                     row = sub_rows[y]
                     c = 0
+                    on_px = 0
                     prev_on = False
                     for px in row:
                         on = px > thresh
-                        if on and not prev_on:
-                            c += 1
+                        if on:
+                            on_px += 1
+                            if not prev_on:
+                                c += 1
                         prev_on = on
                     counts.append(c)
+                    widths.append(on_px / float(sw))
                 if not counts:
-                    return 0.0, 0
-                return (sum(counts) / len(counts)), max(counts)
+                    return 0.0, 0, 0.0
+                return (sum(counts) / len(counts)), max(counts), (sum(widths) / len(widths))
 
-            top_avg, top_max = _runs(0, max(1, int(0.30 * sh)))
-            mid_avg, _ = _runs(int(0.35 * sh), max(int(0.35 * sh) + 1, int(0.75 * sh)))
+            top_avg, top_max, _ = _runs(0, max(1, int(0.30 * sh)))
+            mid_avg, _, mid_w = _runs(int(0.35 * sh), max(int(0.35 * sh) + 1, int(0.70 * sh)))
+            _, _, bot_w = _runs(int(0.70 * sh), sh)
 
+            # Dual-view forearm/wrist vs multi-ray hand
             if top_avg >= 3.2 and top_max >= 5 and 1.7 <= mid_avg <= 3.15:
                 return 'forearm'
             if top_avg >= 3.4 and mid_avg >= 3.15:
                 return 'hand'
+
+            # Vertical lower-leg shaft flaring horizontally into ankle/calcaneus/foot base
+            if top_max <= 3 and top_avg <= 2.4 and mid_w > 0 and bot_w >= mid_w * 1.55:
+                # Check if an explicit red highlight centers in the ankle/foot vs tibial/fibular shaft
+                red_ys = []
+                for y in range(y_offset, min(h, y_offset + sh)):
+                    row_idx = y * w * 3
+                    for x in range(best_col if has_full_divider else 0, w):
+                        p = row_idx + x * 3
+                        if rgb_raw[p] > 110 and (rgb_raw[p] - max(rgb_raw[p + 1], rgb_raw[p + 2])) > 45:
+                            red_ys.append((y - y_offset) / float(sh))
+                if len(red_ys) >= 40:
+                    red_y_mean = sum(red_ys) / len(red_ys)
+                    if red_y_mean >= 0.70:
+                        return 'foot'
+                return 'lower_leg'
+
+            if top_max <= 3 and 1.55 <= mid_avg <= 2.65:
+                return 'forearm'
             return None
     except Exception:
         return None
