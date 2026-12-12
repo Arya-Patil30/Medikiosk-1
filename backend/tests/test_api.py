@@ -616,5 +616,37 @@ def test_red_highlighted_lower_leg_fracture_detected(client):
     assert 'Orthopedic' in rep['specialist_recommended']
 
 
+def test_downward_foot_ankle_fracture_detected(client):
+    import io
+    from PIL import Image, ImageDraw
+
+    # AP ankle & foot X-ray (2 distal leg shafts at top flaring into 5 fanned toes at bottom)
+    foot_img = Image.new('RGB', (160, 360), (8, 8, 8))
+    draw = ImageDraw.Draw(foot_img)
+    # 2 parallel distal tibia/fibula shafts in top 40%
+    draw.rectangle([(52, 10), (76, 155)], fill=(200, 200, 200))
+    draw.rectangle([(98, 15), (112, 160)], fill=(215, 215, 215))
+    # Bright ankle plate + 5 fanned toe/metatarsal rays in bottom 30%
+    draw.rectangle([(48, 160), (115, 235)], fill=(195, 195, 195))
+    for x in (20, 48, 76, 104, 132):
+        draw.line([(78, 225), (x, 345)], fill=(220, 220, 220), width=9)
+
+    buf = io.BytesIO()
+    foot_img.save(buf, format='PNG')
+    buf.seek(0)
+    res = client.post(
+        '/api/reports/upload',
+        data={'file': (buf, 'Screenshot_20261212_ankle_foot.png')},
+        content_type='multipart/form-data'
+    )
+    assert res.status_code == 200
+    rep = res.get_json()['report']
+    assert rep['modality'] == 'xray'
+    assert rep['affected_organ'] == 'bones'
+    assert rep['bone_part'] == 'foot'
+    assert 'Foot' in rep['condition_name'] or 'Ankle' in rep['condition_name']
+
+
+
 
 

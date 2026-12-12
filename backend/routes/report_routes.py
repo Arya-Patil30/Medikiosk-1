@@ -206,19 +206,22 @@ def infer_xray_bone_part_from_image(file_path):
                     return 0.0, 0, 0.0
                 return (sum(counts) / len(counts)), max(counts), (sum(widths) / len(widths))
 
-            top_avg, top_max, _ = _runs(0, max(1, int(0.30 * sh)))
+            top_avg, top_max, top_w = _runs(0, max(1, int(0.30 * sh)))
             mid_avg, _, mid_w = _runs(int(0.35 * sh), max(int(0.35 * sh) + 1, int(0.70 * sh)))
-            _, _, bot_w = _runs(int(0.70 * sh), sh)
+            bot_avg, bot_max, bot_w = _runs(int(0.70 * sh), sh)
 
-            # Dual-view forearm/wrist vs multi-ray hand
+            # 1. Dual-view or upward-facing forearm/wrist vs multi-ray hand
             if top_avg >= 3.2 and top_max >= 5 and 1.7 <= mid_avg <= 3.15:
                 return 'forearm'
-            if top_avg >= 3.4 and mid_avg >= 3.15:
+            if top_avg >= 3.4 and mid_avg >= 3.15 and bot_avg <= top_avg:
                 return 'hand'
 
-            # Vertical lower-leg shaft flaring horizontally into ankle/calcaneus/foot base
+            # 2. Vertical ankle/foot AP X-ray with downward-fanned metatarsals/toes (e.g. ankle ORIF + 5 toes at bottom)
+            if bot_avg >= 3.2 and bot_max >= 5 and bot_avg > top_avg:
+                return 'foot'
+
+            # 3. Lateral lower-leg shaft flaring horizontally into ankle/calcaneus/foot base
             if top_max <= 3 and top_avg <= 2.4 and mid_w > 0 and bot_w >= mid_w * 1.55:
-                # Check if an explicit red highlight centers in the ankle/foot vs tibial/fibular shaft
                 red_ys = []
                 for y in range(y_offset, min(h, y_offset + sh)):
                     row_idx = y * w * 3
@@ -232,8 +235,18 @@ def infer_xray_bone_part_from_image(file_path):
                         return 'foot'
                 return 'lower_leg'
 
+            # 4. Dual parallel shafts (standalone forearm without hand/foot flare)
             if top_max <= 3 and 1.55 <= mid_avg <= 2.65:
                 return 'forearm'
+
+            # 5. Knee joint widening in center relative to shafts above/below
+            if top_max <= 3 and mid_w >= 0.14 and mid_w > top_w * 1.20 and mid_w > bot_w * 1.20 and bot_avg <= 2.5:
+                return 'knee'
+
+            # 6. Single continuous cortical shaft (thigh/femur vs upper arm)
+            if top_avg <= 1.8 and mid_avg <= 1.65 and bot_avg <= 2.0 and mid_w >= 0.08:
+                return 'femur' if sh >= sw * 1.1 else 'arm'
+
             return None
     except Exception:
         return None
