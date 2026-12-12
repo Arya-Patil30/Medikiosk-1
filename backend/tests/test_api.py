@@ -513,3 +513,77 @@ def test_hand_fracture_upload_never_defaults_to_heart(client, tmp_path):
     assert 'Cardiologist' not in rep_c['specialist_recommended']
 
 
+# 16. Adaptable New Data Analysis: Unlisted Tests, Custom Ref Ranges, Negation & Dynamic Pathologies
+def test_adaptable_new_biomarkers_and_custom_manual_entry(client):
+    # A. New lab report text with previously unseen biomarkers + TSH high + SI Platelets + custom male Hb ref range
+    res_text = client.post('/api/reports/analyze', json={
+        'title': 'Custom Lab Panel',
+        'text': (
+            'Serum TSH : 9.4 uIU/mL (0.45 - 4.5)\n'
+            'Serum Potassium : 6.2 mmol/L (3.5 - 5.1)\n'
+            'Platelets : 210 x10^3/uL (150 - 450)\n'
+            'Hemoglobin : 13.0 g/dL (13.5 - 17.5)\n'
+            'Serum Ferritin : 8.5 ng/mL (15.0 - 250.0)\n'
+            'Serum Cortisol : 34.0 mcg/dL (5.0 - 23.0)\n'
+        )
+    })
+    assert res_text.status_code == 200
+    rep = res_text.get_json()['report']
+    assert rep['modality'] == 'blood_test'
+    params_by_name = {p['name']: p for p in rep['parameters']}
+    assert 'TSH (Thyroid Stimulating Hormone)' in params_by_name
+    assert params_by_name['TSH (Thyroid Stimulating Hormone)']['status'] == 'High'
+    assert params_by_name['Serum Potassium (K+)']['status'] == 'High'
+    assert params_by_name['Platelet Count']['status'] == 'Normal'
+    assert params_by_name['Hemoglobin (Hb)']['status'] == 'Low'
+    assert 'Serum Cortisol' in params_by_name
+    assert params_by_name['Serum Cortisol']['status'] == 'High'
+
+    # B. Custom parameters passed via manual_data JSON
+    res_manual = client.post('/api/reports/analyze', json={
+        'title': 'Direct Custom Biomarkers',
+        'manual_data': {
+            'custom_parameters': [
+                {'name': 'Serum Lipase', 'value': 240, 'unit': 'U/L', 'low_ref': 10, 'high_ref': 60}
+            ]
+        }
+    })
+    assert res_manual.status_code == 200
+    mrep = res_manual.get_json()['report']
+    assert mrep['affected_organ'] == 'pancreas'
+    assert mrep['severity'] in ('Mild', 'Moderate', 'Severe')
+    assert len(mrep['parameters']) == 1
+
+
+def test_adaptable_negation_guards_and_unseen_imaging_pathologies(client):
+    # A. Chest X-ray stating 'No fracture. No pneumonia.' must stay Normal
+    res_norm = client.post('/api/reports/analyze', json={
+        'modality': 'xray',
+        'text': 'CHEST X-RAY PA VIEW: Lung fields clear. No pneumonia. No fracture seen. Cardiothoracic ratio normal.'
+    })
+    assert res_norm.status_code == 200
+    assert res_norm.get_json()['report']['severity'] == 'Normal'
+
+    # B. Brain MRI tumor finding not in top 3 presets must dynamically map to brain & Neurologist
+    res_tumor = client.post('/api/reports/analyze', json={
+        'modality': 'mri',
+        'text': 'BRAIN MRI: Impression: Left frontal meningioma mass lesion with mild perilesional edema.'
+    })
+    assert res_tumor.status_code == 200
+    tumor_rep = res_tumor.get_json()['report']
+    assert tumor_rep['affected_organ'] == 'brain'
+    assert tumor_rep['severity'] in ('Severe', 'Critical', 'Moderate')
+    assert 'Neuro' in tumor_rep['specialist_recommended']
+
+    # C. Ultrasound renal stone finding + Admin 'ct' alias handling
+    res_usg = client.post('/api/reports/analyze', json={
+        'modality': 'usg',
+        'text': 'USG KUB: Right renal calculus 7mm with moderate hydronephrosis.'
+    })
+    assert res_usg.status_code == 200
+    usg_rep = res_usg.get_json()['report']
+    assert usg_rep['modality'] == 'ultrasound'
+    assert usg_rep['affected_organ'] == 'kidneys'
+
+
+

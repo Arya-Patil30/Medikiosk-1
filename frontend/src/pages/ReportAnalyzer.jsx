@@ -5,7 +5,7 @@ import {
   FileCheck, ShieldAlert, Sparkles, RefreshCw, Info, ArrowUpRight,
   ArrowDownRight, Eye, Volume2, VolumeX, Printer, Sliders,
   Stethoscope, HeartPulse, Clipboard, ChevronRight, Activity, X,
-  MapPin, Star, Calendar, Clock, Phone, Award, Navigation
+  MapPin, Star, Calendar, Clock, Phone, Award, Navigation, Plus
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
@@ -42,6 +42,8 @@ export default function ReportAnalyzer() {
   const [reportTitle, setReportTitle] = useState('');
   const [uploadModality, setUploadModality] = useState('');
   const [uploadBonePart, setUploadBonePart] = useState('');
+  const [pasteModality, setPasteModality] = useState('');
+  const [pasteBonePart, setPasteBonePart] = useState('');
   const [pastedText, setPastedText] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [uploadStatusText, setUploadStatusText] = useState('');
@@ -58,6 +60,7 @@ export default function ReportAnalyzer() {
 
   // Structured manual entry fields for realistic, natural patient reporting
   const [manualForm, setManualForm] = useState(EMPTY_MANUAL_FORM);
+  const [customParams, setCustomParams] = useState([]);
 
   const [imagePreviewUrl, setImagePreviewUrl] = useState(null);
   const [showQuickEntryWithFile, setShowQuickEntryWithFile] = useState(false);
@@ -258,7 +261,11 @@ export default function ReportAnalyzer() {
     setImagePreviewUrl(null);
     setUploadModality('');
     setUploadBonePart('');
+    setPasteModality('');
+    setPasteBonePart('');
     setPastedText('');
+    setManualForm(EMPTY_MANUAL_FORM);
+    setCustomParams([]);
     setErrorMsg('');
   };
 
@@ -386,7 +393,9 @@ export default function ReportAnalyzer() {
         headers: headers,
         body: JSON.stringify({
           title: reportTitle || 'Clinical Report Text Analysis',
-          text: pastedText
+          text: pastedText,
+          ...(pasteModality ? { modality: pasteModality } : {}),
+          ...(pasteBonePart ? { bone_part: pasteBonePart } : {})
         })
       });
 
@@ -413,11 +422,23 @@ export default function ReportAnalyzer() {
     const activeValues = Object.fromEntries(
       Object.entries(manualForm).filter(([_, v]) => v !== '' && v !== null)
     );
+    const validCustom = customParams.filter(
+      (cp) => cp.name && cp.name.trim() && cp.value !== '' && cp.value !== null && !isNaN(Number(cp.value))
+    );
 
-    if (Object.keys(activeValues).length === 0) {
-      setErrorMsg('Please enter at least one biomarker value to analyze.');
+    if (Object.keys(activeValues).length === 0 && validCustom.length === 0) {
+      setErrorMsg(tr(
+        'Please enter at least one biomarker value or add a custom lab test.',
+        'कृपया कम से कम एक बायोमार्कर मान या नया टेस्ट दर्ज करें।',
+        'कृपया किमान एक तपासणी मूल्य किंवा नवीन घटक नोंदवा.'
+      ));
       return;
     }
+
+    const payloadManualData = {
+      ...activeValues,
+      ...(validCustom.length > 0 ? { custom_parameters: validCustom } : {})
+    };
 
     setIsAnalyzing(true);
     setErrorMsg('');
@@ -432,7 +453,7 @@ export default function ReportAnalyzer() {
         headers: headers,
         body: JSON.stringify({
           title: reportTitle || 'Direct Biomarker Panel Evaluation',
-          manual_data: activeValues
+          manual_data: payloadManualData
         })
       });
 
@@ -1072,6 +1093,112 @@ export default function ReportAnalyzer() {
                 </div>
               </div>
 
+              {/* Dynamic Custom Biomarkers Section for ANY New Test */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-extrabold text-slate-800">
+                      {tr('Add Any Other / Custom Lab Test', 'कोई भी अन्य / नया लैब टेस्ट जोड़ें', 'इतर कोणतीही नवीन लॅब चाचणी जोडा')}
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      {tr(
+                        'Enter unlisted biomarkers (e.g. Potassium, Ferritin, Amylase, D-Dimer, T3/T4) with your lab normal range.',
+                        'अपनी रिपोर्ट के कोई भी अन्य टेस्ट (जैसे पोटैशियम, फेरिटिन, एमाइलेज, डी-डाइमर, T3/T4) और सामान्य सीमा दर्ज करें।',
+                        'तुमच्या अहवालातील इतर कोणतीही चाचणी (उदा. पोटॅशियम, फेरिटिन, अमायलेस, डी-डायमर, T3/T4) व सामान्य मर्यादा नोंदवा.'
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCustomParams((prev) => [
+                        ...prev,
+                        { name: '', value: '', unit: '', low_ref: '', high_ref: '' }
+                      ])
+                    }
+                    className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-1 shadow-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{tr('Add Custom Test', 'नया टेस्ट जोड़ें', 'नवीन चाचणी जोडा')}</span>
+                  </button>
+                </div>
+
+                {customParams.length > 0 && (
+                  <div className="space-y-2">
+                    {customParams.map((cp, idx) => (
+                      <div key={idx} className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-center bg-white p-2.5 rounded-xl border border-slate-200">
+                        <input
+                          type="text"
+                          placeholder={tr('Test Name (e.g. Potassium)', 'टेस्ट का नाम', 'चाचणीचे नाव')}
+                          value={cp.name}
+                          onChange={(e) => {
+                            const next = [...customParams];
+                            next[idx] = { ...next[idx], name: e.target.value };
+                            setCustomParams(next);
+                          }}
+                          className="col-span-2 sm:col-span-4 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                        />
+                        <input
+                          type="number"
+                          step="any"
+                          placeholder={tr('Value', 'मान', 'मूल्य')}
+                          value={cp.value}
+                          onChange={(e) => {
+                            const next = [...customParams];
+                            next[idx] = { ...next[idx], value: e.target.value };
+                            setCustomParams(next);
+                          }}
+                          className="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                        />
+                        <input
+                          type="text"
+                          placeholder={tr('Unit (mg/dL)', 'इकाई', 'एकक')}
+                          value={cp.unit}
+                          onChange={(e) => {
+                            const next = [...customParams];
+                            next[idx] = { ...next[idx], unit: e.target.value };
+                            setCustomParams(next);
+                          }}
+                          className="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800"
+                        />
+                        <input
+                          type="number"
+                          step="any"
+                          placeholder={tr('Min Ref', 'न्यूनतम', 'किमान')}
+                          value={cp.low_ref}
+                          onChange={(e) => {
+                            const next = [...customParams];
+                            next[idx] = { ...next[idx], low_ref: e.target.value };
+                            setCustomParams(next);
+                          }}
+                          className="sm:col-span-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800"
+                        />
+                        <input
+                          type="number"
+                          step="any"
+                          placeholder={tr('Max Ref', 'अधिकतम', 'कमाल')}
+                          value={cp.high_ref}
+                          onChange={(e) => {
+                            const next = [...customParams];
+                            next[idx] = { ...next[idx], high_ref: e.target.value };
+                            setCustomParams(next);
+                          }}
+                          className="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-800"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setCustomParams((prev) => prev.filter((_, i) => i !== idx))}
+                          className="sm:col-span-1 p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg flex justify-center"
+                          title={tr('Remove', 'हटाएं', 'काढून टाका')}
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {errorMsg && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-semibold flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
@@ -1095,6 +1222,50 @@ export default function ReportAnalyzer() {
           {/* TAB 3: Paste Text Directly */}
           {activeTab === 'paste' && (
             <form onSubmit={handlePastedTextSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    {tr('Report / Scan Type (Optional)', 'रिपोर्ट / स्कैन का प्रकार (वैकल्पिक)', 'अहवाल / स्कॅन प्रकार (ऐच्छिक)')}
+                  </label>
+                  <select
+                    value={pasteModality}
+                    onChange={(e) => setPasteModality(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  >
+                    <option value="">{tr('Auto-Detect (Smart AI)', 'स्वचालित पहचान (Smart AI)', 'स्वयंचलित ओळख (Smart AI)')}</option>
+                    <option value="blood_test">{tr('Blood Test / Lab Pathology', 'रक्त जांच / पैथोलॉजी', 'रक्त तपासणी / पॅथॉलॉजी')}</option>
+                    <option value="xray">{tr('X-Ray / Fracture Report', 'एक्स-रे / फ्रैक्चर रिपोर्ट', 'एक्स-रे / फ्रॅक्चर अहवाल')}</option>
+                    <option value="mri">{tr('MRI Scan', 'एमआरआई (MRI)', 'एमआरआय (MRI)')}</option>
+                    <option value="ct_scan">{tr('CT Scan', 'सीटी (CT) स्कैन', 'सीटी (CT) स्कॅन')}</option>
+                    <option value="ultrasound">{tr('Ultrasound (USG)', 'अल्ट्रासाउंड (सोनोग्राफी)', 'सोनोग्राफी (USG)')}</option>
+                    <option value="ecg">{tr('ECG Report', 'ईसीजी (ECG)', 'ईसीजी (ECG)')}</option>
+                  </select>
+                </div>
+
+                {pasteModality === 'xray' && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      {tr('Body Part / Bone Region (Optional)', 'शरीर का हिस्सा चुनें (वैकल्पिक)', 'शरीराचा भाग निवडा (ऐच्छिक)')}
+                    </label>
+                    <select
+                      value={pasteBonePart}
+                      onChange={(e) => setPasteBonePart(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    >
+                      <option value="">{tr('Auto-Detect from Text', 'टेक्स्ट से स्वचालित पहचान', 'मजकुरावरून स्वयंचलित ओळख')}</option>
+                      <option value="hand">{tr('Hand / Fingers', 'हाथ / उंगलियां', 'हात / बोटे')}</option>
+                      <option value="forearm">{tr('Wrist / Forearm', 'कलाई / अग्रबाहु', 'मनगट / हात')}</option>
+                      <option value="arm">{tr('Upper Arm / Shoulder', 'कंधा / बांह', 'खांदा / दंड')}</option>
+                      <option value="femur">{tr('Femur / Thigh Bone', 'जांघ की हड्डी', 'मांडीचे हाड')}</option>
+                      <option value="knee">{tr('Knee Joint', 'घुटने का जोड़', 'गुडघा')}</option>
+                      <option value="lower_leg">{tr('Lower Leg / Shin', 'निचला पैर', 'नडगी / पाय')}</option>
+                      <option value="foot">{tr('Foot / Ankle', 'पैर / टखना', 'पाऊल / घोटा')}</option>
+                      <option value="spine">{tr('Spine / Vertebrae', 'रीढ़ की हड्डी', 'पाठीचा कणा')}</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                   {tr('Paste Lab Report Text / Pathology Summary', 'लैब रिपोर्ट या जांच सारांश टेक्स्ट पेस्ट करें', 'लॅब अहवाल किंवा तपासणी मजकूर येथे पेस्ट करा')}

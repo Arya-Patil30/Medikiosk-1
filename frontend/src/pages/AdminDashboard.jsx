@@ -956,11 +956,12 @@ export default function AdminDashboard() {
                         onChange={(e) => setUploadModality(e.target.value)}
                         className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
                       >
+                        <option value="">{tr('Auto-Detect (Smart AI)', 'स्वचालित पहचान (Smart AI)', 'स्वयंचलित ओळख (Smart AI)')}</option>
                         <option value="blood_test">{tr('Blood Test / Biochemistry', 'रक्त जांच / पैथोलॉजी', 'रक्त तपासणी / पॅथॉलॉजी')}</option>
                         <option value="ecg">{tr('Electrocardiogram (ECG)', 'ईसीजी (ECG)', 'ईसीजी (ECG)')}</option>
                         <option value="xray">{tr('Digital X-Ray', 'डिजिटल एक्स-रे (X-Ray)', 'डिजिटल एक्स-रे (X-Ray)')}</option>
                         <option value="mri">{tr('Magnetic Resonance Imaging (MRI)', 'एमआरआई (MRI)', 'एमआरआय (MRI)')}</option>
-                        <option value="ct">{tr('Computed Tomography (CT)', 'सीटी (CT) स्कैन', 'सीटी (CT) स्कॅन')}</option>
+                        <option value="ct_scan">{tr('Computed Tomography (CT)', 'सीटी (CT) स्कैन', 'सीटी (CT) स्कॅन')}</option>
                         <option value="ultrasound">{tr('Ultrasound (USG)', 'अल्ट्रासाउंड (USG)', 'सोनोग्राफी (USG)')}</option>
                       </select>
                     </div>
@@ -998,11 +999,12 @@ export default function AdminDashboard() {
                         onChange={(e) => setUploadModality(e.target.value)}
                         className="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
                       >
+                        <option value="">{tr('Auto-Detect (Smart AI)', 'स्वचालित पहचान (Smart AI)', 'स्वयंचलित ओळख (Smart AI)')}</option>
                         <option value="blood_test">{tr('Blood Test / Biochemistry', 'रक्त जांच', 'रक्त तपासणी')}</option>
                         <option value="ecg">{tr('Electrocardiogram (ECG)', 'ईसीजी (ECG)', 'ईसीजी (ECG)')}</option>
                         <option value="xray">{tr('Digital X-Ray', 'एक्स-रे (X-Ray)', 'एक्स-रे (X-Ray)')}</option>
                         <option value="mri">MRI</option>
-                        <option value="ct">CT</option>
+                        <option value="ct_scan">CT</option>
                         <option value="ultrasound">{tr('Ultrasound', 'अल्ट्रासाउंड', 'सोनोग्राफी')}</option>
                       </select>
                     </div>

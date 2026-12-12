@@ -477,15 +477,26 @@ def upload_report_for_patient(current_user):
     if not target_patient or target_patient.role != 'patient':
         return jsonify({'error': 'Target patient not found or is not an enrolled patient.'}), 404
 
-    title = request.form.get('title') if not request.is_json else request.json.get('title')
-    modality = request.form.get('modality') if not request.is_json else request.json.get('modality')
-    scenario_id = request.form.get('scenario_id') if not request.is_json else request.json.get('scenario_id')
-    manual_text = request.form.get('text', '') if not request.is_json else request.json.get('text', '')
+    json_data = request.get_json(silent=True) or {}
+    title = json_data.get('title') or request.form.get('title')
+    modality = json_data.get('modality') or json_data.get('report_type') or request.form.get('modality') or request.form.get('report_type')
+    scenario_id = json_data.get('scenario_id') or request.form.get('scenario_id')
+    manual_text = json_data.get('text') or json_data.get('extracted_text') or request.form.get('text', '')
+    bone_part_hint = json_data.get('bone_part') or request.form.get('bone_part')
+    raw_manual_data = json_data.get('manual_data') or request.form.get('manual_data')
+    manual_dict = raw_manual_data if isinstance(raw_manual_data, dict) else None
+    if isinstance(raw_manual_data, str) and raw_manual_data.strip():
+        try:
+            manual_dict = json.loads(raw_manual_data)
+        except Exception:
+            manual_dict = None
     file = request.files.get('file') if not request.is_json else None
 
     extracted_text = manual_text or ""
     file_path = None
     filename_hint = title or ""
+    is_radiograph = False
+    visual_bone_part = None
 
     # If scenario_id provided, load authentic clinical scenario data
     if scenario_id and scenario_id in DEMO_SCENARIOS:
@@ -498,13 +509,17 @@ def upload_report_for_patient(current_user):
         file_path = f"admin_loaded_{scenario['filename']}"
 
     elif file:
+        from routes.report_routes import is_radiograph_image, infer_xray_bone_part_from_image
         filename = f"admin_loaded_patient_{patient_id}_{secure_filename(file.filename)}"
         full_path = os.path.join(current_app.config['UPLOAD_FOLDER'], filename)
         os.makedirs(current_app.config['UPLOAD_FOLDER'], exist_ok=True)
         file.save(full_path)
         file_path = filename
-        filename_hint = file.filename
-        
+        filename_hint = f"{file.filename} {title or ''}".strip()
+        is_radiograph = is_radiograph_image(full_path)
+        if is_radiograph and not bone_part_hint:
+            visual_bone_part = infer_xray_bone_part_from_image(full_path)
+
         file_text = extract_text_from_file(full_path)
         if file_text and not file_text.startswith("Error"):
             extracted_text = f"{extracted_text}\n{file_text}".strip()
@@ -513,12 +528,16 @@ def upload_report_for_patient(current_user):
     analysis = process_medical_report(
         text=extracted_text,
         filename=filename_hint,
-        user_specified_modality=modality
+        user_specified_modality=modality,
+        manual_data=manual_dict,
+        is_radiograph=is_radiograph,
+        bone_part_hint=bone_part_hint,
+        visual_bone_part=visual_bone_part
     )
 
     detected_modality = analysis.get('modality', modality or 'blood_test')
     severity = analysis.get('severity', 'Normal')
-    affected_organ = analysis.get('affected_organ', 'heart')
+    affected_organ = analysis.get('affected_organ') or 'general'
     condition_name = analysis.get('condition_name', title or 'Medical Investigation')
     specialist_recommended = analysis.get('specialist_recommended', 'General Physician')
     parameters = analysis.get('parameters', [])

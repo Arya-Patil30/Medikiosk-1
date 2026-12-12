@@ -733,7 +733,331 @@ MEDICAL_DICTIONARY = {
         'low_advice_mr': 'कमी टीएसएच म्हणजे थायरॉईड ग्रंथी अतिसक्रिय असणे (वजन झपाट्याने घटणे, छातीत धडधडणे).',
         'high_advice_en': 'High TSH indicates Hypothyroidism (underactive thyroid), causing fatigue, sluggish metabolism, cold sensitivity, and weight gain.',
         'high_advice_hi': 'बढ़ा टीएसएच हाइपोथायरॉयडिज्म (थकान, वजन बढ़ना, सुस्ती) दर्शाता है; थायरोक्सिन जांच कराएं।',
-        'low_advice_mr': 'वाढलेले टीएसएच म्हणजे थायरॉईड ग्रंथीचे कार्य मंदावणे (थकवा, वजन वाढणे, सुस्ती); गोळ्या सुरू करणे गरजेचे.'
+        'high_advice_mr': 'वाढलेले टीएसएच म्हणजे थायरॉईड ग्रंथीचे कार्य मंदावणे (थकवा, वजन वाढणे, सुस्ती); गोळ्या सुरू करणे गरजेचे.'
+    },
+    't3': {
+        'aliases': ['t3', 'total t3', 'free t3', 'ft3', 'triiodothyronine'],
+        'display_name': 'Triiodothyronine (T3 / Free T3)',
+        'unit': 'ng/dL',
+        'low_ref': 80.0,
+        'high_ref': 200.0,
+        'category': 'thyroid',
+        'associated_organ': 'brain',
+        'meaning_en': 'Active thyroid hormone regulating body temperature, heart rate, and cellular metabolism.',
+        'meaning_hi': 'सक्रिय थायरॉयड हार्मोन जो शरीर की ऊर्जा, हृदय गति और चयापचय को नियंत्रित करता है।',
+        'meaning_mr': 'शरीराची ऊर्जा, हृदयाची गती व चयापचय नियंत्रित करणारे सक्रिय थायरॉईड संप्रेरक.',
+        'low_advice_en': 'Low T3 indicates sluggish thyroid function (hypothyroidism) or non-thyroidal illness.',
+        'low_advice_hi': 'कम T3 स्तर मंद थायरॉयड या कमजोरी का संकेत हो सकता है।',
+        'low_advice_mr': 'कमी T3 प्रमाण मंद थायरॉईड कार्य दर्शवू शकते; डॉक्टरांचा सल्ला घ्या.',
+        'high_advice_en': 'Elevated T3 indicates hyperthyroidism; monitor pulse rate and consult an endocrinologist.',
+        'high_advice_hi': 'बढ़ा T3 स्तर हाइपरथायरॉयडिज्म दर्शाता है; डॉक्टर से परामर्श लें।',
+        'high_advice_mr': 'वाढलेले T3 प्रमाण अतिसक्रिय थायरॉईड (Hyperthyroidism) दर्शवते.'
+    },
+    't4': {
+        'aliases': ['t4', 'total t4', 'free t4', 'ft4', 'thyroxine'],
+        'display_name': 'Thyroxine (T4 / Free T4)',
+        'unit': 'mcg/dL',
+        'low_ref': 4.5,
+        'high_ref': 12.0,
+        'category': 'thyroid',
+        'associated_organ': 'brain',
+        'meaning_en': 'Primary circulating hormone secreted by the thyroid gland.',
+        'meaning_hi': 'थायरॉयड ग्रंथि द्वारा स्रावित मुख्य हार्मोन।',
+        'meaning_mr': 'थायरॉईड ग्रंथीतून स्रवणारे प्रमुख चयापचय संप्रेरक.',
+        'low_advice_en': 'Low T4 indicates hypothyroidism; requires thyroid hormone evaluation.',
+        'low_advice_hi': 'कम T4 हाइपोथायरॉयडिज्म का संकेत है; डॉक्टर से सलाह लें।',
+        'low_advice_mr': 'कमी T4 म्हणजे हायपोथायरॉईडीझम; डॉक्टरी तपासणी गरजेची.',
+        'high_advice_en': 'High T4 suggests hyperthyroidism or excess thyroid dose.',
+        'high_advice_hi': 'बढ़ा T4 हाइपरथायरॉयडिज्म या दवा की अधिक खुराक दिखाता है।',
+        'high_advice_mr': 'वाढलेले T4 अतिसक्रिय थायरॉईड दर्शवते.'
+    },
+    'sodium': {
+        'aliases': ['sodium', 'serum sodium', 's. sodium', 's.sodium', 'na+', 'serum na'],
+        'display_name': 'Serum Sodium (Na+)',
+        'unit': 'mmol/L',
+        'low_ref': 135.0,
+        'high_ref': 145.0,
+        'category': 'kidney',
+        'associated_organ': 'kidneys',
+        'meaning_en': 'Vital electrolyte maintaining fluid balance, blood pressure, and nerve-muscle signaling.',
+        'meaning_hi': 'प्रमुख इलेक्ट्रोलाइट जो शरीर में पानी, रक्तचाप और नसों के संकेतों को संतुलित रखता है।',
+        'meaning_mr': 'शरीरातील पाणी, रक्तदाब आणि मज्जातंतूंचे कार्य संतुलित ठेवणारे महत्त्वाचे क्षार.',
+        'low_advice_en': 'Hyponatremia (<135) can cause dizziness, confusion, weakness, or seizures if severe.',
+        'low_advice_hi': 'कम सोडियम से चक्कर, कमजोरी या भ्रम हो सकता है; तुरंत डॉक्टर को दिखाएं।',
+        'low_advice_mr': 'कमी सोडियममुळे चक्कर, थकवा किंवा गोंधळ होऊ शकतो; त्वरित डॉक्टरी सल्ला घ्या.',
+        'high_advice_en': 'Hypernatremia (>145) typically indicates dehydration and fluid deficit.',
+        'high_advice_hi': 'अधिक सोडियम पानी की कमी (डिहाइड्रेशन) दर्शाता है; पर्याप्त तरल पदार्थ लें।',
+        'high_advice_mr': 'वाढलेले सोडियम शरीरातील पाण्याची कमतरता दर्शवते.'
+    },
+    'potassium': {
+        'aliases': ['potassium', 'serum potassium', 's. potassium', 's.potassium', 'k+', 'serum k'],
+        'display_name': 'Serum Potassium (K+)',
+        'unit': 'mmol/L',
+        'low_ref': 3.5,
+        'high_ref': 5.1,
+        'category': 'kidney',
+        'associated_organ': 'kidneys',
+        'meaning_en': 'Critical electrolyte governing heart rhythm regularity and muscular contraction.',
+        'meaning_hi': 'दिल की धड़कन की लय और मांसपेशियों के संकुचन को नियंत्रित करने वाला मुख्य खनिज।',
+        'meaning_mr': 'हृदयाचे ठोके व स्नायूंचे आकुंचन सुरळीत ठेवणारे महत्त्वाचे क्षार.',
+        'low_advice_en': 'Hypokalemia (<3.5) causes muscle cramps, fatigue, and palpitations.',
+        'low_advice_hi': 'कम पोटैशियम से मांसपेशियों में ऐंठन और कमजोरी हो सकती है।',
+        'low_advice_mr': 'कमी पोटॅशियममुळे स्नायूंमध्ये गोळे येणे व अशक्तपणा जाणवतो.',
+        'high_advice_en': 'Hyperkalemia (>5.1) risks dangerous cardiac arrhythmias; urgent kidney and ECG evaluation needed.',
+        'high_advice_hi': 'बढ़ा पोटैशियम दिल की धड़कन पर असर डाल सकता है; तुरंत किडनी व ईसीजी जांच कराएं।',
+        'high_advice_mr': 'वाढलेले पोटॅशियम हृदयाच्या ठोक्यांसाठी धोकादायक ठरू शकते; त्वरित तपासणी करा.'
+    },
+    'chloride': {
+        'aliases': ['chloride', 'serum chloride', 's. chloride', 'cl-'],
+        'display_name': 'Serum Chloride (Cl-)',
+        'unit': 'mmol/L',
+        'low_ref': 96.0,
+        'high_ref': 107.0,
+        'category': 'kidney',
+        'associated_organ': 'kidneys',
+        'meaning_en': 'Electrolyte working with sodium to maintain acid-base and hydration equilibrium.',
+        'meaning_hi': 'सोडियम के साथ मिलकर शरीर के एसिड-बेस संतुलन को बनाए रखने वाला इलेक्ट्रोलाइट।',
+        'meaning_mr': 'शरीरातील आम्ल-अल्क संतुलन आणि पाण्याची पातळी राखणारे क्षार.',
+        'low_advice_en': 'Low chloride may appear after prolonged vomiting or diuretic use.',
+        'low_advice_hi': 'कम स्तर उल्टी या कुछ दवाओं के कारण हो सकता है।',
+        'low_advice_mr': 'कमी प्रमाण उलट्या किंवा औषधांच्या परिणामामुळे होऊ शकते.',
+        'high_advice_en': 'Elevated chloride may reflect dehydration or renal tubular acidosis.',
+        'high_advice_hi': 'अधिक स्तर पानी की कमी या किडनी दबाव से जुड़ सकता है।',
+        'high_advice_mr': 'वाढलेले प्रमाण पाण्याची कमतरता किंवा किडनीवरील ताण दर्शवू शकते.'
+    },
+    'egfr': {
+        'aliases': ['egfr', 'estimated gfr', 'gfr', 'glomerular filtration rate'],
+        'display_name': 'Estimated GFR (eGFR)',
+        'unit': 'mL/min/1.73m2',
+        'low_ref': 60.0,
+        'high_ref': 140.0,
+        'category': 'kidney',
+        'associated_organ': 'kidneys',
+        'meaning_en': 'Direct estimate of how efficiently kidney nephrons filter metabolic toxins.',
+        'meaning_hi': 'यह मापता है कि आपकी किडनी प्रति मिनट कितना रक्त साफ (फिल्टर) कर रही है।',
+        'meaning_mr': 'मूत्रपिंड (किडनी) प्रति मिनिट किती कार्यक्षमतेने रक्त शुद्ध करतात याचा अचूक मापदंड.',
+        'low_advice_en': 'Reduced eGFR (<60) suggests impaired renal filtration; consult a nephrologist and review medications.',
+        'low_advice_hi': 'कम eGFR (<60) किडनी की कार्यक्षमता में कमी दर्शाता है; नेफ्रोलॉजिस्ट से मिलें।',
+        'low_advice_mr': 'कमी eGFR (<६०) किडनीची कार्यक्षमता कमी झाल्याचे दर्शवते; नेफ्रोलॉजिस्टचा सल्ला घ्या.',
+        'high_advice_en': 'Healthy kidney filtration rate.',
+        'high_advice_hi': 'सामान्य और स्वस्थ किडनी फिल्ट्रेशन।',
+        'high_advice_mr': 'किडनीची कार्यक्षमता उत्तम आहे.'
+    },
+    'neutrophils': {
+        'aliases': ['neutrophils', 'neutrophil', 'polymorphs', 'segmented neutrophils'],
+        'display_name': 'Neutrophils (%)',
+        'unit': '%',
+        'low_ref': 40.0,
+        'high_ref': 75.0,
+        'category': 'cbc',
+        'associated_organ': 'lungs',
+        'meaning_en': 'Primary front-line white blood cells that fight bacterial infections.',
+        'meaning_hi': 'श्वेत रक्त कोशिकाओं का प्रकार जो जीवाणु (बैक्टीरियल) संक्रमण से लड़ता है।',
+        'meaning_mr': 'जिवाणूंच्या (बॅक्टेरिया) संसर्गाशी लढणाऱ्या मुख्य पांढऱ्या रक्तपेशी.',
+        'low_advice_en': 'Low neutrophils (neutropenia) may appear in viral infections.',
+        'low_advice_hi': 'कम न्यूट्रोफिल्स वायरल बुखार में देखे जा सकते हैं।',
+        'low_advice_mr': 'कमी प्रमाण व्हायरल संसर्गात दिसू शकते.',
+        'high_advice_en': 'Elevated neutrophils commonly indicate acute bacterial infection or inflammation.',
+        'high_advice_hi': 'बढ़े न्यूट्रोफिल्स सक्रिय बैक्टीरियल संक्रमण या सूजन का संकेत हैं।',
+        'high_advice_mr': 'वाढलेले न्यूट्रोफिल्स जिवाणू संसर्ग किंवा शरीरातील सूज दर्शवतात.'
+    },
+    'lymphocytes': {
+        'aliases': ['lymphocytes', 'lymphocyte'],
+        'display_name': 'Lymphocytes (%)',
+        'unit': '%',
+        'low_ref': 20.0,
+        'high_ref': 45.0,
+        'category': 'cbc',
+        'associated_organ': 'lungs',
+        'meaning_en': 'Adaptive immune white cells targeting viral infections and producing antibodies.',
+        'meaning_hi': 'वायरल संक्रमण से लड़ने और एंटीबॉडी बनाने वाली प्रतिरक्षा कोशिकाएं।',
+        'meaning_mr': 'विषाणूजन्य संसर्गाशी लढणाऱ्या व अँटीबॉडीज तयार करणाऱ्या पांढऱ्या पेशी.',
+        'low_advice_en': 'Low lymphocytes can occur during acute stress or bacterial infections.',
+        'low_advice_hi': 'कम लिम्फोसाइट्स तनाव या संक्रमण से हो सकते हैं।',
+        'low_advice_mr': 'कमी प्रमाण ताण किंवा तीव्र संसर्गात दिसू शकते.',
+        'high_advice_en': 'Elevated lymphocytes typically indicate a viral illness or immune activation.',
+        'high_advice_hi': 'बढ़े लिम्फोसाइट्स आमतौर पर वायरल संक्रमण दर्शाते हैं।',
+        'high_advice_mr': 'वाढलेले लिम्फोसाइट्स व्हायरल संसर्ग दर्शवतात.'
+    },
+    'eosinophils': {
+        'aliases': ['eosinophils', 'eosinophil'],
+        'display_name': 'Eosinophils (%)',
+        'unit': '%',
+        'low_ref': 0.0,
+        'high_ref': 6.0,
+        'category': 'cbc',
+        'associated_organ': 'lungs',
+        'meaning_en': 'Immune cells associated with allergic reactions, asthma, and parasitic defense.',
+        'meaning_hi': 'एलर्जी, अस्थमा और परजीवी संक्रमण में सक्रिय होने वाली रक्त कोशिकाएं।',
+        'meaning_mr': 'ॲलर्जी, दमा किंवा कृमी संसर्गाशी संबंधित पांढऱ्या पेशी.',
+        'low_advice_en': 'Normal baseline count.',
+        'low_advice_hi': 'सामान्य स्थिति।',
+        'low_advice_mr': 'सामान्य स्थिती.',
+        'high_advice_en': 'Eosinophilia (>6%) commonly reflects allergy, airway hypersensitivity, or parasitic exposure.',
+        'high_advice_hi': 'बढ़ा इओसिनोफिल एलर्जी या श्वसन संवेदनशीलता का संकेत है।',
+        'high_advice_mr': 'वाढलेले इओसिनोफिल्स ॲलर्जी किंवा श्वसन त्रासाचे लक्षण असू शकते.'
+    },
+    'rdw': {
+        'aliases': ['rdw', 'rdw-cv', 'rdw cv', 'red cell distribution width'],
+        'display_name': 'RDW-CV (Red Cell Width)',
+        'unit': '%',
+        'low_ref': 11.5,
+        'high_ref': 14.5,
+        'category': 'cbc',
+        'associated_organ': 'heart',
+        'meaning_en': 'Measures variation in red blood cell size; early marker of nutritional anemia.',
+        'meaning_hi': 'लाल रक्त कोशिकाओं के आकार में भिन्नता को मापता है; आयरन की कमी का शुरुआती संकेत।',
+        'meaning_mr': 'लाल रक्तपेशींच्या आकारातील फरक मोजतो; रक्तक्षयाचा सुरुवातीचा निर्देशांक.',
+        'low_advice_en': 'Uniform red cell size within healthy limits.',
+        'low_advice_hi': 'सामान्य स्थिति।',
+        'low_advice_mr': 'सामान्य स्थिती.',
+        'high_advice_en': 'Elevated RDW suggests iron, B12, or folate deficiency anemia.',
+        'high_advice_hi': 'बढ़ा RDW आयरन या विटामिन B12 की कमी से एनीमिया दर्शा सकता है।',
+        'high_advice_mr': 'वाढलेले RDW लोह किंवा व्हिटॅमिन B12 च्या कमतरतेचे लक्षण असू शकते.'
+    },
+    'mchc': {
+        'aliases': ['mchc', 'mean corpuscular hemoglobin concentration'],
+        'display_name': 'MCHC',
+        'unit': 'g/dL',
+        'low_ref': 31.5,
+        'high_ref': 36.0,
+        'category': 'cbc',
+        'associated_organ': 'heart',
+        'meaning_en': 'Average hemoglobin concentration inside each red blood cell.',
+        'meaning_hi': 'प्रत्येक लाल रक्त कोशिका के अंदर हीमोग्लोबिन की सांद्रता।',
+        'meaning_mr': 'प्रत्येक लाल रक्तपेशीतील हिमोग्लोबिनची सरासरी घनता.',
+        'low_advice_en': 'Low MCHC (hypochromia) often points to iron-deficiency anemia.',
+        'low_advice_hi': 'कम MCHC आयरन की कमी वाले एनीमिया का संकेत हो सकता है।',
+        'low_advice_mr': 'कमी MCHC लोहाच्या कमतरतेमुळे होणारा रक्तक्षय दर्शवतो.',
+        'high_advice_en': 'High MCHC requires hematology correlation.',
+        'high_advice_hi': 'अधिक MCHC पर डॉक्टर से परामर्श लें।',
+        'high_advice_mr': 'जास्त प्रमाण असल्यास डॉक्टरांचा सल्ला घ्या.'
+    },
+    'ggt': {
+        'aliases': ['ggt', 'ggtp', 'gamma gt', 'gamma glutamyl transferase'],
+        'display_name': 'GGT (Gamma-Glutamyl Transferase)',
+        'unit': 'U/L',
+        'low_ref': 5.0,
+        'high_ref': 55.0,
+        'category': 'liver',
+        'associated_organ': 'liver',
+        'meaning_en': 'Sensitive liver & bile-duct enzyme reflecting hepatic metabolic stress.',
+        'meaning_hi': 'लिवर और पित्त नली के दबाव या फैटी लिवर का संवेदनशील सूचक।',
+        'meaning_mr': 'यकृत व पित्ताशयावरील ताण दाखवणारे संवेदनशील एन्झाईम.',
+        'low_advice_en': 'Normal baseline biliary enzyme.',
+        'low_advice_hi': 'सामान्य स्थिति।',
+        'low_advice_mr': 'सामान्य स्थिती.',
+        'high_advice_en': 'Elevated GGT points to biliary congestion, fatty liver, or medication/alcohol strain.',
+        'high_advice_hi': 'बढ़ा GGT फैटी लिवर या पित्त नली की सूजन दिखाता है।',
+        'high_advice_mr': 'वाढलेले GGT फॅटी लिव्हर किंवा पित्ताशयाचा ताण दर्शवते.'
+    },
+    'amylase': {
+        'aliases': ['amylase', 'serum amylase', 's. amylase'],
+        'display_name': 'Serum Amylase',
+        'unit': 'U/L',
+        'low_ref': 25.0,
+        'high_ref': 115.0,
+        'category': 'diabetes',
+        'associated_organ': 'pancreas',
+        'meaning_en': 'Digestive enzyme secreted primarily by the pancreas.',
+        'meaning_hi': 'अग्न्याशय (पैंक्रियाज) द्वारा स्रावित पाचन एंजाइम।',
+        'meaning_mr': 'स्वादुपिंडातून (पॅन्क्रियाज) स्रवणारे पाचक एन्झाईम.',
+        'low_advice_en': 'Low values are rarely significant.',
+        'low_advice_hi': 'सामान्य स्थिति।',
+        'low_advice_mr': 'सामान्य स्थिती.',
+        'high_advice_en': 'Markedly elevated amylase signals possible pancreatic inflammation (pancreatitis); seek gastroenterology review.',
+        'high_advice_hi': 'बढ़ा एमाइलेज पैंक्रियाटाइटिस (अग्न्याशय की सूजन) का संकेत हो सकता है; तुरंत डॉक्टर को दिखाएं।',
+        'high_advice_mr': 'वाढलेले अमायलेस स्वादुपिंडाची सूज (Pancreatitis) दर्शवू शकते; त्वरित तपासणी करा.'
+    },
+    'lipase': {
+        'aliases': ['lipase', 'serum lipase', 's. lipase'],
+        'display_name': 'Serum Lipase',
+        'unit': 'U/L',
+        'low_ref': 10.0,
+        'high_ref': 60.0,
+        'category': 'diabetes',
+        'associated_organ': 'pancreas',
+        'meaning_en': 'Highly specific pancreatic enzyme responsible for fat digestion.',
+        'meaning_hi': 'वसा पचाने वाला विशिष्ट अग्न्याशय (पैंक्रियाज) एंजाइम।',
+        'meaning_mr': 'चरबी पचवणारे स्वादुपिंडाचे विशेष एन्झाईम.',
+        'low_advice_en': 'Normal pancreatic enzyme range.',
+        'low_advice_hi': 'सामान्य स्थिति।',
+        'low_advice_mr': 'सामान्य स्थिती.',
+        'high_advice_en': 'Elevated lipase (>3x upper limit) strongly suggests acute pancreatitis; urgent evaluation advised.',
+        'high_advice_hi': 'बढ़ा लाइपेज पैंक्रियाज की सूजन दर्शाता है; तत्काल चिकित्सा परामर्श लें।',
+        'high_advice_mr': 'वाढलेले लायपेस स्वादुपिंडाच्या आजाराचे मुख्य लक्षण आहे; तातडीने डॉक्टरांना भेटा.'
+    },
+    'ferritin': {
+        'aliases': ['ferritin', 'serum ferritin', 's. ferritin'],
+        'display_name': 'Serum Ferritin (Iron Stores)',
+        'unit': 'ng/mL',
+        'low_ref': 15.0,
+        'high_ref': 250.0,
+        'category': 'cbc',
+        'associated_organ': 'heart',
+        'meaning_en': 'Reflects total stored body iron reserves.',
+        'meaning_hi': 'शरीर में संचित आयरन (लौह तत्व) का मुख्य भंडार।',
+        'meaning_mr': 'शरीरातील साठवलेल्या लोहाचे (Iron Stores) अचूक प्रमाण.',
+        'low_advice_en': 'Low ferritin confirms depleted iron stores before full anemia develops.',
+        'low_advice_hi': 'कम फेरिटिन शरीर में आयरन की कमी को दर्शाता है; आयरन युक्त आहार लें।',
+        'low_advice_mr': 'कमी फेरिटिन शरीरातील लोहाची कमतरता दर्शवतो.',
+        'high_advice_en': 'Elevated ferritin may reflect acute inflammation or iron overload.',
+        'high_advice_hi': 'अधिक फेरिटिन सूजन या अतिरिक्त आयरन का संकेत हो सकता है।',
+        'high_advice_mr': 'वाढलेले फेरिटिन सूज किंवा अतिरिक्त लोह दर्शवू शकते.'
+    },
+    'd_dimer': {
+        'aliases': ['d-dimer', 'd dimer', 'ddimer'],
+        'display_name': 'D-Dimer',
+        'unit': 'mcg/mL',
+        'low_ref': 0.0,
+        'high_ref': 0.5,
+        'category': 'heart',
+        'associated_organ': 'heart',
+        'meaning_en': 'Clot breakdown marker elevated during venous thrombosis, pulmonary embolism, or severe inflammation.',
+        'meaning_hi': 'खून के थक्के टूटने का सूचक; बढ़ने पर थक्के या सूजन की जांच आवश्यक है।',
+        'meaning_mr': 'रक्ताच्या गुठळ्या विरघळण्याचा निर्देशांक; वाढल्यास त्वरित डॉक्टरी तपासणी आवश्यक.',
+        'low_advice_en': 'Normal negative clot rule-out range.',
+        'low_advice_hi': 'सामान्य सुरक्षित स्थिति।',
+        'low_advice_mr': 'सामान्य सुरक्षित स्थिती.',
+        'high_advice_en': 'Elevated D-Dimer requires urgent medical correlation to exclude thrombosis or embolism.',
+        'high_advice_hi': 'बढ़ा डी-डाइमर रक्त के थक्के के जोखिम को जांचने हेतु डॉक्टर सलाह मांगता है।',
+        'high_advice_mr': 'वाढलेले D-Dimer रक्ताची गुठळी तपासण्यासाठी तातडीची डॉक्टरी तपासणी सूचित करते.'
+    },
+    'inr': {
+        'aliases': ['inr', 'pt inr', 'pt/inr', 'prothrombin inr'],
+        'display_name': 'Prothrombin Time INR',
+        'unit': 'ratio',
+        'low_ref': 0.8,
+        'high_ref': 1.2,
+        'category': 'liver',
+        'associated_organ': 'liver',
+        'meaning_en': 'Standardized measure of blood clotting speed synthesized by the liver.',
+        'meaning_hi': 'खून जमने की गति का मापक, जो लिवर की कार्यप्रणाली व दवाओं से जुड़ा है।',
+        'meaning_mr': 'रक्त गोठण्याच्या वेगाचा प्रमाणित मापदंड.',
+        'low_advice_en': 'Normal baseline coagulation.',
+        'low_advice_hi': 'सामान्य स्थिति।',
+        'low_advice_mr': 'सामान्य स्थिती.',
+        'high_advice_en': 'Prolonged INR increases bleeding tendency unless on prescribed anticoagulant therapy.',
+        'high_advice_hi': 'अधिक INR से रक्तस्राव का जोखिम बढ़ता है; अपने डॉक्टर से सलाह लें।',
+        'high_advice_mr': 'वाढलेले INR रक्तस्रावाची शक्यता वाढवते; डॉक्टरांचा सल्ला घ्या.'
+    },
+    'ckmb': {
+        'aliases': ['ck-mb', 'ck mb', 'ckmb', 'creatine kinase mb'],
+        'display_name': 'CK-MB (Cardiac Isoenzyme)',
+        'unit': 'U/L',
+        'low_ref': 0.0,
+        'high_ref': 25.0,
+        'category': 'heart',
+        'associated_organ': 'heart',
+        'meaning_en': 'Cardiac muscle enzyme released during acute heart muscle stress.',
+        'meaning_hi': 'हृदय की मांसपेशियों पर तनाव आने पर रक्त में निकलने वाला एंजाइम।',
+        'meaning_mr': 'हृदयाच्या स्नायूंवर ताण आल्यास रक्तात वाढणारे एन्झाईम.',
+        'low_advice_en': 'Normal cardiac muscle range.',
+        'low_advice_hi': 'सामान्य हृदय स्थिति।',
+        'low_advice_mr': 'सामान्य स्थिती.',
+        'high_advice_en': 'Elevated CK-MB suggests myocardial stress; immediate ECG and cardiology check advised.',
+        'high_advice_hi': 'बढ़ा CK-MB हृदय पर तनाव दर्शाता है; तुरंत ECG व कार्डियोलॉजिस्ट से मिलें।',
+        'high_advice_mr': 'वाढलेले CK-MB हृदयावरील ताण दर्शवते; त्वरित ECG व कार्डिओलॉजिस्टकडे जा.'
     },
     'vitamin_b12': {
         'aliases': ['vitamin b12', 'vit b12', 'cyanocobalamin', 'b12', 'serum b12', 'vit. b12', 'vitaminb12', 'serumb12'],
@@ -964,11 +1288,150 @@ def extract_text_from_file(file_path):
     return final_text
 
 
+def _extract_line_reference_bounds(line_lower):
+    """
+    Extracts printed biological reference range (low, high) from a lab row when available.
+    Returns (low, high, explicit_unit) or (None, None, explicit_unit).
+    """
+    unit_match = re.search(
+        r'\b(mg/dl|g/dl|u/l|iu/l|ng/ml|pg/ml|mcg/dl|uiu/ml|miu/l|mmol/l|umol/l|%|lakhs?/cu\s*mm|/cu\s*mm|cells/cumm|x?10\^[39]/[ul]|k/ul|mill/cumm|million/mcl|fl|pg|ratio|ml/min(?:/1\.73\s*m2)?)\b',
+        line_lower
+    )
+    explicit_unit = unit_match.group(1) if unit_match else None
+
+    # Ignore 25-OH / date patterns like 2026-12 or 12-02-2026
+    cleaned = re.sub(r'\b20\d{2}[-/]\d{1,2}(?:[-/]\d{1,2})?\b', ' ', line_lower)
+    cleaned = re.sub(r'\b\d{1,2}[-/]\d{1,2}[-/]20\d{2}\b', ' ', cleaned)
+    cleaned = re.sub(r'\b25-?oh\b', ' ', cleaned)
+
+    rng_match = re.search(
+        r'(\d+(?:[\.,]\d+)?)\s*(?:[-–—~]|to)\s*(\d+(?:[\.,]\d+)?)',
+        cleaned
+    )
+    if rng_match:
+        try:
+            lo = float(rng_match.group(1).replace(',', ''))
+            hi = float(rng_match.group(2).replace(',', ''))
+            if 0 <= lo < hi:
+                return lo, hi, explicit_unit
+        except ValueError:
+            pass
+
+    upper_match = re.search(r'(?:ref|normal|desirable|<|upto|up\s*to)\s*[<≤:]?\s*(\d+(?:[\.,]\d+)?)', cleaned)
+    if upper_match and ('<' in cleaned or 'upto' in cleaned or 'up to' in cleaned):
+        try:
+            hi = float(upper_match.group(1).replace(',', ''))
+            if hi > 0:
+                return 0.0, hi, explicit_unit
+        except ValueError:
+            pass
+
+    return None, None, explicit_unit
+
+
+def _normalize_si_unit(param_key, val, line_lower):
+    """Converts common SI units on new lab reports to MEDICAL_DICTIONARY standard units."""
+    if val is None or not line_lower:
+        return val
+    if param_key in ('glucose_fasting', 'glucose_pp', 'glucose_random') and 'mmol/l' in line_lower and val < 45:
+        return round(val * 18.018, 1)
+    if param_key in ('cholesterol', 'hdl', 'ldl', 'vldl', 'triglycerides') and 'mmol/l' in line_lower and val < 25:
+        return round(val * 38.67, 1)
+    if param_key == 'creatinine' and ('umol/l' in line_lower or 'µmol/l' in line_lower) and val > 15:
+        return round(val / 88.4, 2)
+    if param_key in ('bilirubin_total', 'bilirubin_direct') and ('umol/l' in line_lower or 'µmol/l' in line_lower) and val > 5:
+        return round(val / 17.1, 2)
+    if param_key == 'platelets':
+        if val > 1000:
+            return round(val / 100000.0, 2)
+        if any(u in line_lower for u in ['10^3', '10^9', 'k/ul', 'k/cumm', 'thousand', 'x10^3', '10*3']) and val >= 15:
+            return round(val / 100.0, 2)
+    if param_key == 'wbc' and any(u in line_lower for u in ['10^3', '10^9', 'k/ul', 'x10^3', '10*3']) and val < 100:
+        return round(val * 1000.0, 0)
+    return val
+
+
+def _infer_organ_for_custom_test(test_name):
+    """Dynamically classifies any unlisted biomarker/test name into organ & category."""
+    low = (test_name or '').lower()
+    if any(k in low for k in ['kidney', 'renal', 'egfr', 'gfr', 'sodium', 'potassium', 'chloride', 'electrolyte', 'urea', 'creatinine', 'urine', 'microalbumin', 'cystatin']):
+        return 'kidneys', 'kidney'
+    if any(k in low for k in ['liver', 'hepatic', 'ggt', 'ggtp', 'sgpt', 'sgot', 'alt', 'ast', 'bilirubin', 'albumin', 'globulin', 'ammonia']):
+        return 'liver', 'liver'
+    if any(k in low for k in ['amylase', 'lipase', 'pancrea', 'glucose', 'sugar', 'hba1c', 'insulin', 'c-peptide']):
+        return 'pancreas', 'diabetes'
+    if any(k in low for k in ['thyroid', 'tsh', 't3', 't4', 'cortisol', 'prolactin', 'b12', 'folate', 'homocysteine', 'nerve', 'neuro', 'brain']):
+        return 'brain', 'thyroid'
+    if any(k in low for k in ['calcium', 'phosphor', 'vitamin d', 'vit d', 'bone', 'alkaline', 'alp', 'uric', 'rheumatoid', 'ra factor', 'aso', 'cpk', 'hla']):
+        return 'bones', 'bones'
+    if any(k in low for k in ['troponin', 'ck-mb', 'ckmb', 'bnp', 'pro-bnp', 'd-dimer', 'ddimer', 'lipid', 'cholesterol', 'hdl', 'ldl', 'apolipoprotein', 'cardiac', 'heart']):
+        return 'heart', 'heart'
+    if any(k in low for k in ['crp', 'esr', 'procalcitonin', 'wbc', 'neutrophil', 'lymphocyte', 'eosinophil', 'ige', 'tb', 'sputum', 'oxygen', 'spo2', 'abg']):
+        return 'lungs', 'cbc'
+    return 'heart', 'general'
+
+
+def _build_dynamic_param_entry(key, display_name, val, unit, low_ref, high_ref, category, organ, explicit_status=None):
+    """Builds a uniform multilingual biomarker dictionary entry for any standard or newly encountered test."""
+    if explicit_status in ('Low', 'High', 'Abnormal', 'Positive', 'Reactive', 'Normal'):
+        status = explicit_status
+    elif low_ref is not None and high_ref is not None:
+        if val < low_ref:
+            status = 'Low'
+        elif val > high_ref:
+            status = 'High'
+        else:
+            status = 'Normal'
+    else:
+        status = 'Normal'
+
+    flag = 'normal' if status == 'Normal' else ('low' if status == 'Low' else 'high')
+    ref_str = f"{low_ref} - {high_ref}" if (low_ref is not None and high_ref is not None) else 'Lab Reference Pending'
+
+    if status == 'Normal':
+        advice_en = 'Within physiological reference limits.'
+        advice_hi = 'मानक संदर्भ सीमा के भीतर सुरक्षित स्थिति।'
+        advice_mr = 'प्रमाणित वैद्यकीय संदर्भ मर्यादेच्या आत सुरक्षित.'
+    elif status == 'Low':
+        advice_en = f'{display_name} is below reference limits ({ref_str}); clinical review recommended.'
+        advice_hi = f'{display_name} सामान्य सीमा ({ref_str}) से कम पाया गया है; डॉक्टर से परामर्श लें।'
+        advice_mr = f'{display_name} हे प्रमाणित मर्यादेपेक्षा ({ref_str}) कमी आढळले आहे; डॉक्टरांचा सल्ला घ्या.'
+    else:
+        advice_en = f'{display_name} is above reference limits ({ref_str}); physician correlation advised.'
+        advice_hi = f'{display_name} सामान्य सीमा ({ref_str}) से अधिक पाया गया है; डॉक्टर से परामर्श लें।'
+        advice_mr = f'{display_name} हे प्रमाणित मर्यादेपेक्षा ({ref_str}) जास्त आढळले आहे; डॉक्टरांचा सल्ला घ्या.'
+
+    return {
+        'key': key,
+        'name': display_name,
+        'value': val,
+        'unit': unit or '',
+        'category': category,
+        'associated_organ': organ,
+        'low_ref': low_ref,
+        'high_ref': high_ref,
+        'reference_range': ref_str,
+        'status': status,
+        'flag': flag,
+        'meaning': {
+            'en': f'Evaluated clinical biomarker: {display_name}.',
+            'hi': f'परीक्षण किया गया क्लिनिकल मापदंड: {display_name}।',
+            'mr': f'तपासलेला वैद्यकीय घटक: {display_name}.'
+        },
+        'guidance': {
+            'en': advice_en,
+            'hi': advice_hi,
+            'mr': advice_mr
+        }
+    }
+
+
 def parse_medical_report_text(raw_text, manual_data=None):
     """
     Parses extracted text or direct manual inputs for key clinical parameters.
-    Employs robust multi-strategy scanning (table columns, key-value, parentheses, ranges)
-    with strict isolation of reference bounds, qualifier tags, and attached units.
+    Employs multi-strategy scanning (direct manual + custom fields, table columns,
+    inline reference-range override, SI unit adaptation, and universal dynamic fallback
+    extraction for unlisted parameters).
     """
     detected_parameters = []
     if not raw_text and not manual_data:
@@ -978,26 +1441,48 @@ def parse_medical_report_text(raw_text, manual_data=None):
     normalized_text = raw_text.replace('：', ':').replace(';', ':').replace('–', '-').replace('—', '-') if raw_text else ""
     text_lower = normalized_text.lower()
     lines = [line.strip() for line in normalized_text.splitlines() if line.strip()]
+    matched_line_indices = set()
 
-    # Strategy 1: Check direct structured manual_data if provided
+    # Strategy 1: Check direct structured manual_data + custom_parameters if provided
     direct_values = {}
+    custom_manual_items = []
+    known_normalized_keys = set()
+    for mk, minfo in MEDICAL_DICTIONARY.items():
+        known_normalized_keys.add(mk.lower())
+        for al in minfo.get('aliases', []):
+            known_normalized_keys.add(al.replace(' ', '_').replace('.', '').lower())
+
     if isinstance(manual_data, dict):
+        if isinstance(manual_data.get('custom_parameters'), list):
+            for cp in manual_data['custom_parameters']:
+                if isinstance(cp, dict) and cp.get('name') and str(cp.get('value', '')).strip() != '':
+                    custom_manual_items.append(cp)
         for k, v in manual_data.items():
-            if v is not None and str(v).strip() != '':
+            if k == 'custom_parameters':
+                continue
+            if isinstance(v, dict) and str(v.get('value', '')).strip() != '':
+                custom_manual_items.append({'name': k, **v})
+            elif v is not None and str(v).strip() != '':
                 try:
-                    direct_values[k.lower()] = float(str(v).replace(',', '').strip())
+                    num_v = float(str(v).replace(',', '').strip())
+                    kl = k.lower().strip()
+                    direct_values[kl] = num_v
+                    clean_kl = kl.replace(' ', '_').replace('.', '')
+                    if kl not in known_normalized_keys and clean_kl not in known_normalized_keys:
+                        custom_manual_items.append({'name': k, 'value': num_v})
                 except ValueError:
                     pass
 
     # Processing priority: compound/specific tests evaluated before generic tests
-    # (e.g. hba1c before hemoglobin, glucose_pp before glucose_fasting, vitamin_d before generic)
     param_priority_order = [
         'hba1c', 'glucose_pp', 'glucose_fasting', 'glucose_random',
-        'vitamin_d', 'vitamin_b12', 'alkaline_phosphatase', 'calcium', 'phosphorus',
-        'creatinine', 'blood_urea', 'bun', 'uric_acid',
-        'sgpt', 'sgot', 'bilirubin_direct', 'bilirubin_total', 'total_protein', 'albumin',
+        'vitamin_d', 'vitamin_b12', 'ferritin', 'alkaline_phosphatase', 'calcium', 'phosphorus',
+        'egfr', 'creatinine', 'blood_urea', 'bun', 'uric_acid', 'sodium', 'potassium', 'chloride',
+        'ggt', 'sgpt', 'sgot', 'bilirubin_direct', 'bilirubin_total', 'total_protein', 'albumin', 'inr',
+        'amylase', 'lipase', 'd_dimer', 'ckmb',
         'homocysteine', 'vldl', 'cholesterol', 'triglycerides', 'ldl', 'hdl', 'troponin', 'crp',
-        'hemoglobin', 'rbc', 'wbc', 'platelets', 'pcv', 'mcv', 'mch', 'esr', 'tsh'
+        'hemoglobin', 'rbc', 'wbc', 'platelets', 'pcv', 'mcv', 'mch', 'mchc', 'rdw', 'esr',
+        'neutrophils', 'lymphocytes', 'eosinophils', 'tsh', 't3', 't4'
     ]
 
     ordered_keys = [k for k in param_priority_order if k in MEDICAL_DICTIONARY]
@@ -1009,6 +1494,8 @@ def parse_medical_report_text(raw_text, manual_data=None):
         info = MEDICAL_DICTIONARY[param_key]
         found = False
         detected_val = None
+        line_low_ref = None
+        line_high_ref = None
 
         # Check if direct value was supplied
         if param_key in direct_values:
@@ -1048,13 +1535,15 @@ def parse_medical_report_text(raw_text, manual_data=None):
                     continue
                 if param_key == 'glucose_random' and any(x in l_lower for x in ['fasting', 'post prandial', 'postprandial', 'ppbs', 'hba1c']):
                     continue
-                if param_key == 'bilirubin_total' and any(x in l_lower for x in ['direct', 'conjugated']):
+                if param_key == 'bilirubin_total' and any(x in l_lower for x in ['direct', 'conjugated', 'indirect']):
                     continue
                 if param_key in ('cholesterol', 'hdl', 'ldl', 'vldl', 'triglycerides') and any(r in l_lower for r in ['ratio', 'tc/hdl', 'ldl/hdl', 'ldlc/hdlc', 'non-hdl', 'non hdl']):
                     continue
                 if param_key == 'ldl' and 'vldl' in l_lower:
                     continue
                 if param_key == 'cholesterol' and any(x in l_lower for x in ['hdl', 'ldl', 'vldl']):
+                    continue
+                if param_key in ('t3', 't4') and 'tsh' in l_lower and param_key not in l_lower:
                     continue
 
                 l_compact = re.sub(r'\s+', '', l_lower)
@@ -1070,10 +1559,13 @@ def parse_medical_report_text(raw_text, manual_data=None):
                             break
 
                 if matched_alias:
+                    # Capture line-level reference range before scrubbing (for lab-specific calibration)
+                    extracted_lo, extracted_hi, _ = _extract_line_reference_bounds(l_lower)
+
                     # 1. Strip out reference range strings like "(Ref: 8.5 - 10.5)", "8.5 - 10.5", "150000-450000", "< 100", "> 50"
-                    scrubbed = re.sub(r'\(?\s*(?:ref|reference|normal|biological|standard|bio\.?\s*ref\.?)?\s*(?:range|interval|limits|values?)?[:.]?\s*\d+(?:[\.,]\d+)?\s*[-–—~to/]+\s*\d+(?:[\.,]\d+)?\s*(?:mg/dl|g/dl|u/l|ng/ml|pg/ml|%|mmol/l|umol/l|cells/cumm|/cumm)?\s*\)?', ' ', l_lower)
+                    scrubbed = re.sub(r'\(?\s*(?:ref|reference|normal|biological|standard|bio\.?\s*ref\.?)?\s*(?:range|interval|limits|values?)?[:.]?\s*\d+(?:[\.,]\d+)?\s*[-–—~to/]+\s*\d+(?:[\.,]\d+)?\s*(?:mg/dl|g/dl|u/l|iu/l|ng/ml|pg/ml|mcg/dl|%|mmol/l|umol/l|cells/cumm|/cumm)?\s*\)?', ' ', l_lower)
                     scrubbed = re.sub(r'\b\d+(?:[\.,]\d+)?\s*[-–—~to/]+\s*\d+(?:[\.,]\d+)?\b', ' ', scrubbed)
-                    scrubbed = re.sub(r'\(?\s*(?:ref|reference|normal)?\.?\s*[<>=≤≥]\s*\d+(?:[\.,]\d+)?\s*(?:mg/dl|g/dl|u/l|ng/ml|pg/ml|%|umol/l)?\s*\)?', ' ', scrubbed)
+                    scrubbed = re.sub(r'\(?\s*(?:ref|reference|normal)?\.?\s*[<>=≤≥]\s*\d+(?:[\.,]\d+)?\s*(?:mg/dl|g/dl|u/l|ng/ml|pg/ml|%|umol/l|mmol/l)?\s*\)?', ' ', scrubbed)
 
                     # 2. Scrub parenthetical qualifiers that contain numbers like (25-OH), (2 hrs), (2 hours), (Method: ...)
                     scrubbed = re.sub(r'\(\s*(?:25-?oh|25-?hydroxy|25\(oh\)d)\s*\)', ' ', scrubbed)
@@ -1086,6 +1578,7 @@ def parse_medical_report_text(raw_text, manual_data=None):
                     scrubbed = re.sub(r'\(\s*method[^)]*\)', ' ', scrubbed)
                     scrubbed = re.sub(r'\b25-?oh\b', ' ', scrubbed)
                     scrubbed = re.sub(r'\b2\s*(?:hrs?|hours?)\b', ' ', scrubbed)
+                    scrubbed = re.sub(r'\b10\^[39]\b', ' ', scrubbed)
 
                     # 3. Look for the first valid floating-point number after the alias position (space-insensitive)
                     alias_flex_pat = r'\s*'.join(re.escape(ch) for ch in matched_alias.replace(' ', ''))
@@ -1105,8 +1598,12 @@ def parse_medical_report_text(raw_text, manual_data=None):
                     num_match = re.search(r'([0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?|[0-9]+(?:[\.,][0-9]+)?)', after_alias)
 
                     # If number wasn't found on the same line, check the next line (handles OCR column wrap)
+                    combined_line_lower = l_lower
                     if (not num_match or not num_match.group(1)) and i + 1 < len(lines):
                         next_line = lines[i + 1].lower()
+                        combined_line_lower = f"{l_lower} {next_line}"
+                        if extracted_lo is None:
+                            extracted_lo, extracted_hi, _ = _extract_line_reference_bounds(next_line)
                         next_scrubbed = re.sub(r'\(?\s*(?:ref|reference|normal|biological)?\.?\s*(?:range|interval)?[:.]?\s*\d+(?:[\.,]\d+)?\s*[-–—~to/]+\s*\d+(?:[\.,]\d+)?\s*\)?', ' ', next_line)
                         next_scrubbed = re.sub(r'\b\d+(?:[\.,]\d+)?\s*[-–—~to/]+\s*\d+(?:[\.,]\d+)?\b', ' ', next_scrubbed)
                         next_scrubbed = re.sub(r'[<>=]\s*\d+(?:[\.,]\d+)?', ' ', next_scrubbed)
@@ -1115,7 +1612,6 @@ def parse_medical_report_text(raw_text, manual_data=None):
 
                     if num_match and num_match.group(1):
                         raw_num = num_match.group(1).strip()
-                        # Differentiate decimal comma (7,1) from thousands separator (8,500)
                         if ',' in raw_num and '.' not in raw_num:
                             parts = raw_num.split(',')
                             if len(parts) == 2 and len(parts[1]) != 3:
@@ -1126,12 +1622,17 @@ def parse_medical_report_text(raw_text, manual_data=None):
                             raw_num = raw_num.replace(',', '')
 
                         try:
-                            val = float(raw_num)
-                            # Unit adjustment: if platelets reported in absolute count (e.g. 240,000 /mcL), convert to lakhs (2.4)
-                            if param_key == 'platelets' and val > 1000:
-                                val = round(val / 100000.0, 2)
-                            if val > 0:
+                            val = _normalize_si_unit(param_key, float(raw_num), combined_line_lower)
+                            allow_zero = info['low_ref'] == 0.0
+                            if (val > 0) or (allow_zero and val >= 0):
                                 detected_val = val
+                                # Use line reference bounds only when compatible with converted unit scale
+                                if extracted_lo is not None and extracted_hi is not None:
+                                    ex_lo = _normalize_si_unit(param_key, extracted_lo, combined_line_lower)
+                                    ex_hi = _normalize_si_unit(param_key, extracted_hi, combined_line_lower)
+                                    if ex_hi >= info['low_ref'] * 0.25 and ex_lo <= info['high_ref'] * 4.0 and ex_lo < ex_hi:
+                                        line_low_ref, line_high_ref = round(ex_lo, 2), round(ex_hi, 2)
+                                matched_line_indices.add(i)
                                 found = True
                                 break
                         except ValueError:
@@ -1148,8 +1649,7 @@ def parse_medical_report_text(raw_text, manual_data=None):
                 pattern = rf'{alias_pat}[\s\S]{{0,50}}?([0-9]{{1,3}}(?:,[0-9]{{3}})*(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)'
                 match = re.search(pattern, text_lower)
                 if match:
-                    # Guardrails for Strategy 3:
-                    match_snippet = text_lower[max(0, match.start() - 25):min(len(text_lower), match.end() + 25)]
+                    match_snippet = text_lower[max(0, match.start() - 25):min(len(text_lower), match.end() + 35)]
                     if any(h in match_snippet for h in [
                         'risk classification', 'borderline high', 'clinical significance', 'desirable <',
                         'estimated mean blood', 'normal value:(reference', 'according to ada',
@@ -1162,7 +1662,7 @@ def parse_medical_report_text(raw_text, manual_data=None):
                         continue
                     if param_key == 'glucose_random' and any(x in match_snippet for x in ['fasting', 'post prandial', 'postprandial', 'ppbs']):
                         continue
-                    if param_key == 'bilirubin_total' and any(x in match_snippet for x in ['direct', 'conjugated']):
+                    if param_key == 'bilirubin_total' and any(x in match_snippet for x in ['direct', 'conjugated', 'indirect']):
                         continue
                     if param_key in ('cholesterol', 'hdl', 'ldl', 'vldl', 'triglycerides') and any(r in match_snippet for r in ['ratio', 'tc/hdl', 'ldl/hdl', 'ldlc/hdlc']):
                         continue
@@ -1172,15 +1672,13 @@ def parse_medical_report_text(raw_text, manual_data=None):
                         continue
                     raw_num = match.group(1).replace(',', '')
                     try:
-                        val = float(raw_num)
-                        # Avoid capturing small integers like 3 in D3 or 1 in a1c or 2 in 2 hrs
+                        val = _normalize_si_unit(param_key, float(raw_num), match_snippet)
                         if param_key == 'vitamin_d' and val == 3.0:
                             continue
                         if param_key == 'glucose_pp' and val == 2.0:
                             continue
-                        if param_key == 'platelets' and val > 1000:
-                            val = round(val / 100000.0, 2)
-                        if val > 0:
+                        allow_zero = info['low_ref'] == 0.0
+                        if (val > 0) or (allow_zero and val >= 0):
                             detected_val = val
                             found = True
                             break
@@ -1188,19 +1686,21 @@ def parse_medical_report_text(raw_text, manual_data=None):
                         continue
 
         if found and detected_val is not None:
-            # Determine status
-            if detected_val < info['low_ref']:
+            active_low = line_low_ref if line_low_ref is not None else info['low_ref']
+            active_high = line_high_ref if line_high_ref is not None else info['high_ref']
+
+            if detected_val < active_low:
                 status = 'Low'
                 flag = 'low'
-                advice_en = info['low_advice_en']
-                advice_hi = info['low_advice_hi']
-                advice_mr = info['low_advice_mr']
-            elif detected_val > info['high_ref']:
+                advice_en = info.get('low_advice_en', f"Below reference interval ({active_low} - {active_high}).")
+                advice_hi = info.get('low_advice_hi', f"सामान्य सीमा ({active_low} - {active_high}) से कम।")
+                advice_mr = info.get('low_advice_mr', f"संदर्भ मर्यादेपेक्षा ({active_low} - {active_high}) कमी.")
+            elif detected_val > active_high:
                 status = 'High'
                 flag = 'high'
-                advice_en = info['high_advice_en']
-                advice_hi = info['high_advice_hi']
-                advice_mr = info['high_advice_mr']
+                advice_en = info.get('high_advice_en', f"Above reference interval ({active_low} - {active_high}).")
+                advice_hi = info.get('high_advice_hi', f"सामान्य सीमा ({active_low} - {active_high}) से अधिक।")
+                advice_mr = info.get('high_advice_mr', f"संदर्भ मर्यादेपेक्षा ({active_low} - {active_high}) जास्त.")
             else:
                 status = 'Normal'
                 flag = 'normal'
@@ -1215,9 +1715,9 @@ def parse_medical_report_text(raw_text, manual_data=None):
                 'unit': info['unit'],
                 'category': info.get('category', 'general'),
                 'associated_organ': info.get('associated_organ', 'heart'),
-                'low_ref': info['low_ref'],
-                'high_ref': info['high_ref'],
-                'reference_range': f"{info['low_ref']} - {info['high_ref']}",
+                'low_ref': active_low,
+                'high_ref': active_high,
+                'reference_range': f"{active_low} - {active_high}",
                 'status': status,
                 'flag': flag,
                 'meaning': {
@@ -1231,6 +1731,94 @@ def parse_medical_report_text(raw_text, manual_data=None):
                     'mr': advice_mr
                 }
             })
+
+    # Strategy 4: Dynamic custom manual items passed directly in manual_data
+    seen_custom_names = {p['name'].lower() for p in detected_parameters}
+    for cp in custom_manual_items:
+        cname = str(cp.get('name', '')).strip()
+        if not cname or cname.lower() in seen_custom_names:
+            continue
+        try:
+            cval = float(str(cp.get('value')).replace(',', '').strip())
+        except Exception:
+            continue
+        cunit = str(cp.get('unit', '')).strip()
+        try:
+            clo = float(cp['low_ref']) if str(cp.get('low_ref', '')).strip() != '' else None
+        except Exception:
+            clo = None
+        try:
+            chi = float(cp['high_ref']) if str(cp.get('high_ref', '')).strip() != '' else None
+        except Exception:
+            chi = None
+        organ, cat = _infer_organ_for_custom_test(cname)
+        ckey = re.sub(r'[^a-z0-9]+', '_', cname.lower()).strip('_') or 'custom_biomarker'
+        detected_parameters.append(
+            _build_dynamic_param_entry(ckey, cname, cval, cunit, clo, chi, cat, organ)
+        )
+        seen_custom_names.add(cname.lower())
+
+    # Strategy 5: Universal Dynamic Row Extractor for unlisted lab rows in pasted/OCR text
+    SKIP_META_WORDS = (
+        'patient', 'name', 'age', 'sex', 'gender', 'date', 'sample', 'collected', 'received',
+        'reported', 'printed', 'page', 'phone', 'mobile', 'tel', 'email', 'address', 'uhid', 'mrn',
+        'lab no', 'ref by', 'referred', 'dr.', 'doctor', 'hospital', 'clinic', 'laboratory',
+        'test name', 'investigation', 'observed', 'biological', 'reference', 'method', 'opd', 'ipd',
+        'pin', 'barcode', 'reg no', 'impression', 'finding', 'comment', 'note', 'heart rate',
+        'pr interval', 'qrs duration', 'qt/', 'qtc'
+    )
+    for i, line in enumerate(lines):
+        if i in matched_line_indices:
+            continue
+        l_lower = line.lower().strip()
+        if len(l_lower) < 5 or any(w in l_lower for w in SKIP_META_WORDS):
+            continue
+
+        row_m = re.match(
+            r'^([A-Za-z][A-Za-z0-9\s\-\.\(\)/+]{2,45}?)\s*(?:[:=]|\s{2,}|\t)\s*'
+            r'([0-9]+(?:\.[0-9]+)?)\s*([A-Za-z%/^0-9\.\*]{0,18})?(.*)$',
+            line.strip()
+        )
+        if not row_m:
+            continue
+
+        raw_name = row_m.group(1).strip(' :-.\t')
+        if not raw_name or len(raw_name) < 2 or raw_name.lower() in seen_custom_names:
+            continue
+        # Ensure label isn't purely generic sentence prose (>6 words)
+        if len(raw_name.split()) > 6:
+            continue
+
+        try:
+            dval = float(row_m.group(2))
+        except ValueError:
+            continue
+        dunit = (row_m.group(3) or '').strip()
+        tail_lower = (row_m.group(4) or '').lower()
+        lo_ref, hi_ref, unit_hint = _extract_line_reference_bounds(f"{dunit} {tail_lower}")
+        if not dunit and unit_hint:
+            dunit = unit_hint
+
+        exp_status = None
+        if re.search(r'\b(high|elevated)\b|\(h\)', tail_lower):
+            exp_status = 'High'
+        elif re.search(r'\b(low|decreased)\b|\(l\)', tail_lower):
+            exp_status = 'Low'
+        elif re.search(r'\b(abnormal|positive|reactive)\b', tail_lower):
+            exp_status = 'Abnormal'
+        elif re.search(r'\bnormal\b', tail_lower):
+            exp_status = 'Normal'
+
+        # Only add unlisted parameters when we have a unit, reference bounds, or status/delimiter so prose numbers aren't misread
+        if not (dunit or (lo_ref is not None and hi_ref is not None) or exp_status or ':' in line or '=' in line):
+            continue
+
+        organ, cat = _infer_organ_for_custom_test(raw_name)
+        ckey = re.sub(r'[^a-z0-9]+', '_', raw_name.lower()).strip('_') or f'param_{i}'
+        detected_parameters.append(
+            _build_dynamic_param_entry(ckey, raw_name, dval, dunit, lo_ref, hi_ref, cat, organ, explicit_status=exp_status)
+        )
+        seen_custom_names.add(raw_name.lower())
 
     # Generate Multilingual Summaries
     abnormal_count = sum(1 for p in detected_parameters if p['status'] != 'Normal')

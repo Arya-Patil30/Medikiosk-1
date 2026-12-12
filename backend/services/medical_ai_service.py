@@ -17,6 +17,15 @@ logger = logging.getLogger(__name__)
 # ==============================================================================
 # 1. MODALITY SIGNATURE PATTERNS
 # ==============================================================================
+MODALITY_ALIASES = {
+    'xray': 'xray', 'x-ray': 'xray', 'x_ray': 'xray', 'radiograph': 'xray', 'cxr': 'xray',
+    'mri': 'mri', 'magnetic resonance': 'mri',
+    'ct': 'ct_scan', 'ct_scan': 'ct_scan', 'ct scan': 'ct_scan', 'cect': 'ct_scan', 'ncct': 'ct_scan',
+    'ultrasound': 'ultrasound', 'usg': 'ultrasound', 'sonography': 'ultrasound', 'sonogram': 'ultrasound',
+    'ecg': 'ecg', 'ekg': 'ecg', 'electrocardiogram': 'ecg',
+    'blood': 'blood_test', 'blood_test': 'blood_test', 'lab': 'blood_test', 'pathology': 'blood_test', 'cbc': 'blood_test',
+}
+
 MODALITY_PATTERNS = {
     'xray': [
         r'\bx-?ray\b', r'x-?ray', r'\bradiograph\b', r'\bpa view\b', r'\bap view\b', r'\blateral view\b',
@@ -25,35 +34,39 @@ MODALITY_PATTERNS = {
         r'\bjoint space\b', r'\bosteophyte\b', r'\bbone break\b', r'\bbroken bone\b', r'bone\s*fract',
         r'\bmetacarpal\b', r'\bphalanx\b', r'\bphalanges\b', r'\bscaphoid\b', r'\bcarpal\b',
         r'\bradius\b', r'\bulna\b', r'\bhumerus\b', r'\bclavicle\b', r'\bfemur\b',
-        r'\btibia\b', r'\bfibula\b', r'\bhairline\b'
+        r'\btibia\b', r'\bfibula\b', r'\bhairline\b', r'\bpleural effusion\b', r'\bpneumothorax\b',
+        r'\bdislocation\b', r'\bspondylosis\b'
     ],
     'mri': [
         r'\bmri\b', r'\bmagnetic resonance\b', r'\bt1-?weighted\b', r'\bt2-?weighted\b',
         r'\bflair\b', r'\bdiffusion-?weighted\b', r'\bdwi\b', r'\bdisc herniation\b',
         r'\bdisc bulge\b', r'\bligamentous\b', r'\bmeniscus tear\b', r'\bthecal sac\b',
-        r'\bischemic infarct\b', r'\bwhite matter\b', r'\bhyperintensity\b'
+        r'\bischemic infarct\b', r'\bwhite matter\b', r'\bhyperintensity\b', r'\brotator cuff\b',
+        r'\bmyelopathy\b', r'\bglioma\b', r'\bmeningioma\b'
     ],
     'ct_scan': [
-        r'\bct scan\b', r'\bcomputed tomography\b', r'\bcect\b', r'\baxial cuts\b',
+        r'\bct scan\b', r'\bcomputed tomography\b', r'\bcect\b', r'\bncct\b', r'\baxial cuts\b',
         r'\bhounsfield\b', r'\bcontrast enhanced\b', r'\bappendicitis\b', r'\bcalculus\b',
-        r'\bintracranial bleed\b', r'\bhypodense\b', r'\bhyperdense\b', r'\blymphadenopathy\b'
+        r'\bintracranial bleed\b', r'\bsubdural hematoma\b', r'\bpulmonary embolism\b',
+        r'\bhypodense\b', r'\bhyperdense\b', r'\blymphadenopathy\b'
     ],
     'ultrasound': [
-        r'\bultrasound\b', r'\busg\b', r'\bsonography\b', r'\bechogenicity\b',
+        r'\bultrasound\b', r'\busg\b', r'\bsonography\b', r'\bsonogram\b', r'\bechogenicity\b',
         r'\becho-?free\b', r'\bcholelithiasis\b', r'\bgallbladder\b', r'\bcalculi\b',
         r'\bhepatomegaly\b', r'\bhydronephrosis\b', r'\bsteatosis\b', r'\bacoustic shadow\b',
-        r'\bfatty liver\b', r'\bdoppler\b'
+        r'\bfatty liver\b', r'\bdoppler\b', r'\bovarian cyst\b', r'\bpcos\b', r'\bascites\b'
     ],
     'ecg': [
         r'\becg\b', r'\bekg\b', r'\belectrocardiogram\b', r'\bsinus rhythm\b',
         r'\bst elevation\b', r'\bst depression\b', r'\bt wave\b', r'\bqrs complex\b',
-        r'\bpr interval\b', r'\bbundle branch\b', r'\btachycardia\b', r'\bbradycardia\b',
-        r'\barrhythmia\b', r'\bmyocardial infarction\b', r'\bischemia\b'
+        r'\bpr interval\b', r'\bbundle branch\b', r'\blbbb\b', r'\brbbb\b', r'\btachycardia\b',
+        r'\bbradycardia\b', r'\barrhythmia\b', r'\bmyocardial infarction\b', r'\bischemia\b'
     ],
     'blood_test': [
         r'\bhemoglobin\b', r'\bhb\b', r'\brbc\b', r'\bwbc\b', r'\bplatelets\b',
         r'\bglucose\b', r'\bfbs\b', r'\bhba1c\b', r'\bcholesterol\b', r'\btriglycerides\b',
         r'\bcreatinine\b', r'\bsgpt\b', r'\bsgot\b', r'\bbilirubin\b', r'\bserum\b',
+        r'\bsodium\b', r'\bpotassium\b', r'\begfr\b', r'\bferritin\b', r'\bamylase\b',
         r'\blipid profile\b', r'\bcomplete blood count\b', r'\bcbc\b', r'\blft\b', r'\bkft\b'
     ]
 }
@@ -62,6 +75,212 @@ MODALITY_PATTERNS = {
 def _normalize_medical_tokens(text: str) -> str:
     """Normalizes snake_case/kebab-case filenames and punctuation so word boundaries match."""
     return re.sub(r'[_\-/\\.]+', ' ', (text or '').lower())
+
+
+def _has_positive_finding(txt: str, keywords: List[str]) -> bool:
+    """
+    Returns True if any keyword appears in text WITHOUT immediate clause negation
+    (e.g. 'no fracture', 'without pneumonia', 'no evidence of ischemia', 'absent').
+    """
+    neg_pat = r'(?:no|without|absent|negative\s+for|ruled\s+out|no\s+evidence\s+of|free\s+of|no\s+acute|no\s+focal|no\s+significant)\s+(?:significant\s+|acute\s+|evidence\s+of\s+)?$'
+    for kw in keywords:
+        for m in re.finditer(re.escape(kw.lower()), txt):
+            prefix = txt[max(0, m.start() - 32):m.start()]
+            # Split at sentence/clause boundaries so an earlier sentence's 'no' doesn't negate this clause
+            clause_prefix = re.split(r'[.;,\n]', prefix)[-1]
+            if not re.search(neg_pat, clause_prefix):
+                return True
+    return False
+
+
+def _extract_impression_line(text: str) -> str:
+    """Extracts the primary IMPRESSION / DIAGNOSIS / CONCLUSION / INTERPRETATION summary line if present."""
+    if not text:
+        return ''
+    m = re.search(
+        r'(?:impression|conclusion|interpretation|diagnosis|summary|finding)\s*[:\-]\s*([^\n]+(?:\n[^\n:]{4,100})?)',
+        text,
+        flags=re.IGNORECASE
+    )
+    if m:
+        snippet = re.sub(r'\s+', ' ', m.group(1)).strip(' .;')
+        if len(snippet) >= 6:
+            return snippet[:180]
+    lines = [ln.strip() for ln in text.splitlines() if len(ln.strip()) >= 8]
+    for ln in lines:
+        low = ln.lower()
+        if not any(meta in low for meta in ['patient:', 'date:', 'name:', 'age:', 'sex:', 'dr.', 'ref by']):
+            return ln[:160]
+    return ''
+
+
+def _analyze_unmatched_clinical_text(modality: str, text: str, filename: str = "") -> Optional[Dict[str, Any]]:
+    """
+    Dynamic adaptive classifier for ANY unrecognized radiology, ECG, or qualitative clinical report text.
+    Extracts impression/pathology cues, infers organ, calibrates severity, and maps specialists
+    in English, Hindi, and Marathi instead of falsely defaulting abnormal reports to Normal.
+    """
+    raw_txt = f"{text}\n{filename}".strip()
+    txt = f"{_normalize_medical_tokens(text)} {_normalize_medical_tokens(filename)} {raw_txt.lower()}"
+
+    modality_titles = {
+        'xray': ('Digital X-Ray Study', 'lungs'),
+        'mri': ('Magnetic Resonance Imaging (MRI)', 'brain'),
+        'ct_scan': ('Computed Tomography (CT) Scan', 'stomach'),
+        'ultrasound': ('Ultrasound (Sonography / USG)', 'liver'),
+        'ecg': ('12-Lead Electrocardiogram (ECG)', 'heart'),
+        'blood_test': ('Clinical Pathology / Microbiology Report', 'general'),
+    }
+    mod_display, default_organ = modality_titles.get(modality, ('Clinical Investigation', 'general'))
+
+    pathology_terms = [
+        'tumor', 'tumour', 'mass', 'lesion', 'malignancy', 'carcinoma', 'glioma', 'meningioma',
+        'hemorrhage', 'haemorrhage', 'hematoma', 'bleed', 'aneurysm', 'embolism', 'thrombosis', 'dvt',
+        'pneumothorax', 'effusion', 'tuberculosis', 'consolidation', 'atelectasis', 'edema', 'oedema',
+        'stenosis', 'obstruction', 'perforation', 'abscess', 'empyema', 'sepsis', 'infection',
+        'ulcer', 'gastritis', 'colitis', 'pancreatitis', 'cholecystitis', 'cirrhosis', 'fibrosis',
+        'splenomegaly', 'hepatomegaly', 'prostatomegaly', 'hydronephrosis', 'calculus', 'stone',
+        'cyst', 'nodule', 'polyp', 'tear', 'sprain', 'dislocation', 'subluxation', 'spondylosis',
+        'spondylolisthesis', 'scoliosis', 'arthritis', 'fracture', 'ischemia', 'infarct',
+        'hypertrophy', 'dilatation', 'dilated', 'tachycardia', 'bradycardia', 'block', 'ectopic',
+        'enlarged', 'positive', 'reactive', 'dengue', 'malaria', 'typhoid', 'widal', 'abnormal',
+        'critical', 'severe', 'moderate', 'mild'
+    ]
+    has_pathology = _has_positive_finding(txt, pathology_terms)
+    explicit_normal = any(k in txt for k in [
+        'normal study', 'within normal limits', 'unremarkable', 'no significant abnormality',
+        'no acute abnormality', 'normal sinus rhythm', 'negative for'
+    ]) and not has_pathology
+
+    if not text.strip() and not has_pathology:
+        # Image/document uploaded without readable text — request user confirmation rather than faking Normal
+        if modality != 'blood_test':
+            return {
+                'modality': modality,
+                'modality_display': mod_display,
+                'condition_name': f'{mod_display} Uploaded - Verification Needed',
+                'affected_organ': 'general',
+                'organ_display': 'General Clinical Evaluation (Verification Needed)',
+                'severity': 'Verification Needed',
+                'urgency': 'Image received without extractable text. Paste impression or choose scan details for targeted analysis.',
+                'primary_finding': f'{mod_display} document uploaded, but no text impression could be automatically read.',
+                'simple_explanation': {
+                    'en': f'Your {mod_display} file was received, but automated text extraction could not read diagnostic impressions from this image. Please paste the radiologist impression text or consult a physician with the film.',
+                    'hi': f'आपकी {mod_display} फ़ाइल प्राप्त हो गई है, लेकिन इस छवि से रिपोर्ट का पाठ स्वतः नहीं पढ़ा जा सका। कृपया निष्कर्ष टेक्स्ट पेस्ट करें या डॉक्टर को फिल्म दिखाएं।',
+                    'mr': f'तुमची {mod_display} फाईल प्राप्त झाली आहे, परंतु या फोटोमधील अहवालाचा मजकूर स्वयंचलितपणे वाचता आला नाही. कृपया निष्कर्ष मजकूर पेस्ट करा किंवा डॉक्टरांना तपासणी दाखवा.'
+                },
+                'pathological_details': [
+                    {'region': mod_display, 'finding': 'No automated radiology text/values detected', 'status': 'Verification Needed'}
+                ],
+                'specialist_recommended': 'General Physician (Report Review)',
+                'specialist_qualification': 'MBBS or MD (General Medicine)',
+                'specialist_reason': 'Manual doctor review or pasted radiologist impression needed for accurate anatomical mapping.',
+                'recommended_organ_3d': None
+            }
+        return None
+
+    if explicit_normal or not has_pathology:
+        return None
+
+    # Dynamically infer affected organ from text cues
+    organ = default_organ
+    if any(k in txt for k in ['brain', 'cerebr', 'intracranial', 'subdural', 'epidural', 'glioma', 'meningioma', 'pituitary', 'thyroid', 'neuro']):
+        organ = 'brain'
+    elif any(k in txt for k in ['heart', 'cardiac', 'coronary', 'myocard', 'ventricul', 'atrial', 'pericardi', 'aort', 'stent', 'tachycard', 'bradycard', 'lbbb', 'rbbb']):
+        organ = 'heart'
+    elif any(k in txt for k in ['lung', 'pulmonary', 'pleural', 'pneumothorax', 'bronch', 'thorax', 'trachea', 'chest', 'tuberculosis']):
+        organ = 'lungs'
+    elif any(k in txt for k in ['liver', 'hepatic', 'biliary', 'gallbladder', 'cholecyst', 'cirrhosis', 'bile duct']):
+        organ = 'liver'
+    elif any(k in txt for k in ['kidney', 'renal', 'ureter', 'bladder', 'hydronephrosis', 'nephro', 'prostate', 'uti']):
+        organ = 'kidneys'
+    elif any(k in txt for k in ['pancrea', 'islet', 'insulin']):
+        organ = 'pancreas'
+    elif any(k in txt for k in ['stomach', 'gastric', 'ulcer', 'esophag', 'gastritis']):
+        organ = 'stomach'
+    elif any(k in txt for k in ['bowel', 'intestin', 'colon', 'appendix', 'cecal', 'sigmoid']):
+        organ = 'intestines'
+    elif any(k in txt for k in ['bone', 'spine', 'cervical', 'lumbar', 'vertebra', 'shoulder', 'rotator', 'knee', 'hip', 'ankle', 'wrist', 'hand', 'femur', 'dislocation', 'spondyl', 'meniscus', 'joint']):
+        organ = 'bones'
+
+    # Severity calibration from clinical cues
+    critical_words = ['hemorrhage', 'haemorrhage', 'bleed', 'embolism', 'pneumothorax', 'infarct', 'stroke', 'perforation', 'aneurysm', 'ventricular tachycardia', 'stemi', 'critical']
+    severe_words = ['tumor', 'tumour', 'malignancy', 'carcinoma', 'obstruction', 'abscess', 'sepsis', 'hydronephrosis', 'pancreatitis', 'cholecystitis', 'cirrhosis', 'effusion', 'tuberculosis', 'fracture', 'dislocation', 'severe']
+    moderate_words = ['mass', 'lesion', 'tear', 'calculus', 'stone', 'nodule', 'cyst', 'stenosis', 'ulcer', 'infection', 'block', 'hypertrophy', 'dengue', 'malaria', 'typhoid', 'positive', 'reactive', 'moderate']
+
+    if _has_positive_finding(txt, critical_words):
+        severity = 'Critical'
+        urgency = 'CRITICAL: Immediate emergency medical evaluation required'
+    elif _has_positive_finding(txt, severe_words):
+        severity = 'Severe'
+        urgency = 'Prompt specialist consultation advised within 24-48 hours'
+    elif _has_positive_finding(txt, moderate_words):
+        severity = 'Moderate'
+        urgency = 'Scheduled specialist evaluation recommended'
+    else:
+        severity = 'Mild'
+        urgency = 'Routine clinical correlation advised'
+
+    specialist_map = {
+        'brain': ('Neurologist / Neurosurgeon', 'MBBS + MD + DM (Neurology) or MCh (Neurosurgery)'),
+        'heart': ('Cardiologist', 'MBBS + MD + DM (Cardiology)'),
+        'lungs': ('Pulmonologist / Chest Physician', 'MBBS + MD (Pulmonary Medicine)'),
+        'liver': ('Gastroenterologist / Hepatologist', 'MBBS + MD + DM (Gastroenterology)'),
+        'kidneys': ('Nephrologist / Urologist', 'MBBS + MD/MS + DM (Nephrology) / MCh (Urology)'),
+        'pancreas': ('Diabetologist / Gastroenterologist', 'MBBS + MD + DM (Endocrinology / Gastroenterology)'),
+        'stomach': ('Gastroenterologist', 'MBBS + MD + DM (Gastroenterology)'),
+        'intestines': ('General Surgeon / Gastroenterologist', 'MBBS + MS (General Surgery) / DM (Gastroenterology)'),
+        'bones': ('Orthopedic Surgeon', 'MBBS + MS (Orthopaedics) or DNB'),
+        'general': ('General Physician', 'MBBS or MD (General Medicine)'),
+    }
+    specialist, qual = specialist_map.get(organ, specialist_map['general'])
+
+    organ_labels = {
+        'brain': ('Brain & Nervous System', 'मस्तिष्क व तंत्रिका तंत्र', 'मेंदू व मज्जासंस्था'),
+        'heart': ('Heart & Cardiovascular System', 'हृदय व रक्तवाहिनियां', 'हृदय व रक्तवाहिन्या'),
+        'lungs': ('Lungs & Pleural Cavity', 'फेफड़े व श्वसन तंत्र', 'फुफ्फुस व श्वसन संस्था'),
+        'liver': ('Liver & Hepatobiliary Tract', 'लिवर व पित्ताशय', 'यकृत व पित्ताशय'),
+        'kidneys': ('Kidneys & Urinary Tract', 'गुर्दे (किडनी) व मूत्र पथ', 'मूत्रपिंड (किडनी) व मूत्रमार्ग'),
+        'pancreas': ('Pancreas & Endocrine System', 'अग्न्याशय (पैंक्रियाज)', 'स्वादुपिंड'),
+        'stomach': ('Stomach & Upper GI Tract', 'पेट (आमाशय)', 'जठर व पचनसंस्था'),
+        'intestines': ('Intestinal & Abdominal Tract', 'आंत व पेट', 'आतडी व उदर'),
+        'bones': ('Musculoskeletal System (Bones & Joints)', 'हड्डियां व जोड़', 'हाडे व सांधे'),
+        'general': ('Systemic Clinical Profile', 'सामान्य चिकित्सा स्थिति', 'सर्वसाधारण वैद्यकीय स्थिती'),
+    }
+    org_en, org_hi, org_mr = organ_labels.get(organ, organ_labels['general'])
+
+    impression = _extract_impression_line(text)
+    if impression:
+        condition_name = impression[:95]
+    else:
+        matched_kw = next((k.title() for k in pathology_terms if _has_positive_finding(txt, [k])), 'Pathological Finding')
+        condition_name = f"{matched_kw} ({org_en.split('&')[0].strip()})"
+
+    finding_line = impression or f"Clinical terminology indicates {condition_name} involving {org_en}."
+
+    return {
+        'modality': modality,
+        'modality_display': mod_display,
+        'condition_name': condition_name,
+        'affected_organ': organ,
+        'organ_display': org_en,
+        'severity': severity,
+        'urgency': urgency,
+        'primary_finding': finding_line,
+        'simple_explanation': {
+            'en': f"The {mod_display} highlights an active finding involving your {org_en}: {finding_line}. Consultation with a {specialist} is advised based on {severity} severity.",
+            'hi': f"आपकी {mod_display} रिपोर्ट में {org_hi} से जुड़ा मुख्य निष्कर्ष मिला है: {finding_line}। कृपया {severity} स्तर के अनुसार {specialist} से परामर्श लें।",
+            'mr': f"तुमच्या {mod_display} अहवालामध्ये {org_mr} संबंधित महत्त्वाचा निष्कर्ष आढळला आहे: {finding_line}. कृपया {severity} तीव्रतेनुसार {specialist} यांचा सल्ला घ्या."
+        },
+        'pathological_details': [
+            {'region': org_en, 'finding': finding_line, 'status': 'Critical' if severity == 'Critical' else 'Abnormal'}
+        ],
+        'specialist_recommended': specialist,
+        'specialist_qualification': qual,
+        'specialist_reason': f'Targeted specialist assessment recommended for {condition_name}.',
+        'recommended_organ_3d': None if organ == 'general' else organ,
+        'bone_part': 'spine' if (organ == 'bones' and any(k in txt for k in ['spine', 'cervical', 'lumbar', 'vertebra'])) else None
+    }
 
 
 def detect_report_modality(text: str, filename: str = "", is_radiograph: bool = False) -> str:
@@ -143,8 +362,8 @@ def analyze_xray(
     }
     valid_hint = bone_part_hint.strip().lower() if isinstance(bone_part_hint, str) and bone_part_hint.strip().lower() in bone_part_labels else None
 
-    # Check for Pneumonia / Lung Consolidation
-    if not valid_hint and any(k in txt for k in ['pneumonia', 'consolidation', 'infiltrate', 'opacit', 'haziness', 'air bronchogram']):
+    # Check for Pneumonia / Lung Consolidation (negation-aware)
+    if not valid_hint and _has_positive_finding(txt, ['pneumonia', 'consolidation', 'infiltrate', 'opacit', 'haziness', 'air bronchogram']):
         return {
             'modality': 'xray',
             'modality_display': 'Chest X-Ray (CXR)',
@@ -179,10 +398,10 @@ def analyze_xray(
     ]
     bone_region_pat = r'\b(hand|finger|fingers|thumb|palm|metacarpal|metacarpals|phalanx|phalanges|carpal|carpals|scaphoid|wrist|radius|ulna|forearm|humerus|upper arm|elbow|shoulder|clavicle|collarbone|femur|thigh|hip|tibia|fibula|shin|lower leg|knee|patella|ankle|foot|heel|calcaneus|metatarsal|toe|spine|vertebra|rib|ribs|skull|mandible|jaw)\b'
     has_explicit_chest_cue = any(k in txt for k in ['chest', 'cxr', 'cardiomegaly', 'enlarged heart', 'cardiac silhouette', 'pericardial', 'lung field', 'costophrenic'])
-    has_bone_or_fracture_word = any(k in txt for k in fracture_triggers) or bool(re.search(bone_region_pat, txt)) or ('bone' in txt)
+    has_bone_or_fracture_word = _has_positive_finding(txt, fracture_triggers) or bool(re.search(bone_region_pat, txt)) or ('bone' in txt)
     has_fracture_cue = (
         bool(valid_hint)
-        or any(k in txt for k in fracture_triggers)
+        or _has_positive_finding(txt, fracture_triggers)
         or ('bone' in txt and any(k in txt for k in ['x ray', 'x-ray', 'xray', 'radiograph', 'picture', 'break', 'pain', 'ortho']))
         or (
             bool(re.search(bone_region_pat, txt))
@@ -257,7 +476,7 @@ def analyze_xray(
         }
 
     # Check for Osteoarthritis / Joint Wear
-    if any(k in txt for k in ['osteoarthritis', 'joint space narrowing', 'osteophyte', 'subchondral', 'sclerosis', 'degeneration']):
+    if _has_positive_finding(txt, ['osteoarthritis', 'joint space narrowing', 'osteophyte', 'subchondral', 'sclerosis']):
         return {
             'modality': 'xray',
             'modality_display': 'Joint X-Ray (Degenerative Evaluation)',
@@ -285,7 +504,7 @@ def analyze_xray(
         }
 
     # Check for Cardiomegaly
-    if any(k in txt for k in ['cardiomegaly', 'enlarged heart', 'cardiac silhouette', 'pericardial']):
+    if _has_positive_finding(txt, ['cardiomegaly', 'enlarged heart', 'cardiac silhouette', 'pericardial']):
         return {
             'modality': 'xray',
             'modality_display': 'Chest X-Ray (CXR)',
@@ -310,6 +529,11 @@ def analyze_xray(
             'specialist_reason': 'Requires a 2D-Echocardiogram and ECG to assess heart chamber dimensions, pumping ejection fraction, and valve competence.',
             'recommended_organ_3d': 'heart'
         }
+
+    # Dynamic fallback for pleural effusion, pneumothorax, tuberculosis, spondylosis, or any other finding
+    dynamic_res = _analyze_unmatched_clinical_text('xray', text, filename)
+    if dynamic_res:
+        return dynamic_res
 
     # Normal / Baseline X-Ray
     return {
@@ -341,10 +565,10 @@ def analyze_xray(
 
 def analyze_mri(text: str, filename: str = "") -> Dict[str, Any]:
     """Analyzes Brain, Spine, and Musculoskeletal MRI scans."""
-    txt = text.lower()
+    txt = f"{_normalize_medical_tokens(text)} {_normalize_medical_tokens(filename)} {text.lower()}"
 
     # Check for Acute Stroke / Infarction (Critical)
-    if any(k in txt for k in ['infarct', 'ischemi', 'dwi', 'restricted diffusion', 'stroke', 'middle cerebral', 'mca']):
+    if _has_positive_finding(txt, ['infarct', 'ischemi', 'dwi', 'restricted diffusion', 'stroke', 'middle cerebral', 'mca']):
         return {
             'modality': 'mri',
             'modality_display': 'Brain Magnetic Resonance Imaging (MRI)',
@@ -371,7 +595,7 @@ def analyze_mri(text: str, filename: str = "") -> Dict[str, Any]:
         }
 
     # Check for Lumbar Disc Herniation / Spine Compression
-    if any(k in txt for k in ['disc herniation', 'disc bulge', 'protrusion', 'extrusion', 'thecal sac', 'nerve root', 'l4-l5', 'l5-s1', 'sciatica']):
+    if _has_positive_finding(txt, ['disc herniation', 'disc bulge', 'protrusion', 'extrusion', 'thecal sac', 'nerve root', 'l4-l5', 'l5-s1', 'sciatica']):
         return {
             'modality': 'mri',
             'modality_display': 'Lumbosacral Spine MRI',
@@ -400,7 +624,7 @@ def analyze_mri(text: str, filename: str = "") -> Dict[str, Any]:
         }
 
     # Check for Knee Ligament / Meniscus Tear
-    if any(k in txt for k in ['acl', 'meniscus', 'cruciate ligament', 'cartilage', 'knee joint']):
+    if _has_positive_finding(txt, ['acl', 'meniscus', 'cruciate ligament', 'knee joint']):
         return {
             'modality': 'mri',
             'modality_display': 'Musculoskeletal Knee MRI',
@@ -426,6 +650,11 @@ def analyze_mri(text: str, filename: str = "") -> Dict[str, Any]:
             'specialist_reason': 'Clinical knee stability testing (Lachman test), arthroscopic ligament reconstruction assessment, and rehabilitation.',
             'recommended_organ_3d': 'bones'
         }
+
+    # Adaptive clinical fallback for tumor, hemorrhage, cervical spondylosis, rotator cuff tear, or no-text film
+    dynamic_res = _analyze_unmatched_clinical_text('mri', text, filename)
+    if dynamic_res:
+        return dynamic_res
 
     # Normal Brain MRI
     return {
@@ -456,10 +685,10 @@ def analyze_mri(text: str, filename: str = "") -> Dict[str, Any]:
 
 def analyze_ct(text: str, filename: str = "") -> Dict[str, Any]:
     """Analyzes Computed Tomography (CT) scans."""
-    txt = text.lower()
+    txt = f"{_normalize_medical_tokens(text)} {_normalize_medical_tokens(filename)} {text.lower()}"
 
     # Acute Appendicitis
-    if any(k in txt for k in ['appendicitis', 'appendix', 'appendicolith', 'iliac fossa', 'fat stranding']):
+    if _has_positive_finding(txt, ['appendicitis', 'appendix', 'appendicolith', 'iliac fossa', 'fat stranding']):
         return {
             'modality': 'ct_scan',
             'modality_display': 'Contrast-Enhanced Abdominal CT (CECT)',
@@ -486,7 +715,7 @@ def analyze_ct(text: str, filename: str = "") -> Dict[str, Any]:
         }
 
     # Renal / Ureteric Calculus (Kidney Stones)
-    if any(k in txt for k in ['calculus', 'stone', 'nephrolithiasis', 'ureter', 'hydronephrosis', 'caliectasis']):
+    if _has_positive_finding(txt, ['calculus', 'stone', 'nephrolithiasis', 'ureter', 'hydronephrosis', 'caliectasis']):
         return {
             'modality': 'ct_scan',
             'modality_display': 'Non-Contrast CT Kidney-Ureter-Bladder (NCCT KUB)',
@@ -511,6 +740,11 @@ def analyze_ct(text: str, filename: str = "") -> Dict[str, Any]:
             'specialist_reason': 'Evaluation for medical expulsive therapy, shockwave lithotripsy (ESWL), or ureteroscopic laser extraction.',
             'recommended_organ_3d': 'kidneys'
         }
+
+    # Adaptive clinical fallback for brain bleed, PE, pancreatitis, cholecystitis, lung mass, or no-text film
+    dynamic_res = _analyze_unmatched_clinical_text('ct_scan', text, filename)
+    if dynamic_res:
+        return dynamic_res
 
     # Default CT
     return {
@@ -541,10 +775,10 @@ def analyze_ct(text: str, filename: str = "") -> Dict[str, Any]:
 
 def analyze_ultrasound(text: str, filename: str = "") -> Dict[str, Any]:
     """Analyzes Abdominal and Pelvic Ultrasound (USG) reports."""
-    txt = text.lower()
+    txt = f"{_normalize_medical_tokens(text)} {_normalize_medical_tokens(filename)} {text.lower()}"
 
     # Fatty Liver (Hepatic Steatosis)
-    if any(k in txt for k in ['fatty liver', 'steatosis', 'hepatic echogenicity', 'hepatomegaly']):
+    if _has_positive_finding(txt, ['fatty liver', 'steatosis', 'hepatic echogenicity', 'hepatomegaly']):
         grade = 'Grade 2' if 'grade 2' in txt or 'grade ii' in txt else 'Grade 1'
         severity = 'Moderate' if grade == 'Grade 2' else 'Mild'
         return {
@@ -574,7 +808,7 @@ def analyze_ultrasound(text: str, filename: str = "") -> Dict[str, Any]:
         }
 
     # Gallstones (Cholelithiasis)
-    if any(k in txt for k in ['cholelithiasis', 'gallbladder', 'gall stone', 'acoustic shadow']):
+    if _has_positive_finding(txt, ['cholelithiasis', 'gall stone', 'gallbladder stone', 'gallstones', 'acoustic shadow']):
         return {
             'modality': 'ultrasound',
             'modality_display': 'Hepatobiliary Ultrasound (USG)',
@@ -599,6 +833,37 @@ def analyze_ultrasound(text: str, filename: str = "") -> Dict[str, Any]:
             'specialist_reason': 'Evaluation for elective laparoscopic cholecystectomy or symptomatic medical observation.',
             'recommended_organ_3d': 'liver'
         }
+
+    # Renal Calculi / Hydronephrosis on Ultrasound
+    if _has_positive_finding(txt, ['renal calculus', 'kidney stone', 'nephrolithiasis', 'hydronephrosis', 'ureteric calculus', 'renal stone']):
+        return {
+            'modality': 'ultrasound',
+            'modality_display': 'Renal & Pelvis Ultrasound (USG KUB)',
+            'condition_name': 'Renal Calculus / Hydronephrosis (Kidney Stone)',
+            'affected_organ': 'kidneys',
+            'organ_display': 'Kidneys & Urinary Tract',
+            'severity': 'Moderate',
+            'urgency': 'Urology / Nephrology consultation advised for stone clearance',
+            'primary_finding': 'Echogenic renal calculus with posterior acoustic shadowing and mild-to-moderate pelvicalyceal fullness.',
+            'simple_explanation': {
+                'en': 'The ultrasound detected a kidney stone or urine back-pressure in the kidney. Increasing water intake and seeing a urologist/nephrologist is advised.',
+                'hi': 'अल्ट्रासाउंड में गुर्दे (किडनी) की पथरी या मूत्र नली में सूजन दिखी है। खूब पानी पिएं और यूरोलॉजिस्ट से मिलें।',
+                'mr': 'सोनोग्राफीमध्ये मूत्रपिंडात (किडनी) मुतखडा किंवा लघवी साचल्याचे आढळले आहे; भरपूर पाणी प्या व डॉक्टरांचा सल्ला घ्या.'
+            },
+            'pathological_details': [
+                {'region': 'Renal Parenchyma', 'finding': 'Echogenic calculus casting acoustic shadow', 'status': 'Abnormal'},
+                {'region': 'Collecting System', 'finding': 'Mild-to-moderate hydronephrosis', 'status': 'Abnormal'}
+            ],
+            'specialist_recommended': 'Urologist / Nephrologist',
+            'specialist_qualification': 'MBBS + MS + MCh (Urology) / DM (Nephrology)',
+            'specialist_reason': 'Stone sizing, medical expulsive therapy, and preservation of kidney drainage.',
+            'recommended_organ_3d': 'kidneys'
+        }
+
+    # Adaptive clinical fallback for appendicitis, ovarian cyst, PCOS, thyroid nodule, ascites, or no-text film
+    dynamic_res = _analyze_unmatched_clinical_text('ultrasound', text, filename)
+    if dynamic_res:
+        return dynamic_res
 
     # Default USG
     return {
@@ -629,10 +894,10 @@ def analyze_ultrasound(text: str, filename: str = "") -> Dict[str, Any]:
 
 def analyze_ecg(text: str, filename: str = "") -> Dict[str, Any]:
     """Analyzes Electrocardiogram (ECG / EKG) reports and rhythm strips."""
-    txt = text.lower()
+    txt = f"{_normalize_medical_tokens(text)} {_normalize_medical_tokens(filename)} {text.lower()}"
 
     # Acute STEMI / Myocardial Infarction (Critical Emergency)
-    if any(k in txt for k in ['st elevation', 'stemi', 'hyperacute', 'myocardial infarction', 'anterior wall', 'inferior wall']):
+    if _has_positive_finding(txt, ['st elevation', 'stemi', 'hyperacute', 'myocardial infarction', 'anterior wall', 'inferior wall']):
         return {
             'modality': 'ecg',
             'modality_display': '12-Lead Electrocardiogram (ECG)',
@@ -659,7 +924,7 @@ def analyze_ecg(text: str, filename: str = "") -> Dict[str, Any]:
         }
 
     # Cardiac Arrhythmia / Atrial Fibrillation
-    if any(k in txt for k in ['atrial fibrillation', 'afib', 'arrhythmia', 'irregular', 'absent p waves', 'fibrillatory']):
+    if _has_positive_finding(txt, ['atrial fibrillation', 'afib', 'arrhythmia', 'irregularly irregular', 'absent p waves', 'fibrillatory']):
         return {
             'modality': 'ecg',
             'modality_display': '12-Lead Electrocardiogram (ECG)',
@@ -684,6 +949,11 @@ def analyze_ecg(text: str, filename: str = "") -> Dict[str, Any]:
             'specialist_reason': 'Rate/rhythm control medications, echocardiogram to rule out atrial clot, and anticoagulation therapy.',
             'recommended_organ_3d': 'heart'
         }
+
+    # Adaptive clinical fallback for LBBB, RBBB, bradycardia, tachycardia, LVH, T-wave inversion, or no-text strip
+    dynamic_res = _analyze_unmatched_clinical_text('ecg', text, filename)
+    if dynamic_res:
+        return dynamic_res
 
     # Normal Sinus Rhythm
     return {
@@ -1518,10 +1788,86 @@ def build_comprehensive_biomarker_explanation(
                     '4. माझ्यासाठी सुरक्षित बॅड कोलेस्टेरॉलची (LDL) मर्यादा काय असावी?'
                 ]
             }
+        },
+        'lungs': {
+            'organ_name': {'en': 'Respiratory & Immune System (Lungs)', 'hi': 'श्वसन एवं प्रतिरक्षा तंत्र (फेफड़े)', 'mr': 'श्वसन व रोगप्रतिकारक संस्था (फुफ्फुस)'},
+            'analogy': {
+                'en': 'Your lungs and white blood cells work together like clean-air filters and security guards, trapping germs and keeping oxygen flowing smoothly into your bloodstream.',
+                'hi': 'आपके फेफड़े और श्वेत रक्त कोशिकाएं एक सुरक्षा प्रहरी की तरह काम करते हैं जो संक्रमण से लड़कर शरीर को स्वच्छ ऑक्सीजन देते हैं।',
+                'mr': 'तुमची फुफ्फुसे आणि पांढऱ्या रक्तपेशी एकत्रितपणे सुरक्षा रक्षकाप्रमाणे कार्य करून संसर्गापासून संरक्षण देतात.'
+            },
+            'mechanism': {
+                'en': 'Elevated white blood cells, neutrophils, eosinophils, ESR, or CRP signal your immune system actively combating infection, allergy, or airway inflammation.',
+                'hi': 'बढ़े हुए WBC, न्यूट्रोफिल, ESR या CRP यह दर्शाते हैं कि शरीर किसी संक्रमण, एलर्जी या सूजन से सक्रिय रूप से लड़ रहा है।',
+                'mr': 'वाढलेले WBC, न्यूट्रोफिल्स, इओसिनोफिल्स किंवा CRP शरीरात संसर्ग, ॲलर्जी किंवा सूज असल्याचे दर्शवतात.'
+            },
+            'symptoms': {
+                'en': ['Fever, chills, or unexplained body aches', 'Persistent cough, wheezing, or throat irritation', 'Breathlessness on exertion or chest congestion'],
+                'hi': ['बुखार, ठंड लगना या शरीर में दर्द', 'लगातार खांसी, गले में खराश या घरघराहट', 'सांस फूलना या सीने में जकड़न'],
+                'mr': ['ताप, थंडी वाजणे किंवा अंगदुखी', 'सतत खोकला, घशात खवखव किंवा दम लागणे', 'छातीत कफ किंवा जडपणा जाणवणे']
+            },
+            'foods_to_eat': {
+                'en': ['Warm herbal soups, turmeric milk, ginger, garlic, vitamin-C fruits (amla, oranges), and light protein.'],
+                'hi': ['गर्म सूप, हल्दी दूध, अदरक, तुलसी, आंवला/संतरा और हल्का पौष्टिक भोजन।'],
+                'mr': ['गरम सूप, हळद-दूध, आले, लसूण, आवळा/संत्र्यासारखी फळे आणि हलका आहार.']
+            },
+            'foods_to_avoid': {
+                'en': ['Ice-cold drinks, smoky/dusty environments, deep-fried food, and tobacco smoke.'],
+                'hi': ['बर्फ वाला ठंडा पानी, धूल-धुआं, तली चीजें और धूम्रपान।'],
+                'mr': ['थंडगार पेये, धूळ व धूर, तळलेले अन्न आणि तंबाखू/धूम्रपान.']
+            },
+            'lifestyle': {
+                'en': ['Wear a mask in dusty areas, take steam inhalation if congested, stay hydrated with warm water, and rest well.'],
+                'hi': ['धूल में मास्क पहनें, जरूरत पर भाप लें, गुनगुना पानी पिएं और पूरा आराम करें।'],
+                'mr': ['धुळीच्या ठिकाणी मास्क वापरा, कोमट पाणी प्या, वाफ घ्या आणि पुरेशी विश्रांती घ्या.']
+            },
+            'doctor_questions': {
+                'en': ['1. Do these inflammatory/WBC markers indicate bacterial or viral infection?', '2. Is a Chest X-Ray or sputum culture required?'],
+                'hi': ['1. क्या यह संक्रमण बैक्टीरियल है या वायरल?', '2. क्या मुझे छाती का एक्स-रे या बलगम जांच करानी चाहिए?'],
+                'mr': ['1. हा संसर्ग जिवाणूंमुळे (Bacterial) आहे की विषाणूंमुळे?', '2. मला छातीचा एक्स-रे किंवा थुंकीची तपासणी करण्याची गरज आहे का?']
+            }
+        },
+        'brain': {
+            'organ_name': {'en': 'Neurological & Endocrine System (Brain / Thyroid)', 'hi': 'मस्तिष्क एवं थायरॉयड तंत्र', 'mr': 'मेंदू व थायरॉईड संस्था'},
+            'analogy': {
+                'en': 'Your brain and thyroid act like the thermostat and electrical command grid of the body, setting metabolic speed, nerve clarity, and daily energy rhythm.',
+                'hi': 'मस्तिष्क और थायरॉयड शरीर के थर्मोस्टेट और नियंत्रण केंद्र हैं, जो ऊर्जा, याददाश्त और नसों की सक्रियता तय करते हैं।',
+                'mr': 'मेंदू व थायरॉईड ग्रंथी शरीराच्या नियंत्रण केंद्राप्रमाणे काम करून चयापचय वेग, स्मरणशक्ती व ऊर्जा संतुलित ठेवतात.'
+            },
+            'mechanism': {
+                'en': 'Imbalances in TSH/T3/T4 hormones or B12/Folate slow or over-stimulate cellular energy production and nerve myelin insulation.',
+                'hi': 'TSH, T3/T4 हार्मोन या विटामिन B12 के असंतुलन से चयापचय व नसों की कार्यक्षमता प्रभावित होती है।',
+                'mr': 'TSH, T3/T4 संप्रेरके किंवा व्हिटॅमिन B12 मधील असंतुलनामुळे चयापचय व मज्जातंतूंचे कार्य मंदावते किंवा वेगवान होते.'
+            },
+            'symptoms': {
+                'en': ['Unexplained fatigue, lethargy, or sudden weight shift', 'Tingling/numbness in hands & feet or brain fog', 'Heat/cold intolerance or palpitations'],
+                'hi': ['अकारण थकान, आलस्य या अचानक वजन बदलना', 'हाथ-पैरों में झनझनाहट, सुन्नपन या एकाग्रता में कमी', 'अधिक ठंड/गर्मी लगना या धड़कन बढ़ना'],
+                'mr': ['अकारण थकवा, सुस्ती किंवा वजनात अचानक बदल', 'हात-पायांना मुंग्या येणे किंवा विसरभोळेपणा', 'जास्त थंडी/उष्णता जाणवणे किंवा छातीत धडधडणे']
+            },
+            'foods_to_eat': {
+                'en': ['Iodized salt in moderation, Brazil nuts (selenium), dairy/curd, fortified cereals, walnuts, and leafy greens.'],
+                'hi': ['संतुलित आयोडीन नमक, दूध-दही, अखरोट, साबुत अनाज और हरी सब्जियां।'],
+                'mr': ['योग्य प्रमाणात आयोडीनयुक्त मीठ, दूध-दही, अक्रोड, अंडी/पनीर व हिरव्या पालेभाज्या.']
+            },
+            'foods_to_avoid': {
+                'en': ['Irregular meal skipping, heavy ultra-processed soy snacks right around thyroid medicine, and excess caffeine.'],
+                'hi': ['दवा के तुरंत बाद सोया/कैफीन का सेवन और अनियमित खान-पान।'],
+                'mr': ['थायरॉईडच्या गोळीनंतर लगेच सोया पदार्थ व अति चहा/कॉफी टाळा.']
+            },
+            'lifestyle': {
+                'en': ['Take thyroid medication on an empty stomach at the same morning time if prescribed, get 7-8 hours sleep, and re-test in 6-8 weeks.'],
+                'hi': ['यदि दवा दी गई हो तो रोज सुबह खाली पेट एक ही समय पर लें, पर्याप्त नींद लें और 6-8 हफ्ते में पुनः जांच कराएं।'],
+                'mr': ['औषध सुरू असल्यास दररोज सकाळी उपाशीपोटी एकाच वेळी घ्या, ७-८ तास झोप घ्या व ६-८ आठवड्यांनी तपासणी करा.']
+            },
+            'doctor_questions': {
+                'en': ['1. Do I need thyroid hormone adjustment or Vitamin B12 supplementation?', '2. When should I repeat my TSH / Free T4 / B12 panel?'],
+                'hi': ['1. क्या मुझे थायरॉयड दवा या विटामिन B12 सप्लीमेंट की जरूरत है?', '2. मुझे अगली जांच कितने दिनों बाद करानी चाहिए?'],
+                'mr': ['1. मला थायरॉईड गोळीच्या डोसमध्ये बदल किंवा व्हिटॅमिन B12 ची गरज आहे का?', '2. पुढील तपासणी किती दिवसांनी करावी?']
+            }
         }
     }
 
-    # Fallback to heart if organ is not in detailed dictionary
+    # Fallback cleanly to brain/lungs/heart dynamically based on organ match
     organ_data = ORGAN_KNOWLEDGE.get(affected_organ, ORGAN_KNOWLEDGE['heart'])
     organ_display = organ_data['organ_name']
 
@@ -1628,10 +1974,18 @@ def build_comprehensive_biomarker_explanation(
 
 
 def analyze_blood_test(text: str, filename: str = "", manual_data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Analyzes Laboratory Blood Tests (CBC, Sugar, Lipids, LFT, KFT, Bone, Thyroid)."""
+    """Analyzes Laboratory Blood Tests (CBC, Sugar, Lipids, LFT, KFT, Electrolytes, Thyroid, and custom biomarkers)."""
     from services.ocr_service import MEDICAL_DICTIONARY, parse_medical_report_text
 
     parameters, multilingual_summary = parse_medical_report_text(text, manual_data=manual_data)
+
+    # If no numeric biomarkers matched, check if text holds qualitative clinical findings (e.g. Dengue/Typhoid Positive, Impression: UTI)
+    if len(parameters) == 0 and text and text.strip():
+        qualitative_finding = _analyze_unmatched_clinical_text('blood_test', text, filename)
+        if qualitative_finding:
+            qualitative_finding['parameters'] = []
+            qualitative_finding['multilingual_summary'] = multilingual_summary
+            return qualitative_finding
 
     # Track organ deviation scores to accurately identify the primary affected body part
     organ_scores = {
@@ -1656,7 +2010,7 @@ def analyze_blood_test(text: str, filename: str = "", manual_data: Optional[Dict
 
         if status != 'Normal':
             abnormal_parameters.append(p)
-            weight = 2 if status in ['High', 'Low'] else 1
+            weight = 2 if status in ['High', 'Low', 'Abnormal'] else 1
             if organ in organ_scores:
                 organ_scores[organ] += weight
 
@@ -1677,6 +2031,14 @@ def analyze_blood_test(text: str, filename: str = "", manual_data: Optional[Dict
                 high_critical = True
                 condition_candidates.append('Severe Acute / Chronic Renal Impairment')
                 organ_scores['kidneys'] += 10
+            elif key == 'potassium' and (val >= 6.0 or val < 2.8):
+                high_critical = True
+                condition_candidates.append('Critical Electrolyte Imbalance (Hyperkalemia / Hypokalemia)')
+                organ_scores['kidneys'] += 10
+            elif key == 'sodium' and (val < 122 or val > 158):
+                high_critical = True
+                condition_candidates.append('Critical Sodium Imbalance (Severe Hyponatremia / Hypernatremia)')
+                organ_scores['kidneys'] += 10
             elif key == 'troponin' and val > 0.04:
                 high_critical = True
                 condition_candidates.append('Acute Myocardial Injury / Troponin Elevation')
@@ -1695,30 +2057,43 @@ def analyze_blood_test(text: str, filename: str = "", manual_data: Optional[Dict
                 organ_scores['pancreas'] += 3
                 if 'Type 2 Diabetes / Glycemic Dysregulation' not in condition_candidates:
                     condition_candidates.append('Type 2 Diabetes / Glycemic Dysregulation')
-            elif key in ['cholesterol', 'triglycerides', 'ldl', 'hdl', 'vldl', 'homocysteine', 'troponin']:
+            elif key in ['amylase', 'lipase']:
+                organ_scores['pancreas'] += 4
+                if 'Pancreatic Enzyme Elevation (Pancreatic Stress)' not in condition_candidates:
+                    condition_candidates.append('Pancreatic Enzyme Elevation (Pancreatic Stress)')
+            elif key in ['cholesterol', 'triglycerides', 'ldl', 'hdl', 'vldl', 'homocysteine', 'troponin', 'ckmb', 'd_dimer']:
                 organ_scores['heart'] += 3
-                if 'Hyperlipidemia / Cardiovascular Atheroma Risk' not in condition_candidates:
-                    condition_candidates.append('Hyperlipidemia / Cardiovascular Atheroma Risk')
-            elif key in ['sgpt', 'sgot', 'bilirubin_total', 'bilirubin_direct', 'total_protein', 'albumin']:
+                cond_lbl = 'Coagulation / Thrombotic Marker Elevation (D-Dimer)' if key == 'd_dimer' else 'Hyperlipidemia / Cardiovascular Atheroma Risk'
+                if cond_lbl not in condition_candidates:
+                    condition_candidates.append(cond_lbl)
+            elif key in ['sgpt', 'sgot', 'bilirubin_total', 'bilirubin_direct', 'total_protein', 'albumin', 'ggt', 'inr']:
                 organ_scores['liver'] += 3
                 if 'Hepatic Dysfunction / Elevated Liver Enzymes' not in condition_candidates:
                     condition_candidates.append('Hepatic Dysfunction / Elevated Liver Enzymes')
-            elif key in ['creatinine', 'blood_urea', 'bun', 'uric_acid']:
+            elif key in ['creatinine', 'blood_urea', 'bun', 'uric_acid', 'egfr', 'sodium', 'potassium', 'chloride']:
                 organ_scores['kidneys'] += 3
-                if 'Renal Biomarker Elevation / Kidney Strain' not in condition_candidates:
-                    condition_candidates.append('Renal Biomarker Elevation / Kidney Strain')
-            elif key in ['hemoglobin', 'rbc', 'mcv', 'mch']:
+                cond_lbl = 'Electrolyte Imbalance / Renal Regulation Shift' if key in ['sodium', 'potassium', 'chloride'] else 'Renal Biomarker Elevation / Kidney Strain'
+                if cond_lbl not in condition_candidates:
+                    condition_candidates.append(cond_lbl)
+            elif key in ['hemoglobin', 'rbc', 'mcv', 'mch', 'mchc', 'rdw', 'ferritin']:
                 organ_scores['heart'] += 2
                 if 'Anemia (Nutritional / Microcytic)' not in condition_candidates:
                     condition_candidates.append('Anemia (Nutritional / Microcytic)')
-            elif key in ['wbc', 'esr']:
-                organ_scores['lungs'] += 2
+            elif key in ['wbc', 'esr', 'crp', 'neutrophils', 'lymphocytes', 'eosinophils']:
+                organ_scores['lungs'] += 3
                 if 'Inflammatory / Leukocyte Elevation' not in condition_candidates:
                     condition_candidates.append('Inflammatory / Leukocyte Elevation')
-            elif key in ['tsh', 'vitamin_b12']:
-                organ_scores['brain'] += 2
+            elif key in ['tsh', 't3', 't4', 'vitamin_b12']:
+                organ_scores['brain'] += 3
                 if 'Thyroid / Neurological Deficiency' not in condition_candidates:
                     condition_candidates.append('Thyroid / Neurological Deficiency')
+            else:
+                # Dynamic condition candidate for ANY new/unlisted custom biomarker!
+                if organ in organ_scores:
+                    organ_scores[organ] += 3
+                dyn_cond = f"{status} {p.get('name', 'Biomarker')} Variance"
+                if dyn_cond not in condition_candidates:
+                    condition_candidates.append(dyn_cond)
 
     # Determine primary affected body part
     abnormal_count = len(abnormal_parameters)
@@ -1878,11 +2253,17 @@ def process_medical_report(
     3. Guarantees NEVER applying an X-ray model to an MRI or blood test.
     4. Formulates severity, 3D anatomical organ mapping, and doctor recommendation.
     """
-    has_manual_values = bool(manual_data and any(v is not None and str(v).strip() != '' for v in manual_data.values()))
-    explicit_mod = user_specified_modality.strip().lower() if isinstance(user_specified_modality, str) and user_specified_modality.strip().lower() in MODALITY_PATTERNS else None
+    has_manual_values = bool(manual_data and any(
+        (isinstance(v, list) and len(v) > 0) or (not isinstance(v, list) and v is not None and str(v).strip() != '')
+        for v in manual_data.values()
+    ))
+    raw_explicit_mod = user_specified_modality.strip().lower() if isinstance(user_specified_modality, str) else ''
+    explicit_mod = MODALITY_ALIASES.get(raw_explicit_mod)
     auto_detected = detect_report_modality(text, filename, is_radiograph=is_radiograph)
 
-    if bone_part_hint and str(bone_part_hint).strip().lower() not in ('', 'auto', 'general') and explicit_mod is None:
+    if has_manual_values and explicit_mod is None and not is_radiograph:
+        modality = 'blood_test'
+    elif bone_part_hint and str(bone_part_hint).strip().lower() not in ('', 'auto', 'general') and explicit_mod is None:
         modality = 'xray'
     elif explicit_mod:
         modality = explicit_mod
